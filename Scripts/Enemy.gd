@@ -39,6 +39,17 @@ var has_navigation_target: bool = false
 
 @export var move_speed: float = 180.0
 
+@export_group("Patrol")
+
+@export var patrol_route: Node2D
+@export var patrol_speed: float = 80.0
+@export var patrol_wait_time: float = 1.0
+@export var waypoint_threshold: float = 4.0
+
+var patrol_points: Array[Marker2D] = []
+var patrol_index: int = 0
+var patrol_wait_remaining: float = 0.0
+
 @onready var pistol: Pistol = get_node_or_null("Pistol") as Pistol
 @onready var raycast: RayCast2D = $RayCast2D
 
@@ -60,6 +71,11 @@ func _ready() -> void:
 
 	if GameManager.is_combat_active:
 		_on_combat_started()
+		
+	if patrol_route != null:
+		for child in patrol_route.get_children():
+			if child is Marker2D:
+				patrol_points.append(child)
 
 
 func _physics_process(delta: float) -> void:
@@ -78,10 +94,10 @@ func _physics_process(delta: float) -> void:
 	else:
 		match current_state:
 			State.PEACEFUL:
-				handle_peaceful()
+				handle_peaceful(delta)
 
 			State.IDLE:
-				handle_idle()
+				handle_idle(delta)
 
 			State.CHASE:
 				handle_chase(delta)
@@ -95,15 +111,18 @@ func _physics_process(delta: float) -> void:
 	handle_door_collisions(intended_velocity, delta)
 
 
-func handle_idle() -> void:
-	velocity = Vector2.ZERO
-
+func handle_idle(delta: float) -> void:
 	if can_see_player():
+		velocity = Vector2.ZERO
+		has_navigation_target = false
 		current_state = State.CHASE
+		return
+
+	handle_patrol(delta)
 		
 		
-func handle_peaceful() -> void:
-	velocity = Vector2.ZERO
+func handle_peaceful(delta: float) -> void:
+	handle_patrol(delta)
 	# Once the player has the pot, they aim at him and wait for the first shot.
 	if (player as PlayerController).carried_pot and can_see_player():
 		look_at(player.global_position)
@@ -263,3 +282,25 @@ func melee_attack() -> void:
 
 	if player.has_method("take_damage"):
 		player.take_damage(melee_damage)
+		
+func handle_patrol(delta: float) -> void:
+	if patrol_points.is_empty():
+		velocity = Vector2.ZERO
+		return
+
+	if patrol_wait_remaining > 0.0:
+		patrol_wait_remaining -= delta
+		velocity = Vector2.ZERO
+		return
+
+	var target = patrol_points[patrol_index].global_position
+
+	if global_position.distance_to(target) <= waypoint_threshold:
+		patrol_index = (patrol_index + 1) % patrol_points.size()
+
+		patrol_wait_remaining = patrol_wait_time
+		has_navigation_target = false
+		velocity = Vector2.ZERO
+		return
+
+	navigate_to(target, patrol_speed, delta)

@@ -131,7 +131,38 @@ position = Vector2(144, 192)
 [node name="AlarmLight" parent="NavigationRegion2D/Objects" unique_id=2027446168 instance=ExtResource("12_gnuvk")]
 position = Vector2(208, 0)
 
-[node name="Enemy" parent="." unique_id=1698670177 instance=ExtResource("10_417ge")]
-position = Vector2(200, 50)
+[node name="Enemy" parent="." unique_id=1698670177 node_paths=PackedStringArray("patrol_route") instance=ExtResource("10_417ge")]
+position = Vector2(242, 83)
 scale = Vector2(0.1, 0.1)
 attack_type = 1
+patrol_route = NodePath("../PatrolRoutes/Route1")
+patrol_wait_time = 0.5
+
+[node name="PatrolRoutes" type="Node2D" parent="." unique_id=772345023]
+
+[node name="Route1" type="Node2D" parent="PatrolRoutes" unique_id=1227787867]
+position = Vector2(242, 51)
+
+[node name="Waypoint1" type="Marker2D" parent="PatrolRoutes/Route1" unique_id=1754729613]
+position = Vector2(68, 35)
+
+[node name="Waypoint2" type="Marker2D" parent="PatrolRoutes/Route1" unique_id=147853186]
+position = Vector2(68, -40)
+
+[node name="Waypoint3" type="Marker2D" parent="PatrolRoutes/Route1" unique_id=949910360]
+position = Vector2(-72, -41)
+
+[node name="Waypoint4" type="Marker2D" parent="PatrolRoutes/Route1" unique_id=217560773]
+position = Vector2(-72, -2)
+
+[node name="Waypoint5" type="Marker2D" parent="PatrolRoutes/Route1" unique_id=302794518]
+position = Vector2(-92, -2)
+
+[node name="Waypoint6" type="Marker2D" parent="PatrolRoutes/Route1" unique_id=574722755]
+position = Vector2(-119, 35)
+
+[node name="Waypoint7" type="Marker2D" parent="PatrolRoutes/Route1" unique_id=420740436]
+position = Vector2(-108, 90)
+
+[node name="Waypoint8" type="Marker2D" parent="PatrolRoutes/Route1" unique_id=1248571916]
+position = Vector2(-3, 64)
