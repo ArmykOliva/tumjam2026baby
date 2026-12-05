@@ -3,6 +3,16 @@
 [ext_resource type="PackedScene" uid="uid://cmhvrbkv01l7c" path="res://Scenes/Enemy.tscn" id="1_base"]
 [ext_resource type="Script" path="res://Scripts/RifleChaser.gd" id="2_script"]
 [ext_resource type="Texture2D" path="res://Sprites/enemies/rifle_chaser.svg" id="3_tex"]
+[ext_resource type="Script" uid="uid://bd45mny3wwc5p" path="res://Scripts/character_look.gd" id="look_script"]
+[ext_resource type="Material" uid="uid://7tlgxr1rqbvu" path="res://materials/enemies.tres" id="look_mat"]
+[ext_resource type="Texture2D" path="res://aseprite/animals/pig_police.png" id="b"]
+[ext_resource type="Texture2D" path="res://aseprite/animals/pig_police_n.png" id="bn"]
+[ext_resource type="Texture2D" path="res://aseprite/animals/pig_police_legs.png" id="l"]
+[ext_resource type="Texture2D" path="res://aseprite/animals/pig_police_legs_n.png" id="ln"]
+[ext_resource type="Texture2D" path="res://aseprite/animals/pig_police_legs_45.png" id="l45"]
+[ext_resource type="Texture2D" path="res://aseprite/animals/pig_police_legs_45_n.png" id="l45n"]
+[ext_resource type="Texture2D" path="res://aseprite/animals/pig_police_dead.png" id="d"]
+[ext_resource type="Texture2D" path="res://aseprite/animals/pig_police_dead_n.png" id="dn"]
 
 [node name="RifleChaser" instance=ExtResource("1_base")]
 script = ExtResource("2_script")
@@ -16,6 +26,21 @@ scale = Vector2(10, 10)
 texture = ExtResource("3_tex")
 
 [node name="Pistol" parent="." index="2"]
+position = Vector2(234.4, 90)
+rotation = -0.121
 fire_cooldown = 0.6
 magazine_size = 5
 reload_time = 1.6
+
+[node name="Look" type="Node2D" parent="."]
+script = ExtResource("look_script")
+category_material = ExtResource("look_mat")
+body_sheet = ExtResource("b")
+body_normal = ExtResource("bn")
+body_frames = 2
+legs_sheet = ExtResource("l")
+legs_normal = ExtResource("ln")
+legs_sheet_45 = ExtResource("l45")
+legs_normal_45 = ExtResource("l45n")
+dead_sheet = ExtResource("d")
+dead_normal = ExtResource("dn")

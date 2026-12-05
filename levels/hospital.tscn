@@ -9,7 +9,7 @@
 [ext_resource type="Material" uid="uid://cs3br18lq0x4d" path="res://materials/furniture.tres" id="7_n5urf"]
 [ext_resource type="PackedScene" uid="uid://cwmn7jasuxch2" path="res://objects/breakable.tscn" id="8_7ckmx"]
 [ext_resource type="PackedScene" uid="uid://bkqnvpwbrfdy4" path="res://objects/exit.tscn" id="9_6fpug"]
-[ext_resource type="PackedScene" uid="uid://cmhvrbkv01l7c" path="res://Scenes/Enemy.tscn" id="10_b40ie"]
+[ext_resource type="PackedScene" path="res://Scenes/PigEnemy.tscn" id="10_b40ie"]
 [ext_resource type="PackedScene" uid="uid://cjo6q1furnc2k" path="res://Scenes/Player.tscn" id="11_e0qy6"]
 [ext_resource type="Script" uid="uid://dvgacfak1k5ev" path="res://Scripts/two_worlds.gd" id="12_nmn86"]
 [ext_resource type="PackedScene" path="res://ui/hud.tscn" id="hud_scene"]
@@ -27,6 +27,18 @@ parsed_collision_mask = 5
 source_geometry_mode = 1
 source_geometry_group_name = &"navigation"
 agent_radius = 7.0
+
+[sub_resource type="Gradient" id="Gradient_ceiling"]
+offsets = PackedFloat32Array(0, 0.55, 1)
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0.45, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_ceiling"]
+gradient = SubResource("Gradient_ceiling")
+width = 256
+height = 256
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.5)
 
 [node name="Hospital" type="Node2D" unique_id=836040251]
 
@@ -466,3 +478,250 @@ move_speed = 100.0
 script = ExtResource("12_nmn86")
 
 [node name="HUD" parent="." instance=ExtResource("hud_scene")]
+
+[node name="Ambient" type="CanvasModulate" parent="."]
+color = Color(0.6, 0.62, 0.72, 1)
+
+[node name="Lights" type="Node2D" parent="."]
+
+[node name="Light1" type="PointLight2D" parent="Lights"]
+position = Vector2(88, 88)
+color = Color(1, 0.93, 0.8, 1)
+energy = 0.42
+shadow_enabled = true
+shadow_filter = 1
+shadow_filter_smooth = 2.0
+texture = SubResource("GradientTexture2D_ceiling")
+texture_scale = 1.45
+height = 40.0
+
+[node name="Light2" type="PointLight2D" parent="Lights"]
+position = Vector2(216, 88)
+color = Color(1, 0.93, 0.8, 1)
+energy = 0.42
+shadow_enabled = true
+shadow_filter = 1
+shadow_filter_smooth = 2.0
+texture = SubResource("GradientTexture2D_ceiling")
+texture_scale = 1.45
+height = 40.0
+
+[node name="Light3" type="PointLight2D" parent="Lights"]
+position = Vector2(536, 88)
+color = Color(1, 0.93, 0.8, 1)
+energy = 0.42
+shadow_enabled = true
+shadow_filter = 1
+shadow_filter_smooth = 2.0
+texture = SubResource("GradientTexture2D_ceiling")
+texture_scale = 1.45
+height = 40.0
+
+[node name="Light4" type="PointLight2D" parent="Lights"]
+position = Vector2(408, 88)
+color = Color(1, 0.93, 0.8, 1)
+energy = 0.42
+shadow_enabled = true
+shadow_filter = 1
+shadow_filter_smooth = 2.0
+texture = SubResource("GradientTexture2D_ceiling")
+texture_scale = 1.45
+height = 40.0
+
+[node name="Light5" type="PointLight2D" parent="Lights"]
+position = Vector2(808, 248)
+color = Color(1, 0.93, 0.8, 1)
+energy = 0.42
+shadow_enabled = true
+shadow_filter = 1
+shadow_filter_smooth = 2.0
+texture = SubResource("GradientTexture2D_ceiling")
+texture_scale = 1.45
+height = 40.0
+
+[node name="Light6" type="PointLight2D" parent="Lights"]
+position = Vector2(680, 248)
+color = Color(1, 0.93, 0.8, 1)
+energy = 0.42
+shadow_enabled = true
+shadow_filter = 1
+shadow_filter_smooth = 2.0
+texture = SubResource("GradientTexture2D_ceiling")
+texture_scale = 1.45
+height = 40.0
+
+[node name="Light7" type="PointLight2D" parent="Lights"]
+position = Vector2(808, 120)
+color = Color(1, 0.93, 0.8, 1)
+energy = 0.42
+shadow_enabled = true
+shadow_filter = 1
+shadow_filter_smooth = 2.0
+texture = SubResource("GradientTexture2D_ceiling")
+texture_scale = 1.45
+height = 40.0
+
+[node name="Light8" type="PointLight2D" parent="Lights"]
+position = Vector2(680, 376)
+color = Color(1, 0.93, 0.8, 1)
+energy = 0.42
+shadow_enabled = true
+shadow_filter = 1
+shadow_filter_smooth = 2.0
+texture = SubResource("GradientTexture2D_ceiling")
+texture_scale = 1.45
+height = 40.0
+
+[node name="Light9" type="PointLight2D" parent="Lights"]
+position = Vector2(1112, 200)
+color = Color(1, 0.93, 0.8, 1)
+energy = 0.42
+shadow_enabled = true
+shadow_filter = 1
+shadow_filter_smooth = 2.0
+texture = SubResource("GradientTexture2D_ceiling")
+texture_scale = 1.45
+height = 40.0
+
+[node name="Light10" type="PointLight2D" parent="Lights"]
+position = Vector2(1112, 72)
+color = Color(1, 0.93, 0.8, 1)
+energy = 0.42
+shadow_enabled = true
+shadow_filter = 1
+shadow_filter_smooth = 2.0
+texture = SubResource("GradientTexture2D_ceiling")
+texture_scale = 1.45
+height = 40.0
+
+[node name="Light11" type="PointLight2D" parent="Lights"]
+position = Vector2(984, 72)
+color = Color(1, 0.93, 0.8, 1)
+energy = 0.42
+shadow_enabled = true
+shadow_filter = 1
+shadow_filter_smooth = 2.0
+texture = SubResource("GradientTexture2D_ceiling")
+texture_scale = 1.45
+height = 40.0
+
+[node name="Light12" type="PointLight2D" parent="Lights"]
+position = Vector2(904, 456)
+color = Color(1, 0.93, 0.8, 1)
+energy = 0.42
+shadow_enabled = true
+shadow_filter = 1
+shadow_filter_smooth = 2.0
+texture = SubResource("GradientTexture2D_ceiling")
+texture_scale = 1.45
+height = 40.0
+
+[node name="Light13" type="PointLight2D" parent="Lights"]
+position = Vector2(1032, 456)
+color = Color(1, 0.93, 0.8, 1)
+energy = 0.42
+shadow_enabled = true
+shadow_filter = 1
+shadow_filter_smooth = 2.0
+texture = SubResource("GradientTexture2D_ceiling")
+texture_scale = 1.45
+height = 40.0
+
+[node name="Light14" type="PointLight2D" parent="Lights"]
+position = Vector2(1304, 408)
+color = Color(1, 0.93, 0.8, 1)
+energy = 0.42
+shadow_enabled = true
+shadow_filter = 1
+shadow_filter_smooth = 2.0
+texture = SubResource("GradientTexture2D_ceiling")
+texture_scale = 1.45
+height = 40.0
+
+[node name="Light15" type="PointLight2D" parent="Lights"]
+position = Vector2(1432, 408)
+color = Color(1, 0.93, 0.8, 1)
+energy = 0.42
+shadow_enabled = true
+shadow_filter = 1
+shadow_filter_smooth = 2.0
+texture = SubResource("GradientTexture2D_ceiling")
+texture_scale = 1.45
+height = 40.0
+
+[node name="Light16" type="PointLight2D" parent="Lights"]
+position = Vector2(296, 88)
+color = Color(1, 0.93, 0.8, 1)
+energy = 0.32
+shadow_enabled = true
+shadow_filter = 1
+shadow_filter_smooth = 2.0
+texture = SubResource("GradientTexture2D_ceiling")
+texture_scale = 0.703
+height = 40.0
+
+[node name="Light17" type="PointLight2D" parent="Lights"]
+position = Vector2(680, 56)
+color = Color(1, 0.93, 0.8, 1)
+energy = 0.32
+shadow_enabled = true
+shadow_filter = 1
+shadow_filter_smooth = 2.0
+texture = SubResource("GradientTexture2D_ceiling")
+texture_scale = 0.703
+height = 40.0
+
+[node name="Light18" type="PointLight2D" parent="Lights"]
+position = Vector2(680, 136)
+color = Color(1, 0.93, 0.8, 1)
+energy = 0.32
+shadow_enabled = true
+shadow_filter = 1
+shadow_filter_smooth = 2.0
+texture = SubResource("GradientTexture2D_ceiling")
+texture_scale = 0.703
+height = 40.0
+
+[node name="Light19" type="PointLight2D" parent="Lights"]
+position = Vector2(872, 120)
+color = Color(1, 0.93, 0.8, 1)
+energy = 0.32
+shadow_enabled = true
+shadow_filter = 1
+shadow_filter_smooth = 2.0
+texture = SubResource("GradientTexture2D_ceiling")
+texture_scale = 0.703
+height = 40.0
+
+[node name="Light20" type="PointLight2D" parent="Lights"]
+position = Vector2(920, 216)
+color = Color(1, 0.93, 0.8, 1)
+energy = 0.32
+shadow_enabled = true
+shadow_filter = 1
+shadow_filter_smooth = 2.0
+texture = SubResource("GradientTexture2D_ceiling")
+texture_scale = 0.703
+height = 40.0
+
+[node name="Light21" type="PointLight2D" parent="Lights"]
+position = Vector2(1080, 312)
+color = Color(1, 0.93, 0.8, 1)
+energy = 0.32
+shadow_enabled = true
+shadow_filter = 1
+shadow_filter_smooth = 2.0
+texture = SubResource("GradientTexture2D_ceiling")
+texture_scale = 0.703
+height = 40.0
+
+[node name="Light22" type="PointLight2D" parent="Lights"]
+position = Vector2(1192, 408)
+color = Color(1, 0.93, 0.8, 1)
+energy = 0.32
+shadow_enabled = true
+shadow_filter = 1
+shadow_filter_smooth = 2.0
+texture = SubResource("GradientTexture2D_ceiling")
+texture_scale = 0.703
+height = 40.0
