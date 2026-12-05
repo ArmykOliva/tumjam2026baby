@@ -1,0 +1,21 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" uid="uid://cmhvrbkv01l7c" path="res://Scenes/Enemy.tscn" id="1_base"]
+[ext_resource type="Script" path="res://Scripts/RifleChaser.gd" id="2_script"]
+[ext_resource type="Texture2D" path="res://Sprites/enemies/rifle_chaser.svg" id="3_tex"]
+
+[node name="RifleChaser" instance=ExtResource("1_base")]
+script = ExtResource("2_script")
+move_speed = 90.0
+detection_range = 320.0
+attack_range = 230.0
+max_health = 3
+
+[node name="Sprite2D" parent="." index="0"]
+scale = Vector2(10, 10)
+texture = ExtResource("3_tex")
+
+[node name="Pistol" parent="." index="2"]
+fire_cooldown = 0.6
+magazine_size = 5
+reload_time = 1.6
