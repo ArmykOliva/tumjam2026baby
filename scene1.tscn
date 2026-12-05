@@ -9,12 +9,21 @@
 [ext_resource type="Material" uid="uid://cs3br18lq0x4d" path="res://materials/furniture.tres" id="7_1b2e6"]
 [ext_resource type="PackedScene" uid="uid://cwmn7jasuxch2" path="res://objects/breakable.tscn" id="8_r7qbo"]
 [ext_resource type="PackedScene" uid="uid://gx13rwurfqes" path="res://objects/door.tscn" id="9_g2ved"]
+[ext_resource type="PackedScene" uid="uid://cmhvrbkv01l7c" path="res://Scenes/Enemy.tscn" id="10_417ge"]
 [ext_resource type="PackedScene" uid="uid://cfrb44uxklck0" path="res://objects/medkit.tscn" id="10_mhfj7"]
 [ext_resource type="PackedScene" uid="uid://bkqnvpwbrfdy4" path="res://objects/exit.tscn" id="11_m63tb"]
 [ext_resource type="PackedScene" uid="uid://dgx3x8iye1ga4" path="res://objects/alarm_light.tscn" id="12_gnuvk"]
 [ext_resource type="PackedScene" uid="uid://cjo6q1furnc2k" path="res://Scenes/Player.tscn" id="13_aqq5a"]
 [ext_resource type="Script" uid="uid://dvgacfak1k5ev" path="res://Scripts/two_worlds.gd" id="14_pxlpg"]
 [ext_resource type="PackedScene" path="res://ui/hud.tscn" id="hud_scene"]
+
+[sub_resource type="NavigationPolygon" id="NavigationPolygon_ob4pf"]
+vertices = PackedVector2Array(293.10156, 106.89844, 266.89844, 106.89844, 234.10156, 106.10156, 245.89844, 106.10156, 186.10156, 138.10156, 186.10156, 149.89844, 165.89844, 149.89844, 118.10156, 148.10156, 165.89844, 138.10156, 96.89844, 181.89844, 37.101563, 181.10156, 57.898438, 180.10156, 86.10156, 180.10156, 122.89844, 181.10156, 138.10156, 181.89844, 276.10156, 37.101563, 282.89844, 36.101563, 309.10156, 36.101563, 309.10156, 59.898438, 309.10156, 11.8984375, 309.89844, 10.1015625, 309.89844, 85.89844, 165.89844, 181.89844, 149.89844, 181.89844, 149.10156, 181.10156, 149.10156, 154.89844, 293.10156, 133.10156, 297.89844, 131.10156, 309.89844, 131.10156, 309.89844, 143.10156, 228.10156, 167.10156, 309.89844, 181.89844, 186.10156, 181.89844, 309.89844, 144.89844, 282.89844, 59.898438, 212.10156, 37.101563, 219.89844, 37.101563, 203.89844, 167.10156, 118.10156, 178.10156, 89.89844, 178.10156, 149.89844, 53.898438, 149.89844, 85.89844, 149.10156, 85.10156, 149.10156, 58.898438, 69.89844, 85.89844, 122.89844, 85.10156, 203.89844, 120.89844, 122.89844, 154.89844, 118.10156, 157.89844, 86.10156, 155.89844, 89.89844, 157.89844, 256.89844, 10.1015625, 276.10156, 10.8984375, 309.10156, 84.10156, 245.89844, 85.89844, 282.89844, 84.10156, 234.10156, 85.89844, 214.10156, 82.10156, 214.10156, 61.898438, 297.89844, 108.89844, 282.89844, 11.8984375, 37.101563, 154.89844, 57.898438, 155.89844, 89.89844, 148.10156, 187.89844, 37.101563, 185.89844, 61.898438, 170.10156, 53.898438, 170.10156, 42.101563, 320.82813, 143.10156, 320.85938, 144.89844, 244.10156, 10.8984375, 239.10156, 10.1015625, 239.10156, -2.3828125, 256.89844, -2.4921875, 251.89844, 10.8984375, 309.89844, 106.10156, 309.89844, 108.89844, 69.89844, 106.10156, 165.89844, 106.10156, 165.89844, 106.89844, 138.89844, 106.89844, 138.89844, 133.10156, 165.89844, 133.10156, 149.89844, 191.89844, 138.10156, 191.89844, 96.89844, 191.89844, 79.10156, 191.89844, 79.10156, 181.89844, 10.1015625, 181.89844, 10.8984375, 181.10156, 10.1015625, 132.10156, 10.8984375, 154.89844, 71.10156, 132.10156, 89.89844, 123.89844, 71.10156, 107.89844, 10.1015625, 107.89844, 10.1015625, 106.10156, 58.101563, 106.10156, 10.1015625, 85.89844, 10.1015625, 10.1015625, 10.8984375, 10.1015625, 10.8984375, 38.101563, 58.101563, 85.89844, 37.101563, 38.101563, 37.101563, 37.101563, 53.101563, 37.101563, 58.898438, 38.101563, 53.101563, 10.8984375, 37.101563, 10.8984375, 37.101563, 10.1015625, 58.898438, 10.1015625, 122.89844, 58.898438, 85.10156, 38.101563, 85.10156, 37.101563, 101.10156, 37.101563, 106.89844, 38.101563, 101.10156, 10.8984375, 85.10156, 10.8984375, 85.10156, 10.1015625, 106.89844, 10.1015625, 133.10156, 38.101563, 133.10156, 37.101563, 149.10156, 37.101563, 149.89844, 42.101563, 149.10156, 10.8984375, 133.10156, 10.8984375, 133.10156, 10.1015625, 149.89844, 10.1015625, 228.10156, 120.89844, 266.89844, 133.10156, 186.10156, 106.10156, 118.10156, 123.89844, 170.10156, 85.89844, 185.89844, 82.10156, 170.10156, 10.1015625, 187.89844, 10.8984375, 212.10156, 10.8984375, 251.89844, 37.101563, 244.10156, 37.101563, 219.89844, 10.8984375)
+polygons = Array[PackedInt32Array]([PackedInt32Array(0, 1, 2, 3), PackedInt32Array(4, 5, 6, 7, 8), PackedInt32Array(9, 10, 11, 12, 13, 14), PackedInt32Array(15, 16, 17, 18), PackedInt32Array(17, 19, 20, 21), PackedInt32Array(6, 22, 23, 24, 25), PackedInt32Array(26, 27, 28, 29, 30), PackedInt32Array(31, 32, 30, 33), PackedInt32Array(18, 34, 35, 36), PackedInt32Array(37, 30, 32), PackedInt32Array(38, 13, 12, 39), PackedInt32Array(40, 41, 42, 43), PackedInt32Array(42, 41, 44, 45), PackedInt32Array(37, 32, 5, 46), PackedInt32Array(47, 13, 38, 48), PackedInt32Array(39, 12, 49, 50), PackedInt32Array(51, 20, 19, 52), PackedInt32Array(53, 21, 54, 55), PackedInt32Array(34, 55, 54, 56, 57, 58), PackedInt32Array(27, 26, 0, 59), PackedInt32Array(16, 15, 52, 60), PackedInt32Array(11, 10, 61, 62), PackedInt32Array(7, 6, 25, 47), PackedInt32Array(63, 7, 47, 48, 50, 49), PackedInt32Array(64, 35, 34, 58, 65, 66, 67), PackedInt32Array(68, 69, 33, 29), PackedInt32Array(70, 71, 72, 73, 51, 74), PackedInt32Array(75, 76, 59, 0), PackedInt32Array(77, 78, 79, 80), PackedInt32Array(81, 82, 8, 7), PackedInt32Array(23, 83, 84, 14, 24), PackedInt32Array(13, 24, 14), PackedInt32Array(9, 85, 86, 87), PackedInt32Array(10, 9, 87), PackedInt32Array(10, 87, 88, 89), PackedInt32Array(89, 88, 90, 91), PackedInt32Array(91, 90, 92, 61), PackedInt32Array(63, 49, 62, 61, 92, 93), PackedInt32Array(93, 92, 94), PackedInt32Array(94, 95, 96, 97), PackedInt32Array(98, 99, 100, 101), PackedInt32Array(102, 98, 101, 103), PackedInt32Array(102, 103, 104, 105, 106), PackedInt32Array(107, 108, 109, 110), PackedInt32Array(107, 110, 106, 105), PackedInt32Array(111, 112, 113, 114, 115), PackedInt32Array(116, 117, 118, 119), PackedInt32Array(116, 119, 115, 114), PackedInt32Array(120, 121, 122, 123, 40), PackedInt32Array(124, 125, 126, 127), PackedInt32Array(124, 127, 123, 122), PackedInt32Array(112, 111, 45, 44, 102, 106), PackedInt32Array(128, 2, 1, 129, 30), PackedInt32Array(120, 40, 43, 111, 115), PackedInt32Array(29, 33, 30), PackedInt32Array(129, 26, 30), PackedInt32Array(130, 2, 128, 46), PackedInt32Array(4, 130, 46), PackedInt32Array(4, 46, 5), PackedInt32Array(81, 7, 131, 80), PackedInt32Array(77, 80, 131, 93, 94), PackedInt32Array(77, 94, 97), PackedInt32Array(44, 77, 97, 102), PackedInt32Array(66, 40, 123, 67), PackedInt32Array(3, 75, 0), PackedInt32Array(54, 3, 2, 56), PackedInt32Array(57, 56, 132, 133), PackedInt32Array(133, 132, 66, 65), PackedInt32Array(64, 67, 134, 135), PackedInt32Array(135, 134, 71, 136), PackedInt32Array(21, 53, 18), PackedInt32Array(17, 21, 18), PackedInt32Array(137, 15, 18), PackedInt32Array(137, 18, 138), PackedInt32Array(74, 137, 138, 70), PackedInt32Array(36, 138, 18), PackedInt32Array(139, 36, 35, 136), PackedInt32Array(139, 136, 71), PackedInt32Array(70, 139, 71), PackedInt32Array(52, 74, 51), PackedInt32Array(52, 19, 60)])
+outlines = Array[PackedVector2Array]([PackedVector2Array(-8, -8, -8, 199, 329, 199, 325, -10)])
+parsed_geometry_type = 1
+parsed_collision_mask = 4278190149
+agent_radius = 6.0
 
 [node name="Node2D" type="Node2D" unique_id=1296358279]
 
@@ -34,68 +43,7 @@ tile_map_data = PackedByteArray("AAAOAAMAAwACAAAAAAAPAAMAAwADAAEAAAAOAAkAAwACAAE
 tile_set = ExtResource("2_eptys")
 
 [node name="BloodSystem" parent="." unique_id=1947966069 instance=ExtResource("5_igsrk")]
-
-[node name="Walls" type="TileMapLayer" parent="." unique_id=55103503 groups=["two_worlds"]]
-material = ExtResource("6_di5qy")
-position = Vector2(-8, -8)
-tile_map_data = PackedByteArray("AAALAAsAAQAAAAIAAAALAAoAAQAAAAEAAAALAAgAAQAAAAMAAAALAAcAAQAAAAIAAAAKAAUAAQAAAAIAAAAKAAQAAQAAAAEAAAAKAAIAAQAAAAMAAAAKAAEAAQAAAAIAAAAUAAsAAQAAAAIAAAAAAAsAAQAAAAIAAAAUAAoAAQAAAAIAAAAAAAoAAQAAAAIAAAAUAAkAAQABAAQAAAAAAAkAAQAAAAIAAAAUAAgAAQAAAAIAAAAAAAgAAQAAAAIAAAAUAAcAAQAAAAIAAAAAAAcAAQAAAAIAAAAUAAUAAQAAAAIAAAAAAAUAAQAAAAIAAAAUAAQAAQAAAAIAAAAAAAQAAQAAAAIAAAAUAAMAAQAAAAIAAAAAAAMAAQAAAAIAAAAUAAIAAQAAAAIAAAAAAAIAAQAAAAIAAAAUAAEAAQAAAAIAAAAAAAEAAQAAAAIAAAAUAAwAAQADAAMAAAAUAAYAAQADAAIAAAAUAAAAAQADAAEAAAATAAwAAQACAAAAAAATAAYAAQACAAAAAAATAAAAAQACAAAAAAASAAwAAQACAAAAAAASAAYAAQACAAAAAAASAAAAAQACAAAAAAARAAwAAQACAAAAAAARAAYAAQACAAAAAAARAAAAAQACAAAAAAAQAAwAAQACAAAAAAAQAAYAAQABAAAAAAAQAAAAAQAAAAQAAAAPAAwAAQACAAAAAAAPAAAAAQAAAAQAAAAOAAwAAQACAAAAAAAOAAYAAQADAAAAAAAOAAAAAQACAAAAAAANAAwAAQACAAAAAAANAAYAAQACAAAAAAANAAAAAQACAAAAAAAMAAwAAQACAAAAAAAMAAYAAQACAAAAAAAMAAAAAQACAAAAAAALAAwAAQACAAMAAAALAAYAAQACAAEAAAALAAAAAQACAAAAAAAKAAwAAQABAAAAAAAKAAYAAQACAAMAAAAKAAAAAQACAAEAAAAJAAYAAQACAAAAAAAJAAAAAQACAAAAAAAIAAwAAQADAAAAAAAIAAYAAQACAAAAAAAIAAAAAQACAAAAAAAHAAwAAQACAAAAAAAHAAYAAQACAAQAAAAHAAAAAQACAAAAAAAGAAwAAQAAAAQAAAAGAAYAAQACAAAAAAAGAAAAAQACAAAAAAAFAAwAAQAAAAQAAAAFAAYAAQABAAAAAAAFAAAAAQACAAAAAAAEAAwAAQACAAAAAAAEAAAAAQACAAAAAAADAAwAAQACAAAAAAADAAYAAQADAAAAAAADAAAAAQACAAAAAAACAAwAAQACAAAAAAACAAYAAQACAAAAAAACAAAAAQACAAAAAAABAAwAAQACAAAAAAABAAYAAQACAAAAAAABAAAAAQACAAAAAAAAAAwAAQABAAMAAAAAAAYAAQABAAIAAAAAAAAAAQABAAEAAAA=")
-tile_set = ExtResource("2_eptys")
-
-[node name="Props" type="TileMapLayer" parent="." unique_id=2126039610 groups=["two_worlds"]]
-material = ExtResource("7_1b2e6")
-tile_map_data = PackedByteArray("AAABAAEAAgACAAAAAAAEAAEAAgACAAAAAAAHAAEAAgACAAAAAAADAAQAAgAGAAAAAAAMAAEAAgADAAAAAAAOAAEAAgADAAAAAAAQAAEAAgADAAAAAAASAAEAAgAEAAAAAAAMAAQAAgAFAAAAAAASAAQAAgAAAAEAAAABAAcAAgAAAAAAAAACAAcAAgAAAAAAAAADAAcAAgAAAAAAAAAGAAgAAgAHAAAAAAAGAAoAAgAFAAAAAAABAAoAAgABAAEAAAAEAAoAAgACAAEAAAAKAAcAAgAFAAEAAAANAAgAAgABAAAAAAANAAkAAgABAAAAAAAQAAoAAgAGAAAAAAATAAcAAgAGAAEAAAA=")
-tile_set = ExtResource("2_eptys")
-
-[node name="Objects" type="Node2D" parent="." unique_id=225094344]
-
-[node name="Breakable0" parent="Objects" unique_id=1409043362 instance=ExtResource("8_r7qbo")]
-position = Vector2(40, 24)
-
-[node name="Breakable1" parent="Objects" unique_id=163250432 instance=ExtResource("8_r7qbo")]
-position = Vector2(136, 24)
-
-[node name="Breakable2" parent="Objects" unique_id=517000024 instance=ExtResource("8_r7qbo")]
-position = Vector2(88, 24)
-kind = 1
-
-[node name="Breakable3" parent="Objects" unique_id=600947784 instance=ExtResource("8_r7qbo")]
-position = Vector2(136, 72)
-kind = 2
-
-[node name="Breakable4" parent="Objects" unique_id=540735555 instance=ExtResource("8_r7qbo")]
-position = Vector2(152, 120)
-kind = 3
-
-[node name="Breakable5" parent="Objects" unique_id=441605105 instance=ExtResource("8_r7qbo")]
-position = Vector2(136, 168)
-kind = 4
-
-[node name="Breakable6" parent="Objects" unique_id=2100284744 instance=ExtResource("8_r7qbo")]
-position = Vector2(280, 120)
-kind = 5
-
-[node name="Door0" parent="Objects" unique_id=440082243 instance=ExtResource("9_g2ved")]
-position = Vector2(160, 35)
-rotation = 1.5707964
-
-[node name="Door1" parent="Objects" unique_id=52350535 instance=ExtResource("9_g2ved")]
-position = Vector2(51, 96)
-
-[node name="Door2" parent="Objects" unique_id=1010824192 instance=ExtResource("9_g2ved")]
-position = Vector2(227, 96)
-
-[node name="Door3" parent="Objects" unique_id=1187910403 instance=ExtResource("9_g2ved")]
-position = Vector2(176, 131)
-rotation = 1.5707964
-
-[node name="Medkit" parent="Objects" unique_id=2013291871 instance=ExtResource("10_mhfj7")]
-position = Vector2(248, 168)
-
-[node name="Exit" parent="Objects" unique_id=685445200 instance=ExtResource("11_m63tb")]
-position = Vector2(144, 192)
-
-[node name="AlarmLight" parent="Objects" unique_id=2027446168 instance=ExtResource("12_gnuvk")]
-position = Vector2(208, 0)
+colours = [Color(0.3764706, 0.023529412, 0.03137255, 1), Color(0.53333336, 0.047058824, 0.05490196, 1), Color(0.6901961, 0.101960786, 0.09411765, 1), Color(0.80784315, 0.18039216, 0.15686275, 1)]
 
 [node name="Player" parent="." unique_id=1830762025 groups=["player"] instance=ExtResource("13_aqq5a")]
 position = Vector2(56, 72)
@@ -104,4 +52,85 @@ move_speed = 100.0
 [node name="TwoWorlds" type="Node" parent="." unique_id=856294796]
 script = ExtResource("14_pxlpg")
 
-[node name="HUD" parent="." instance=ExtResource("hud_scene")]
+[node name="HUD" parent="." unique_id=193929313 instance=ExtResource("hud_scene")]
+
+[node name="Enemy" parent="." unique_id=1698670177 instance=ExtResource("10_417ge")]
+position = Vector2(200, 50)
+scale = Vector2(0.1, 0.1)
+
+[node name="NavigationRegion2D" type="NavigationRegion2D" parent="." unique_id=893585913]
+navigation_polygon = SubResource("NavigationPolygon_ob4pf")
+
+[node name="Walls" type="TileMapLayer" parent="NavigationRegion2D" unique_id=55103503 groups=["two_worlds"]]
+material = ExtResource("6_di5qy")
+position = Vector2(-8, -8)
+tile_map_data = PackedByteArray("AAALAAsAAQAAAAIAAAALAAoAAQAAAAEAAAALAAgAAQAAAAMAAAALAAcAAQAAAAIAAAAKAAUAAQAAAAIAAAAKAAQAAQAAAAEAAAAKAAIAAQAAAAMAAAAKAAEAAQAAAAIAAAAUAAsAAQAAAAIAAAAAAAsAAQAAAAIAAAAUAAoAAQAAAAIAAAAAAAoAAQAAAAIAAAAUAAkAAQABAAQAAAAAAAkAAQAAAAIAAAAUAAgAAQAAAAIAAAAAAAgAAQAAAAIAAAAUAAcAAQAAAAIAAAAAAAcAAQAAAAIAAAAUAAUAAQAAAAIAAAAAAAUAAQAAAAIAAAAUAAQAAQAAAAIAAAAAAAQAAQAAAAIAAAAUAAMAAQAAAAIAAAAAAAMAAQAAAAIAAAAUAAIAAQAAAAIAAAAAAAIAAQAAAAIAAAAUAAEAAQAAAAIAAAAAAAEAAQAAAAIAAAAUAAwAAQADAAMAAAAUAAYAAQADAAIAAAAUAAAAAQADAAEAAAATAAwAAQACAAAAAAATAAYAAQACAAAAAAATAAAAAQACAAAAAAASAAwAAQACAAAAAAASAAYAAQACAAAAAAASAAAAAQACAAAAAAARAAwAAQACAAAAAAARAAYAAQACAAAAAAARAAAAAQACAAAAAAAQAAwAAQACAAAAAAAQAAYAAQABAAAAAAAQAAAAAQAAAAQAAAAPAAwAAQACAAAAAAAPAAAAAQAAAAQAAAAOAAwAAQACAAAAAAAOAAYAAQADAAAAAAAOAAAAAQACAAAAAAANAAwAAQACAAAAAAANAAYAAQACAAAAAAANAAAAAQACAAAAAAAMAAwAAQACAAAAAAAMAAYAAQACAAAAAAAMAAAAAQACAAAAAAALAAwAAQACAAMAAAALAAYAAQACAAEAAAALAAAAAQACAAAAAAAKAAwAAQABAAAAAAAKAAYAAQACAAMAAAAKAAAAAQACAAEAAAAJAAYAAQACAAAAAAAJAAAAAQACAAAAAAAIAAwAAQADAAAAAAAIAAYAAQACAAAAAAAIAAAAAQACAAAAAAAHAAwAAQACAAAAAAAHAAYAAQACAAQAAAAHAAAAAQACAAAAAAAGAAwAAQAAAAQAAAAGAAYAAQACAAAAAAAGAAAAAQACAAAAAAAFAAwAAQAAAAQAAAAFAAYAAQABAAAAAAAFAAAAAQACAAAAAAAEAAwAAQACAAAAAAAEAAAAAQACAAAAAAADAAwAAQACAAAAAAADAAYAAQADAAAAAAADAAAAAQACAAAAAAACAAwAAQACAAAAAAACAAYAAQACAAAAAAACAAAAAQACAAAAAAABAAwAAQACAAAAAAABAAYAAQACAAAAAAABAAAAAQACAAAAAAAAAAwAAQABAAMAAAAAAAYAAQABAAIAAAAAAAAAAQABAAEAAAA=")
+tile_set = ExtResource("2_eptys")
+
+[node name="Props" type="TileMapLayer" parent="NavigationRegion2D" unique_id=2126039610 groups=["two_worlds"]]
+material = ExtResource("7_1b2e6")
+tile_map_data = PackedByteArray("AAABAAEAAgACAAAAAAAEAAEAAgACAAAAAAAHAAEAAgACAAAAAAADAAQAAgAGAAAAAAAMAAEAAgADAAAAAAAOAAEAAgADAAAAAAAQAAEAAgADAAAAAAASAAEAAgAEAAAAAAAMAAQAAgAFAAAAAAASAAQAAgAAAAEAAAABAAcAAgAAAAAAAAACAAcAAgAAAAAAAAADAAcAAgAAAAAAAAAGAAgAAgAHAAAAAAAGAAoAAgAFAAAAAAABAAoAAgABAAEAAAAEAAoAAgACAAEAAAAKAAcAAgAFAAEAAAANAAgAAgABAAAAAAANAAkAAgABAAAAAAAQAAoAAgAGAAAAAAATAAcAAgAGAAEAAAA=")
+tile_set = ExtResource("2_eptys")
+
+[node name="Doors" type="Node2D" parent="NavigationRegion2D" unique_id=305571882]
+position = Vector2(200, 50)
+scale = Vector2(0.1, 0.1)
+
+[node name="Door0" parent="NavigationRegion2D/Doors" unique_id=440082243 node_paths=PackedStringArray("navigation_region") instance=ExtResource("9_g2ved")]
+position = Vector2(-399.99988, -149.99997)
+rotation = 1.5707964
+scale = Vector2(9.999999, 9.999999)
+navigation_region = NodePath("../..")
+
+[node name="Door1" parent="NavigationRegion2D/Doors" unique_id=52350535 node_paths=PackedStringArray("navigation_region") instance=ExtResource("9_g2ved")]
+position = Vector2(-1489.9998, 459.99994)
+scale = Vector2(9.999999, 9.999999)
+navigation_region = NodePath("../..")
+
+[node name="Door2" parent="NavigationRegion2D/Doors" unique_id=1010824192 node_paths=PackedStringArray("navigation_region") instance=ExtResource("9_g2ved")]
+position = Vector2(270, 459.99994)
+scale = Vector2(9.999999, 9.999999)
+navigation_region = NodePath("../..")
+
+[node name="Door3" parent="NavigationRegion2D/Doors" unique_id=1187910403 node_paths=PackedStringArray("navigation_region") instance=ExtResource("9_g2ved")]
+position = Vector2(-239.99988, 809.99994)
+rotation = 1.5707964
+scale = Vector2(9.999999, 9.999999)
+navigation_region = NodePath("../..")
+
+[node name="Objects" type="Node2D" parent="NavigationRegion2D" unique_id=225094344]
+
+[node name="Breakable0" parent="NavigationRegion2D/Objects" unique_id=1409043362 instance=ExtResource("8_r7qbo")]
+position = Vector2(40, 24)
+
+[node name="Breakable1" parent="NavigationRegion2D/Objects" unique_id=163250432 instance=ExtResource("8_r7qbo")]
+position = Vector2(136, 24)
+
+[node name="Breakable2" parent="NavigationRegion2D/Objects" unique_id=517000024 instance=ExtResource("8_r7qbo")]
+position = Vector2(88, 24)
+kind = 1
+
+[node name="Breakable3" parent="NavigationRegion2D/Objects" unique_id=600947784 instance=ExtResource("8_r7qbo")]
+position = Vector2(136, 72)
+kind = 2
+
+[node name="Breakable4" parent="NavigationRegion2D/Objects" unique_id=540735555 instance=ExtResource("8_r7qbo")]
+position = Vector2(152, 120)
+kind = 3
+
+[node name="Breakable5" parent="NavigationRegion2D/Objects" unique_id=441605105 instance=ExtResource("8_r7qbo")]
+position = Vector2(136, 168)
+kind = 4
+
+[node name="Breakable6" parent="NavigationRegion2D/Objects" unique_id=2100284744 instance=ExtResource("8_r7qbo")]
+position = Vector2(280, 120)
+kind = 5
+
+[node name="Medkit" parent="NavigationRegion2D/Objects" unique_id=2013291871 instance=ExtResource("10_mhfj7")]
+position = Vector2(248, 168)
+
+[node name="Exit" parent="NavigationRegion2D/Objects" unique_id=685445200 instance=ExtResource("11_m63tb")]
+position = Vector2(144, 192)
+
+[node name="AlarmLight" parent="NavigationRegion2D/Objects" unique_id=2027446168 instance=ExtResource("12_gnuvk")]
+position = Vector2(208, 0)
