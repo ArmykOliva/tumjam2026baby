@@ -1,8 +1,18 @@
 extends Node
 
 signal combat_started
+signal game_over_started
 
 var is_combat_active: bool = false
+## True once the player has died, until the level restarts.
+var is_game_over: bool = false
+## Why the run ended: "shot", or "captured" (caught holding the pot up).
+var game_over_reason: String = ""
+
+
+func _ready() -> void:
+	# Keep listening for Enter even if the game is paused.
+	process_mode = Node.PROCESS_MODE_ALWAYS
 
 
 func start_combat() -> void:
@@ -11,3 +21,32 @@ func start_combat() -> void:
 
 	is_combat_active = true
 	combat_started.emit()
+
+
+## The player died. Enter restarts the level from here.
+func game_over(reason: String = "shot") -> void:
+	if is_game_over:
+		return
+
+	is_game_over = true
+	game_over_reason = reason
+	game_over_started.emit()
+
+
+## Reloads the current level from the start. This node lives on between scenes, so its own
+## state is reset here too, or the enemies would start the new run already hostile.
+func restart() -> void:
+	is_combat_active = false
+	is_game_over = false
+	game_over_reason = ""
+	get_tree().paused = false
+	get_tree().reload_current_scene()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not is_game_over:
+		return
+	if event is InputEventKey and event.pressed and not event.echo \
+			and event.keycode in [KEY_ENTER, KEY_KP_ENTER]:
+		get_viewport().set_input_as_handled()
+		restart()
