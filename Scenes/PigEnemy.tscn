@@ -6,7 +6,6 @@
 [ext_resource type="Texture2D" path="res://aseprite/animals/pig_police_n.png" id="4_body_n"]
 [ext_resource type="Texture2D" path="res://aseprite/animals/pig_police_legs.png" id="5_legs"]
 [ext_resource type="Texture2D" path="res://aseprite/animals/pig_police_legs_n.png" id="6_legs_n"]
-[ext_resource type="Material" uid="uid://7tlgxr1rqbvu" path="res://materials/enemies.tres" id="7_mat"]
 [ext_resource type="Texture2D" path="res://aseprite/animals/pig_police_dead.png" id="8_dead"]
 [ext_resource type="Texture2D" path="res://aseprite/animals/pig_police_dead_n.png" id="8_dead_n"]
 [ext_resource type="Texture2D" path="res://aseprite/animals/pig_police_legs_45.png" id="9_legs45"]
@@ -25,7 +24,6 @@ body_normal = ExtResource("4_body_n")
 body_frames = 2
 legs_sheet = ExtResource("5_legs")
 legs_normal = ExtResource("6_legs_n")
-category_material = ExtResource("7_mat")
 dead_sheet = ExtResource("8_dead")
 dead_normal = ExtResource("8_dead_n")
 legs_sheet_45 = ExtResource("9_legs45")

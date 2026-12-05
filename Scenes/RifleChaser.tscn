@@ -4,7 +4,6 @@
 [ext_resource type="Script" path="res://Scripts/RifleChaser.gd" id="2_script"]
 [ext_resource type="Texture2D" path="res://Sprites/enemies/rifle_chaser.svg" id="3_tex"]
 [ext_resource type="Script" uid="uid://bd45mny3wwc5p" path="res://Scripts/character_look.gd" id="look_script"]
-[ext_resource type="Material" uid="uid://7tlgxr1rqbvu" path="res://materials/enemies.tres" id="look_mat"]
 [ext_resource type="Texture2D" path="res://aseprite/animals/pig_police.png" id="b"]
 [ext_resource type="Texture2D" path="res://aseprite/animals/pig_police_n.png" id="bn"]
 [ext_resource type="Texture2D" path="res://aseprite/animals/pig_police_legs.png" id="l"]
@@ -34,7 +33,6 @@ reload_time = 1.6
 
 [node name="Look" type="Node2D" parent="."]
 script = ExtResource("look_script")
-category_material = ExtResource("look_mat")
 body_sheet = ExtResource("b")
 body_normal = ExtResource("bn")
 body_frames = 2

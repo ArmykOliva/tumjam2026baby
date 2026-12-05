@@ -4,7 +4,6 @@
 [ext_resource type="Script" path="res://Scripts/SniperChaser.gd" id="2_script"]
 [ext_resource type="Texture2D" path="res://Sprites/enemies/sniper_chaser.svg" id="3_tex"]
 [ext_resource type="Script" uid="uid://bd45mny3wwc5p" path="res://Scripts/character_look.gd" id="look_script"]
-[ext_resource type="Material" uid="uid://7tlgxr1rqbvu" path="res://materials/enemies.tres" id="look_mat"]
 [ext_resource type="Texture2D" path="res://aseprite/animals/owl_sniper.png" id="b"]
 [ext_resource type="Texture2D" path="res://aseprite/animals/owl_sniper_n.png" id="bn"]
 
@@ -33,6 +32,5 @@ default_color = Color(1, 0.15, 0.15, 0.85)
 
 [node name="Look" type="Node2D" parent="."]
 script = ExtResource("look_script")
-category_material = ExtResource("look_mat")
 body_sheet = ExtResource("b")
 body_normal = ExtResource("bn")
