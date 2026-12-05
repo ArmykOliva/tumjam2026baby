@@ -17,6 +17,7 @@ import numpy as np
 from PIL import Image
 
 SHEETS = {
+    "Sprites/player/legs.png": 64,
     "aseprite/legsSheet.png": 64,
     "aseprite/animals/pig_police_legs.png": 64,
 }
