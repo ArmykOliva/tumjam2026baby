@@ -77,6 +77,7 @@ func spawn_bullet() -> void:
 	# Oba projektily naráží do stěn
 	bullet.set_collision_mask_value(1, true)
 	bullet.set_collision_mask_value(3, true)
+	bullet.set_collision_mask_value(9, true)
 
 	if is_enemy_weapon:
 		bullet.set_collision_layer_value(6, true)
