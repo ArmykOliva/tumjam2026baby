@@ -1,191 +1,255 @@
 extends CanvasLayer
-## The in-game HUD. Kept to what the player needs:
-##   - top left: Fiah's HP bar, and her revolver cylinder next to it while the pistol is in hand
-##     (both drawn for 1280x720, so at half size here);
-##   - bottom left: the gun panel (the gun, a pip per round, the 1 2 3 slots) for the SMG and the
-##     shotgun, once he has had the pot (before that he has no gun out);
-##   - the middle: only "You died" / "Captured" / the ending text;
-##   - the controls, one line at the bottom for the first seconds of a level; hold Tab to see them.
+## The in-game HUD, one clean cluster top left, all in Fiah's style (drawn for 1280x720, so at half
+## size here):
+##   - his health as chunky cells (HPCells): they burst when he's hit, pop back when he heals and
+##     beat like a heart when he's low;
+##   - under them the three gun slots (GunSlots): the guns he has, the one in hand lit;
+##   - right of the cells, tops aligned, the ammo of the gun in his hand: her revolver cylinder for
+##     the pistol, the stick mag for the SMG (SmgMag), the side saddle for the shotgun (ShellHolder).
+##     Switching guns slides the old one out and the new one in.
+## No guns on show until he has had the pot (he walks in unarmed). The middle shows only "You died"
+## or "Captured"; after the escape the ending shows its own text, so the HUD shows nothing.
 ## Reads the player every frame, so it needs no wiring. Drop hud.tscn into any level.
 
-const CONTROLS := "WASD move   LMB shoot   RMB tap: throw the pot   RMB hold: block   E strike   Space dash   R reload   Wheel: guns"
-## How long the controls line stays at the start of a level, and how long it takes to fade.
-const CONTROLS_TIME := 12.0
-const CONTROLS_FADE := 2.0
 const MARGIN := 8.0
-## Between the HP bar and the revolver (Fiah's layout: tops aligned).
-const GAP := 12.0
+## Between the HP cells and the gun widget.
+const GAP := 8.0
+## Between the HP cells and the slots under them.
+const SLOTS_GAP := 4.0
+const SLIDE := 24.0
+const SLIDE_TIME := 0.18
 
 @onready var message: Label = $Message
-@onready var controls: Label = $Controls
 
 var _player_seen: bool = false
-var _time: float = 0.0
-var _gun_panel: GunPanel
-var _hp_bar: HPBar
-var _revolver: Revolver
-var _revolver_rounds: int = -1
+var _hp: HPCells
+var _slots: GunSlots
+var _widgets := {}  # kind -> the widget showing that gun's ammo
+var _widget_at := Vector2.ZERO
+var _shown_kind := ""
+var _slide_tweens := {}
+## What the shown widget shows, and how far the reload has got (the SMG's mag out / in, the
+## shotgun's shells loaded and its pump).
+var _rounds: int = -1
+var _mag_out: bool = false
+var _mag_in: bool = false
+var _pumped: bool = false
+var _message_text := ""
 
 
 func _ready() -> void:
-	controls.text = CONTROLS
-	_gun_panel = GunPanel.new()
-	_gun_panel.name = "GunPanel"
-	_gun_panel.anchor_top = 1.0
-	_gun_panel.anchor_bottom = 1.0
-	_gun_panel.offset_left = MARGIN
-	_gun_panel.offset_top = -52.0
-	_gun_panel.offset_right = 240.0
-	_gun_panel.offset_bottom = -12.0
-	_gun_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_gun_panel)
-	_hp_bar = HPBar.new()
-	_hp_bar.name = "HPBar"
-	_hp_bar.position = Vector2(MARGIN, MARGIN)
-	_hp_bar.scale = Vector2(0.5, 0.5)
-	_hp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_hp_bar)
-	_revolver = Revolver.new()
-	_revolver.name = "Revolver"
-	_revolver.handles_input = false
-	_revolver.scale = Vector2(0.5, 0.5)
-	_revolver.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_revolver)
-	_revolver.visible = false
+	_hp = HPCells.new()
+	_hp.name = "HPCells"
+	_hp.position = Vector2(MARGIN, MARGIN)
+	_hp.scale = Vector2(0.5, 0.5)
+	add_child(_hp)
+	_hp.set_hp(5, 5)
+	_slots = GunSlots.new()
+	_slots.name = "GunSlots"
+	_slots.scale = Vector2(0.5, 0.5)
+	add_child(_slots)
+	_slots.position = Vector2(MARGIN, MARGIN + _hp.size.y * 0.5 + SLOTS_GAP)
+	_slots.visible = false
+	_widget_at = Vector2(MARGIN + _hp.size.x * 0.5 + GAP, MARGIN)
+	var revolver := Revolver.new()
+	revolver.handles_input = false
+	_add_widget("pistol", revolver)
+	_add_widget("smg", SmgMag.new())
+	_add_widget("shotgun", ShellHolder.new())
 
 
-func _process(delta: float) -> void:
-	_time += delta
-	_revolver.position = Vector2(_hp_bar.position.x + _hp_bar.size.x * _hp_bar.scale.x + GAP, MARGIN)
-	var fade := clampf((CONTROLS_TIME - _time) / CONTROLS_FADE, 0.0, 1.0)
-	controls.modulate.a = 1.0 if Input.is_key_pressed(KEY_TAB) else fade
+func _add_widget(kind: String, widget: Control) -> void:
+	widget.name = kind.capitalize() + "Ammo"
+	widget.scale = Vector2(0.5, 0.5)
+	widget.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	widget.position = _widget_at
+	add_child(widget)
+	widget.visible = false
+	_widgets[kind] = widget
 
+
+func _process(_delta: float) -> void:
 	var player := get_tree().get_first_node_in_group("player") as PlayerController
-	# No gun on show until he has had the pot: he walks in unarmed.
-	_gun_panel.player = player if player and not player.is_dead and player.has_had_pot else null
 	if GameManager.game_over_reason == "escaped":
-		message.text = GameManager.ending_text(GameManager.ending) + "\n\nEnter to restart"
-		_hide_bars()
+		# the ending reveal and the replay show their own text
+		_set_message("")
+		_hide_all()
 		return
 	if player == null or player.is_dead:
 		# The player is removed from the level when it dies.
 		var ending := "Captured" if GameManager.game_over_reason == "captured" else "You died"
-		message.text = ending + "\nEnter to restart" if _player_seen else ""
-		_hide_bars()
+		_set_message(ending + "\nEnter to restart" if _player_seen else "")
+		_hide_all()
 		return
 	_player_seen = true
-	message.text = ""
+	_set_message("")
 
-	_hp_bar.visible = true
-	_hp_bar.max_hp = player.max_health
-	_hp_bar.hp = player.health
-	if player.has_had_pot:
-		_update_revolver(player.gun)
+	_hp.visible = true
+	_hp.set_hp(player.health, player.max_health)
+	# No gun on show until he has had the pot: he walks in unarmed.
+	if not player.has_had_pot or player.gun == null:
+		_slots.visible = false
+		_show_kind("")
+		return
+	_slots.visible = true
+	_slots.show_guns(player)
+	var gun := player.gun
+	if gun.kind != _shown_kind:
+		_show_kind(gun.kind, gun)
+	_drive(gun)
+	if Input.is_action_just_pressed("Shoot") and (gun.ammo <= 0 or gun.is_reloading) \
+			and not player.is_pot_raised():
+		var widget: Control = _widgets.get(gun.kind)
+		if widget and widget.has_method("jam"):
+			widget.jam()
+
+
+func _set_message(text: String) -> void:
+	if text == _message_text:
+		return
+	_message_text = text
+	message.text = text
+	if text != "":
+		# the death line drops in
+		message.pivot_offset = message.size / 2.0
+		message.modulate.a = 0.0
+		message.scale = Vector2(1.6, 1.6)
+		var tw := create_tween().set_parallel(true)
+		tw.tween_property(message, "modulate:a", 1.0, 0.25)
+		tw.tween_property(message, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _hide_all() -> void:
+	_hp.visible = false
+	_slots.visible = false
+	_show_kind("")
+
+
+## Slides the old gun's widget out and the new one in, showing the gun's magazine as it is.
+func _show_kind(kind: String, gun: Pistol = null) -> void:
+	if kind == _shown_kind:
+		return
+	if _widgets.has(_shown_kind):
+		_slide(_widgets[_shown_kind], false)
+	_shown_kind = kind
+	_rounds = -1
+	_mag_out = false
+	_mag_in = false
+	_pumped = false
+	if gun and _widgets.has(kind):
+		var widget: Control = _widgets[kind]
+		widget.set_rounds(gun.ammo)
+		_rounds = gun.ammo
+		_slide(widget, true)
+
+
+func _slide(widget: Control, show: bool) -> void:
+	var old: Tween = _slide_tweens.get(widget)
+	if old and old.is_valid():
+		old.kill()
+	var tw := create_tween().set_parallel(true)
+	_slide_tweens[widget] = tw
+	if show:
+		widget.visible = true
+		widget.position = _widget_at + Vector2(0, -SLIDE)
+		widget.modulate.a = 0.0
+		tw.tween_property(widget, "position", _widget_at, SLIDE_TIME).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(widget, "modulate:a", 1.0, SLIDE_TIME * 0.6)
 	else:
-		_revolver.visible = false
+		tw.tween_property(widget, "position", _widget_at + Vector2(-SLIDE, 0), SLIDE_TIME * 0.8).set_ease(Tween.EASE_IN)
+		tw.tween_property(widget, "modulate:a", 0.0, SLIDE_TIME * 0.8)
+		tw.chain().tween_callback(widget.hide)
 
 
-func _hide_bars() -> void:
-	_gun_panel.player = null
-	_hp_bar.visible = false
-	_revolver.visible = false
+## Plays what happened to the gun's magazine since the last frame on its widget.
+func _drive(gun: Pistol) -> void:
+	var widget: Control = _widgets.get(gun.kind)
+	if widget == null:
+		return
+	match gun.kind:
+		"pistol":
+			_drive_revolver(widget as Revolver, gun)
+		"smg":
+			_drive_mag(widget as SmgMag, gun)
+		"shotgun":
+			_drive_shells(widget as ShellHolder, gun)
 
 
 ## The revolver follows the pistol's magazine: a shot turns it one chamber, a finished reload
-## spins it back full. Anything else (switching back to the pistol) snaps it.
-func _update_revolver(gun: Pistol) -> void:
-	_revolver.visible = gun.kind == "pistol"
-	if not _revolver.visible:
-		_revolver_rounds = -1
-		return
+## spins it back full. Anything else snaps it.
+func _drive_revolver(revolver: Revolver, gun: Pistol) -> void:
 	if gun.is_reloading:
 		return
 	var rounds := mini(gun.ammo, Revolver.SLOTS)
-	if rounds == _revolver_rounds:
+	if rounds == _rounds:
 		return
-	if rounds == _revolver_rounds - 1:
-		_revolver.shoot()
-	elif rounds == Revolver.SLOTS and _revolver_rounds >= 0:
-		_revolver.reload()
+	if rounds < _rounds and _rounds - rounds <= 2:
+		for i in _rounds - rounds:
+			revolver.shoot()
+	elif rounds == Revolver.SLOTS and _rounds >= 0:
+		revolver.reload()
 	else:
-		_revolver.set_rounds(rounds)
-	_revolver_rounds = rounds
+		revolver.set_rounds(rounds)
+	_rounds = rounds
 
 
-## The gun in his hand (its floor drawing, twice the size), a pip per round in the magazine (red
-## shells for the shotgun) that refill while he reloads, and the 1 2 3 slots: the guns he has are
-## lit, the one in hand brightest. Pops when he switches.
-class GunPanel extends Control:
-	const BRASS := Color(0.86, 0.68, 0.3)
-	const SHELL := Color(0.78, 0.18, 0.16)
-	const EMPTY := Color(0.2, 0.2, 0.22, 0.8)
-	const SLOTS := ["pistol", "smg", "shotgun"]
+## The mag drops out as the reload starts and a full one goes in when his hand slams it home
+## (reload frame 3, the click).
+func _drive_mag(mag: SmgMag, gun: Pistol) -> void:
+	if gun.is_reloading:
+		if not _mag_out:
+			_mag_out = true
+			mag.drop()
+		if not _mag_in and gun.reload_frame() >= 3:
+			_mag_in = true
+			mag.insert()
+			_rounds = gun.magazine_size
+		return
+	_mag_out = false
+	_mag_in = false
+	if gun.ammo == _rounds:
+		return
+	if gun.ammo < _rounds and _rounds - gun.ammo <= 3:
+		for i in _rounds - gun.ammo:
+			mag.shoot()
+	elif gun.ammo == gun.magazine_size and _rounds >= 0:
+		mag.insert()
+	else:
+		mag.set_rounds(gun.ammo)
+	_rounds = gun.ammo
 
-	var player: PlayerController:
-		set(value):
-			if value == player:
-				return
-			if player and player.gun_changed.is_connected(_on_gun_changed):
-				player.gun_changed.disconnect(_on_gun_changed)
-			player = value
-			if player:
-				player.gun_changed.connect(_on_gun_changed)
-	var _pop: float = 0.0
 
-	func _on_gun_changed(_gun: Pistol) -> void:
-		_pop = 1.0
-
-	func _process(delta: float) -> void:
-		_pop = maxf(0.0, _pop - delta * 5.0)
-		queue_redraw()
-
-	func _draw() -> void:
-		if player == null or player.gun == null:
-			return
-		var gun := player.gun
-		var font := get_theme_default_font()
-		# slots
-		for i in SLOTS.size():
-			var kind: String = SLOTS[i]
-			var colour := Color(0.35, 0.35, 0.38, 0.8)
-			if player.has_gun(kind):
-				colour = Color(0.85, 0.85, 0.85)
-			if gun.kind == kind:
-				colour = Color(1.0, 0.85, 0.4)
-			_text(font, Vector2(i * 10, 8), str(i + 1), 9, colour)
-		# the gun, popping up a little when it's new in his hand
-		var texture: Texture2D = WeaponPickup.TEXTURES.get(gun.kind)
-		var x := 0.0
-		if texture:
-			var icon_size := texture.get_size() * (2.0 + _pop * 0.5)
-			var icon_at := Vector2(0, 28) - Vector2(0, icon_size.y / 2.0) \
-				- Vector2(icon_size.x - texture.get_size().x * 2.0, 0) / 2.0
-			draw_texture_rect(texture, Rect2(icon_at.round(), icon_size.round()), false)
-			x = texture.get_size().x * 2.0 + 4.0
-		# rounds: filled for what's in the magazine (filling up while reloading)
-		var shown := gun.ammo
-		if gun.is_reloading:
-			shown = int(gun.reload_progress() * gun.magazine_size)
-		var shell := gun.kind == "shotgun"
-		var pip := Vector2(3, 6) if shell else Vector2(2, 5)
-		var step := pip.x + 1.0
-		var per_row := maxi(1, int((size.x - x) / step))
-		for i in (0 if gun.kind == "pistol" else gun.magazine_size):
-			var row := floori(float(i) / per_row)
-			var col := i % per_row
-			var at := Vector2(x + col * step, 22 + row * (pip.y + 2))
-			var filled := i < shown
-			var colour := (SHELL if shell else BRASS) if filled else EMPTY
-			if filled and gun.is_reloading:
-				colour = Color(colour, 0.55)
-			draw_rect(Rect2(at, pip), colour)
-			if filled and shell:
-				draw_rect(Rect2(at + Vector2(0, pip.y - 2), Vector2(pip.x, 2)), BRASS)  # the brass base
-		var label := "%s  %d/%d" % [gun.display_name.to_upper(), gun.ammo, gun.magazine_size]
-		if gun.is_reloading:
-			label = "%s  RELOADING" % gun.display_name.to_upper()
-		_text(font, Vector2(x, 18), label, 9, Color(1, 1, 1))
-
-	func _text(font: Font, at: Vector2, text: String, font_size: int, colour: Color) -> void:
-		draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 3, Color(0, 0, 0))
-		draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, colour)
+## A shell slides in for every shell his hand pushes in (reload frame 2), the holder kicks at the pump.
+func _drive_shells(holder: ShellHolder, gun: Pistol) -> void:
+	if gun.is_reloading:
+		var steps := gun.reload_steps(gun.magazine_size - gun.ammo)
+		var at := mini(int(gun.reload_progress() * steps.size()), steps.size() - 1)
+		var loaded := 0
+		var pumped := false
+		for i in at + 1:
+			if steps[i] == 2:
+				loaded += 1
+			elif steps[i] == 3:
+				pumped = true
+		var shown := mini(gun.ammo + loaded, gun.magazine_size)
+		while _rounds < shown:
+			holder.load_shell()
+			_rounds += 1
+		if pumped and not _pumped:
+			_pumped = true
+			holder.pump()
+		return
+	_pumped = false
+	if gun.ammo == _rounds:
+		return
+	if gun.ammo < _rounds and _rounds - gun.ammo <= 2:
+		for i in _rounds - gun.ammo:
+			holder.shoot()
+	elif gun.ammo > _rounds and _rounds >= 0:
+		while _rounds < gun.ammo:
+			holder.load_shell()
+			_rounds += 1
+		holder.pump()
+	else:
+		holder.set_rounds(gun.ammo)
+	_rounds = gun.ammo
