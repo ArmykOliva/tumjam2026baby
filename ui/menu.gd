@@ -12,7 +12,7 @@ const BUTTON_START_Y_RATIO := 0.42
 const BUTTON_SPACING := 80.0
 const BUTTON_STAGGER := 0.18
 const LOGO_TWEEN_TIME := 0.5
-const BUTTON_WIDTH := 128.0  # must match MenuButton.FINAL_SIZE.x
+const BUTTON_WIDTH := 128.0  # must match PixelMenuButton.FINAL_SIZE.x
 
 enum State { IDLE, ACTIVE }
 
@@ -20,7 +20,7 @@ enum State { IDLE, ACTIVE }
 @onready var logo: TextureRect = $MenuRoot/Logo
 @onready var prompt: PixelLabel = $MenuRoot/Prompt
 
-var buttons: Array[MenuButton] = []
+var buttons: Array[PixelMenuButton] = []
 var state: State = State.IDLE
 var idle_time := 0.0
 var pulse_t := 0.0
@@ -33,7 +33,7 @@ func _ready() -> void:
 	_known_logo_texture = logo.texture
 
 	for label in ["START", "OPTIONS", "EXIT"]:
-		var button := MenuButton.new()
+		var button := PixelMenuButton.new()
 		button.label_text = label
 		button.pressed.connect(_on_button_pressed.bind(label))
 		root.add_child(button)
