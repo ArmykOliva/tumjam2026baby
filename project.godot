@@ -25,16 +25,17 @@ GameManager="*uid://dvmfmmvc5ghnn"
 Music="*res://Scripts/Music.gd"
 Story="*res://Scripts/Story.gd"
 Checkpoint="*res://Scripts/Checkpoint.gd"
+Sfx="*res://Scripts/Sfx.gd"
 
 [display]
 
-mouse_cursor/custom_image="res://ui/crosshair.png"
-mouse_cursor/custom_image_hotspot=Vector2(12, 12)
 window/size/viewport_width=640
 window/size/viewport_height=360
 window/size/window_width_override=1280
 window/size/window_height_override=720
 window/stretch/mode="viewport"
+mouse_cursor/custom_image="res://ui/crosshair.png"
+mouse_cursor/custom_image_hotspot=Vector2(12, 12)
 
 [global_group]
 
