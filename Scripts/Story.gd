@@ -519,8 +519,8 @@ func _watch_player() -> void:
 	# The first time he picks it up (later pick-ups after a throw stay quiet).
 	if _player.carried_pot and not _had_pot:
 		_had_pot = true
-		whisper("yes... yes", "player")
-		whisper(["it's yours", "sweet honey"].pick_random(), "edge", false, 1.2)
+		_pickup_moment()
+		whisper(["it's yours", "sweet honey"].pick_random(), "edge", false, 2.2)
 
 
 func _watch_pot() -> void:
@@ -723,3 +723,67 @@ func _someone_near(at: Vector2, reach: float) -> bool:
 		if node is Patient and (node as Node2D).global_position.distance_to(at) < reach:
 			return true
 	return false
+
+
+# --- The first pickup ------------------------------------------------------------------------
+
+const HEART := preload("res://ui/fx/heart.png")
+const PICKUP_TEXT := "sweet honey pot"
+const PICKUP_ZOOM := 1.6
+
+## He has it: the camera leans in, "sweet honey pot" rises over him and three yellow hearts float
+## out of him. On a layer that follows the camera, so the dark start doesn't swallow them.
+func _pickup_moment() -> void:
+	if _player == null or not is_instance_valid(_player):
+		return
+	var scene := get_tree().current_scene
+	var cam := get_viewport().get_camera_2d()
+	if cam:
+		var base := cam.zoom
+		var zoom := create_tween()
+		zoom.tween_property(cam, "zoom", base * PICKUP_ZOOM, 0.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		zoom.tween_interval(1.4)
+		zoom.tween_property(cam, "zoom", base, 0.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	var layer := CanvasLayer.new()
+	layer.name = "PickupMoment"
+	layer.follow_viewport_enabled = true
+	layer.layer = 2
+	scene.add_child(layer)
+	var at := _player.global_position
+
+	# the words: honey, with a dark shadow, popping in, rising and fading
+	var words := Node2D.new()
+	layer.add_child(words)
+	words.position = at + Vector2(0, -36)
+	for shadow in [true, false]:
+		var label := PixelLabel.new()
+		label.pixel_scale = 1
+		label.text = PICKUP_TEXT
+		label.color = Color(0.25, 0.12, 0.0, 0.9) if shadow else Color(1.0, 0.82, 0.3)
+		words.add_child(label)
+		label.position = -label.size / 2.0 + (Vector2(1, 1) if shadow else Vector2.ZERO)
+	words.scale = Vector2(0.2, 0.2)
+	words.modulate.a = 0.0
+	var tw := words.create_tween()
+	tw.tween_property(words, "scale", Vector2(1.15, 1.15), 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(words, "modulate:a", 1.0, 0.12)
+	tw.tween_property(words, "scale", Vector2.ONE, 0.12)
+	tw.tween_property(words, "position", words.position + Vector2(0, -8), 1.3).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(words, "modulate:a", 0.0, 0.5)
+	tw.tween_callback(layer.queue_free)
+
+	# three yellow hearts, one after another, swaying up
+	for i in 3:
+		var heart := Sprite2D.new()
+		heart.texture = HEART
+		layer.add_child(heart)
+		var start := at + Vector2((i - 1) * 9.0, -6.0)
+		heart.position = start
+		heart.scale = Vector2.ZERO
+		var sway := (i - 1) * 6.0 + randf_range(-2.0, 2.0)
+		var ht := heart.create_tween()
+		ht.tween_interval(0.15 + i * 0.16)
+		ht.tween_property(heart, "scale", Vector2(1.3, 1.3), 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		ht.tween_property(heart, "scale", Vector2.ONE, 0.08)
+		ht.tween_property(heart, "position", start + Vector2(sway, -16.0), 1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		ht.parallel().tween_property(heart, "modulate:a", 0.0, 0.5).set_delay(0.6)
