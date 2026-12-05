@@ -1,7 +1,9 @@
 class_name SniperChaser
 extends Chaser
-## Finds a spot with a long shot, aims with a visible laser (the warning before it fires), fires
-## once it is aimed, then runs to cover and reloads there (design doc, Chasers).
+## The owl: holds a long sightline from its post (it sees far, detection_range). Once it knows where
+## the player is it finds a spot with a long shot, aims with a visible laser (the warning before it
+## fires, aim_time), fires once it is aimed, then relocates: runs to cover and reloads there, and
+## looks for a new spot (design doc, Chasers). One shot kills it.
 
 enum Phase { SEEK, AIM, RETREAT, RELOAD }
 
@@ -26,8 +28,22 @@ var _spot_age: float = 0.0
 
 
 func _ready() -> void:
+	flank = false
+	takes_cover = false
 	super()
 	laser.visible = false
+	# the warning must read in the dark: the level's lights don't shade it
+	var unshaded := CanvasItemMaterial.new()
+	unshaded.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	laser.material = unshaded
+
+
+## Lost him: the aim drops, it searches and goes back to its post (Enemy).
+func start_search() -> void:
+	laser.visible = false
+	phase = Phase.SEEK
+	firing_spot = Vector2.INF
+	super()
 
 
 func handle_chase(delta: float) -> void:
@@ -102,10 +118,10 @@ func _find_firing_spot() -> Vector2:
 
 	var longest := minf(max_range, detection_range * 0.9)
 	for i in 48:
-		var want := player.global_position + Vector2.from_angle(randf() * TAU) \
+		var want := last_known + Vector2.from_angle(randf() * TAU) \
 			* randf_range(min_range + 30.0, longest)
 		var point := NavigationServer2D.map_get_closest_point(map, want)
-		var to_player := point.distance_to(player.global_position)
+		var to_player := point.distance_to(last_known)
 		# A margin past min_range: it stops a few pixels short of the spot when it walks there.
 		if to_player < min_range + 20.0 or to_player > longest:
 			continue
@@ -131,6 +147,8 @@ func _aim(delta: float) -> void:
 		phase = Phase.SEEK
 		return
 
+	if stagger_left > 0.0:
+		return
 	# Long shots need a tight aim: 6 degrees off misses by a body width at 150 px.
 	var aimed := turn_toward(player.global_position, delta, aim_turn_speed, 1.5)
 	timer -= delta

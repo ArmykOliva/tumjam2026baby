@@ -13,7 +13,8 @@ script = ExtResource("2_script")
 move_speed = 80.0
 detection_range = 450.0
 attack_range = 450.0
-max_health = 2
+max_health = 1
+lose_time = 7.0
 turn_speed = 4.0
 
 [node name="Sprite2D" parent="." index="0"]
@@ -26,9 +27,11 @@ rotation = -0.028
 fire_cooldown = 0.2
 magazine_size = 1
 reload_time = 2.0
+inaccuracy_degrees = 0.0
+bullet_speed = Vector2(950, 950)
 
 [node name="Laser" type="Line2D" parent="."]
-width = 10.0
+width = 14.0
 default_color = Color(1, 0.15, 0.15, 0.85)
 
 [node name="Look" type="Node2D" parent="."]

@@ -1,9 +1,11 @@
 class_name EnemyDoor
 extends StaticBody2D
 ## A door enemies come out of. The player can't go through it: it is a wall (layer 1).
-## Once combat starts it sends out the scenes in `enemies`, in that order, one at a time: each
-## comes out `spawn_interval` seconds after the one before, as soon as the doorway is clear.
-## They are reinforcements: they come out already hunting the player, wherever he is.
+## Once the fight is on (GameManager.combat_started) AND the fight is here: the player comes within
+## wake_radius of the door, or an enemy within wake_radius of it is hunting him. Then it sends out
+## the scenes in `enemies`, in that order, one at a time: each comes out `spawn_interval` seconds
+## after the one before, as soon as the doorway is clear. They are reinforcements: they come out
+## knowing where he is (and walk back to the door if they lose him).
 ## The door faces right (+x); rotate it so that side points into the room. Put it on a straight
 ## piece of thin wall: it covers the wall band (pixels 5 to 10 of the tile) and a pixel either side.
 
@@ -11,8 +13,10 @@ signal enemy_spawned(enemy: Enemy)
 
 ## The enemies this door sends out, first to last.
 @export var enemies: Array[PackedScene] = []
-## Seconds from the first shot until the first enemy comes out.
+## Seconds from waking up until the first enemy comes out.
 @export var start_delay: float = 1.0
+## It wakes when the player (or a hunting enemy) is this close, in pixels.
+@export var wake_radius: float = 320.0
 ## Seconds between one enemy and the next.
 @export var spawn_interval: float = 1.5
 ## How far in front of the door they appear, in pixels.
@@ -43,9 +47,6 @@ var _open_left: float = 0.0
 func _ready() -> void:
 	add_to_group("enemy_doors")
 	sprite.texture = closed_texture
-	GameManager.combat_started.connect(_start)
-	if GameManager.is_combat_active:
-		_start()
 
 
 ## How many enemies all the doors in the level still have to send out.
@@ -65,6 +66,18 @@ func spawn_point() -> Vector2:
 	return global_position + Vector2.from_angle(global_rotation) * spawn_distance
 
 
+## The fight is here: the player is near, or an enemy near the door is hunting him.
+func _should_wake() -> bool:
+	var player := get_tree().get_first_node_in_group("player") as Node2D
+	if player and player.global_position.distance_to(global_position) <= wake_radius:
+		return true
+	for node in get_tree().get_nodes_in_group("enemies"):
+		var enemy := node as Enemy
+		if enemy and enemy.is_hunting() and enemy.global_position.distance_to(global_position) <= wake_radius:
+			return true
+	return false
+
+
 func _start() -> void:
 	if _started:
 		return
@@ -78,6 +91,8 @@ func _physics_process(delta: float) -> void:
 		if _open_left <= 0.0:
 			sprite.texture = closed_texture
 
+	if not _started and GameManager.is_combat_active and remaining() > 0 and _should_wake():
+		_start()
 	if not _started or remaining() <= 0 or GameManager.is_game_over:
 		return
 	_wait -= delta
@@ -108,9 +123,10 @@ func _spawn(scene: PackedScene) -> void:
 	sprite.texture = open_texture
 	_open_left = OPEN_TIME
 	if enemy is Enemy:
-		# Straight to CHASE (not IDLE, which waits to see him): it leaves the doorway at once and
-		# heads for the player, and the next one can come out.
-		(enemy as Enemy).current_state = Enemy.State.CHASE
+		# Straight to the hunt (not on guard, which waits to see him): it leaves the doorway at once
+		# and heads for the player, and the next one can come out.
+		var player := get_tree().get_first_node_in_group("player") as Node2D
+		(enemy as Enemy).alert_to(player.global_position if player else point)
 		enemy_spawned.emit(enemy)
 
 

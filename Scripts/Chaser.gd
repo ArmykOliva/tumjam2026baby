@@ -22,11 +22,10 @@ var seen_for: float = 0.0
 var sees_player: bool = false
 
 
-func _physics_process(delta: float) -> void:
-	if current_state != State.DEAD and is_instance_valid(player):
-		sees_player = can_see_player()
-		seen_for = seen_for + delta if sees_player else 0.0
+func _update_awareness(delta: float) -> void:
 	super(delta)
+	sees_player = sees_now
+	seen_for = seen_for + delta if sees_player else 0.0
 
 
 ## Turns toward the target. Returns true once it is aimed within `tolerance` degrees.
@@ -51,9 +50,10 @@ func hold_still() -> void:
 
 ## Shoots if it is aimed, has seen the player for at least reaction_time, and nothing is in the
 ## way of the shot.
-func try_shoot(aimed: bool) -> void:
-	if aimed and sees_player and seen_for >= reaction_time and has_clear_shot():
-		pistol.shoot()
+func try_shoot(aimed: bool) -> bool:
+	if stagger_left <= 0.0 and aimed and sees_player and seen_for >= reaction_time and has_clear_shot():
+		return pistol.shoot()
+	return false
 
 
 ## True if a bullet would reach the player from here: no wall or furniture in between.
