@@ -16,14 +16,16 @@ const MAX_MOMENTS := 3
 const ESCAPE_LEAD_IN := 2.0
 
 ## Each frame: {t,
-##   player: [pos, rot, alive, visible, texture, hframes, frame],
+##   player: [pos, rot, alive, visible, texture, hframes, vframes, frame],
 ##   pot: [pos, rot, scale, state] or missing,
-##   enemies: [[pos, rot], ...] in the order of `enemies` (null once gone or not yet there),
+##   enemies: [[pos, rot, frame], ...] in the order of `enemies` (null once gone or not yet
+##   there; frame is its body's frame: gun lowered or drawn),
 ##   bullets: [[pos, dir], ...]}.
 var frames: Array[Dictionary] = []
 ## Every enemy seen so far, in order (doors add more during the run).
 var enemies: Array[Enemy] = []
-## Per enemy: {texture, scale} of its sprite, so the replay can draw it after it's gone.
+## Per enemy: {texture, scale, hframes, vframes} of its drawn body, so the replay can draw it
+## after it's gone.
 var enemy_looks: Array[Dictionary] = []
 ## Per enemy index: {t, pos, rot} where it died. The replay leaves its body there.
 var deaths: Dictionary = {}
@@ -69,9 +71,9 @@ func _sample() -> void:
 
 	var frame := {"t": time}
 	if player:
-		var body := player.sprite
+		var body := player.sprite  # the look's body, or the placeholder sprite
 		frame.player = [player.global_position, player.global_rotation, not player.is_dead,
-			body.visible, body.texture, body.hframes, body.frame]
+			body.is_visible_in_tree(), body.texture, body.hframes, body.vframes, body.frame]
 	if pot:
 		if not pot.splashed.is_connected(_on_splashed):
 			pot.splashed.connect(_on_splashed)
@@ -82,7 +84,8 @@ func _sample() -> void:
 	var states: Array = []
 	for enemy in enemies:
 		if is_instance_valid(enemy) and enemy.current_state != Enemy.State.DEAD:
-			states.append([enemy.global_position, enemy.global_rotation])
+			var body := _body_of(enemy)
+			states.append([enemy.global_position, enemy.global_rotation, body.frame if body else 0])
 		else:
 			states.append(null)
 	frame.enemies = states
@@ -102,9 +105,18 @@ func _register_new_enemies() -> void:
 			continue
 		_index_of[enemy] = enemies.size()
 		enemies.append(enemy)
-		var sprite := enemy.get_node_or_null("Sprite2D") as Sprite2D
-		enemy_looks.append({"texture": sprite.texture if sprite else null,
-			"scale": sprite.global_scale if sprite else Vector2.ONE})
+		var body := _body_of(enemy)
+		enemy_looks.append({"texture": body.texture if body else null,
+			"scale": body.global_scale if body else Vector2.ONE,
+			"hframes": body.hframes if body else 1, "vframes": body.vframes if body else 1})
+
+
+## The sprite that draws the enemy: its look's body (CharacterLook), or the old Sprite2D.
+func _body_of(enemy: Enemy) -> Sprite2D:
+	var look := enemy.get_node_or_null("Look") as CharacterLook
+	if look and look.body:
+		return look.body
+	return enemy.get_node_or_null("Sprite2D") as Sprite2D
 
 
 func _on_enemy_died(enemy: Enemy) -> void:

@@ -100,6 +100,8 @@ func _stand_in(look: Dictionary, tint: Color) -> Sprite2D:
 	var sprite := Sprite2D.new()
 	sprite.texture = look.get("texture")
 	sprite.scale = look.get("scale", Vector2.ONE)
+	sprite.hframes = look.get("hframes", 1)
+	sprite.vframes = look.get("vframes", 1)
 	sprite.modulate = tint
 	sprite.visible = false
 	add_child(sprite)
@@ -187,9 +189,11 @@ func _show(t: float) -> void:
 		var to: Array = b.get("player", p)
 		player_shown = p[3]
 		_player.visible = player_shown
+		_player.frame = 0
 		_player.texture = p[4]
 		_player.hframes = p[5]
-		_player.frame = p[6]
+		_player.vframes = p[6]
+		_player.frame = p[7]
 		_player.global_position = (p[0] as Vector2).lerp(to[0], w)
 		_player.global_rotation = lerp_angle(p[1], to[1], w)
 		_player.modulate = Color.WHITE if p[2] else Color(0.75, 0.5, 0.5)
@@ -221,6 +225,7 @@ func _show(t: float) -> void:
 			continue
 		var to: Variant = b.enemies[k] if k < b.enemies.size() and b.enemies[k] != null else from
 		sprite.visible = true
+		sprite.frame = clampi(from[2], 0, sprite.hframes * sprite.vframes - 1)
 		sprite.global_position = (from[0] as Vector2).lerp(to[0], w)
 		sprite.global_rotation = lerp_angle(from[1], to[1], w)
 		sprite.z_index = 0

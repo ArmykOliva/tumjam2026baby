@@ -69,8 +69,10 @@ func _escape(player: PlayerController) -> void:
 	var tween := create_tween()
 	tween.tween_property(player, "global_position", beyond, WALK_OUT_TIME)
 	tween.tween_callback(func() -> void:
-		player.sprite.visible = false
-		player.legs.visible = false)
+		if player.look:
+			player.look.visible = false  # body and legs
+		else:
+			player.sprite.visible = false)
 
 	# The illusion falls away: the real world spreads out from the door. Not in the secret
 	# ending, where nothing happened to reveal.
