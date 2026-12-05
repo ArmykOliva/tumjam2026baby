@@ -10,6 +10,10 @@
 [ext_resource type="Texture2D" path="res://aseprite/animals/pig_police_dead_n.png" id="8_dead_n"]
 [ext_resource type="Texture2D" path="res://aseprite/animals/pig_police_legs_45.png" id="9_legs45"]
 [ext_resource type="Texture2D" path="res://aseprite/animals/pig_police_legs_45_n.png" id="9_legs45_n"]
+[ext_resource type="Texture2D" path="res://aseprite/humans/police.png" id="rw_1"]
+[ext_resource type="Texture2D" path="res://aseprite/humans/police_dead.png" id="rw_2"]
+[ext_resource type="Texture2D" path="res://aseprite/humans/police_legs.png" id="rw_3"]
+[ext_resource type="Texture2D" path="res://aseprite/humans/police_legs_45.png" id="rw_4"]
 
 [node name="PigEnemy" instance=ExtResource("1_enemy")]
 
@@ -19,6 +23,7 @@ rotation = -0.121
 
 [node name="Look" type="Node2D" parent="."]
 script = ExtResource("2_look")
+real_world_swaps = {ExtResource("3_body"): ExtResource("rw_1"), ExtResource("8_dead"): ExtResource("rw_2"), ExtResource("5_legs"): ExtResource("rw_3"), ExtResource("9_legs45"): ExtResource("rw_4")}
 body_sheet = ExtResource("3_body")
 body_normal = ExtResource("4_body_n")
 body_frames = 2
