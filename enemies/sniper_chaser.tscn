@@ -5,7 +5,7 @@
 [ext_resource type="PackedScene" path="res://Pistol.tscn" id="3_pistol"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_body"]
-radius = 7.0
+radius = 10.0
 
 [node name="SniperChaser" type="CharacterBody2D"]
 collision_layer = 8
@@ -23,8 +23,8 @@ shape = SubResource("CircleShape2D_body")
 texture = ExtResource("2_tex")
 
 [node name="Pistol" parent="." instance=ExtResource("3_pistol")]
-position = Vector2(9, 0)
-scale = Vector2(0.04, 0.04)
+position = Vector2(13, 0)
+scale = Vector2(0.056, 0.056)
 is_enemy_weapon = true
 fire_cooldown = 0.1
 magazine_size = 1
@@ -35,7 +35,7 @@ spread_degrees = 0.0
 [node name="NavigationAgent2D" type="NavigationAgent2D" parent="."]
 path_desired_distance = 4.0
 target_desired_distance = 6.0
-radius = 8.0
+radius = 11.0
 
 [node name="Laser" type="Line2D" parent="."]
 visible = false

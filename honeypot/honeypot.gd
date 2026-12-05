@@ -95,12 +95,12 @@ func _follow_carrier(delta: float) -> void:
 	if not is_instance_valid(carrier):
 		return
 	if is_raised:
-		global_position = carrier.global_position + Vector2(12, 0).rotated(carrier.rotation)
+		global_position = carrier.global_position + Vector2(16, 0).rotated(carrier.rotation)
 		scale = Vector2.ONE * 1.25
 		if carrier.is_touching_enemy() and _capture():
 			return
 	else:
-		global_position = carrier.global_position + Vector2(-4, 8).rotated(carrier.rotation)
+		global_position = carrier.global_position + Vector2(-6, 11).rotated(carrier.rotation)
 		scale = Vector2.ONE * 0.8
 	rotation = carrier.rotation
 

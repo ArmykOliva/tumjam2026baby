@@ -26,7 +26,7 @@ const ENEMY_MASK := 8
 @export_group("Melee")
 @export var melee_damage: int = 1
 ## How far the punch reaches from the player's centre, in pixels.
-@export var melee_reach: float = 22.0
+@export var melee_reach: float = 28.0
 @export var melee_arc_degrees: float = 100.0
 @export var melee_cooldown: float = 0.35
 

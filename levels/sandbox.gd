@@ -11,7 +11,7 @@ extends Node2D
 
 func _ready() -> void:
 	var polygon := NavigationPolygon.new()
-	polygon.agent_radius = 8.0
+	polygon.agent_radius = 11.0
 	polygon.parsed_geometry_type = NavigationPolygon.PARSED_GEOMETRY_STATIC_COLLIDERS
 	polygon.parsed_collision_mask = 1
 	polygon.add_outline(PackedVector2Array([

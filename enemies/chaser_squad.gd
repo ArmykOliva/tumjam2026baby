@@ -14,7 +14,7 @@ const BLOCK_DISTANCE := 90.0
 ## Closer to the exit than this, nobody runs to block any more: it's a straight fight.
 const MIN_BLOCK_DISTANCE := 40.0
 ## Two blockers stand this far apart, side by side across the way.
-const PAIR_SPACING := 30.0
+const PAIR_SPACING := 36.0
 const MAX_BLOCKERS := 2
 ## Re-plan every this many physics frames.
 const PLAN_EVERY := 15

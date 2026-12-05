@@ -26,7 +26,7 @@ const SIGHT_MASK := 1
 
 @export_group("Melee")
 ## When the player comes this close (centre to centre), the Chaser stops and hits instead of shooting.
-@export var melee_range: float = 24.0
+@export var melee_range: float = 30.0
 ## The visible wind-up before the hit lands. Long enough to dash or step away.
 @export var melee_windup: float = 0.35
 @export var melee_cooldown: float = 1.0
