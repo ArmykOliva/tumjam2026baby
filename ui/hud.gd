@@ -20,7 +20,7 @@ func _process(_delta: float) -> void:
 	var player := get_tree().get_first_node_in_group("player") as PlayerController
 	if GameManager.game_over_reason == "escaped":
 		stats.text = ""
-		message.text = _ending_text(GameManager.ending) + "\n\nEnter to restart"
+		message.text = GameManager.ending_text(GameManager.ending) + "\n\nEnter to restart"
 		input_debug.text = ""
 		return
 	if player == null or player.is_dead:
@@ -71,17 +71,6 @@ func _input_state() -> String:
 			held.append(action)
 	# The frame count shows whether the game is running at all (it stops if the editor pauses it).
 	return "frame %d   input: %s" % [Engine.get_process_frames(), ", ".join(held) if held.size() > 0 else "-"]
-
-
-## Placeholder text for the endings (design doc, Endings).
-func _ending_text(ending: String) -> String:
-	match ending:
-		"secret":
-			return "Secret ending\nYou walked out without firing a shot"
-		"bad":
-			return "You escaped\nThe illusion falls away. The baby didn't make it"
-		_:
-			return "You escaped\nThe illusion falls away. The baby is alive"
 
 
 func _message(player: PlayerController, enemies: Array[Enemy], waiting: int) -> String:
