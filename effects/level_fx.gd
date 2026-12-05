@@ -26,6 +26,8 @@ var _ripples: Array[Vector4] = []
 var _two_worlds: TwoWorlds
 var _zoom_tween: Tween
 var _zoom_base := Vector2.ONE
+var _crosshair: Crosshair
+var _shot_frame := -1
 
 
 func _ready() -> void:
@@ -38,6 +40,15 @@ func _ready() -> void:
 	for i in MAX_RIPPLES:
 		_ripples.append(Vector4.ZERO)
 	Music.kill.connect(_on_kill)
+	# the crosshair: drawn on top of everything, the system cursor hidden in the level
+	var top := CanvasLayer.new()
+	top.name = "CrosshairLayer"
+	top.layer = 100
+	add_child(top)
+	_crosshair = Crosshair.new()
+	top.add_child(_crosshair)
+	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+	get_tree().node_added.connect(_on_node_added)
 	for node in get_tree().current_scene.find_children("*", "Node", true, false):
 		if node is TwoWorlds:
 			_two_worlds = node
@@ -77,7 +88,23 @@ func _process(delta: float) -> void:
 		_kick.set_shader_parameter("flash", _screen_flash)
 
 
+func _exit_tree() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE  # menus get their cursor back
+
+
+## The player's bullets (player_bullets layer, 5): the crosshair kicks; a hit on someone marks it.
+func _on_node_added(node: Node) -> void:
+	if node is Bullet and (node as Bullet).get_collision_layer_value(5):
+		if _shot_frame != Engine.get_process_frames():  # a shotgun's pellets kick once
+			_shot_frame = Engine.get_process_frames()
+			_crosshair.shot(1.0)
+		(node as Bullet).body_entered.connect(func(body: Node2D) -> void:
+			if body is Enemy or body is Patient:
+				_crosshair.hit())
+
+
 func _on_kill(world_position: Vector2) -> void:
+	_crosshair.kill()
 	if _two_worlds and _two_worlds.is_real():
 		return
 	_combo += 1

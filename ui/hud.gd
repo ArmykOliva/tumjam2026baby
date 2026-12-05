@@ -1,12 +1,11 @@
 extends CanvasLayer
-## The in-game HUD, one clean cluster top left, all in Fiah's style (drawn for 1280x720, so at half
-## size here):
-##   - his health as chunky cells (HPCells): they burst when he's hit, pop back when he heals and
-##     beat like a heart when he's low;
-##   - under them the three gun slots (GunSlots): the guns he has, the one in hand lit;
-##   - right of the cells, tops aligned, the ammo of the gun in his hand: her revolver cylinder for
-##     the pistol, the stick mag for the SMG (SmgMag), the side saddle for the shotgun (ShellHolder).
-##     Switching guns slides the old one out and the new one in.
+## The in-game HUD, all in Fiah's style (drawn for 1280x720, so at half size here):
+##   - top left: his health as chunky cells (HPCells): they burst when he's hit, pop back when he
+##     heals and beat like a heart when he's low;
+##   - bottom left: the ammo of the gun in his hand: her revolver cylinder for the pistol, the stick
+##     mag for the SMG (SmgMag), the side saddle for the shotgun (ShellHolder), sitting on the
+##     bottom edge; switching guns slides the old one out and the new one in from below; to its
+##     right the three gun slots (GunSlots): the guns he has, the one in hand lit.
 ## No guns on show until he has had the pot (he walks in unarmed). The middle shows only "You died"
 ## or "Captured"; after the escape the ending shows its own text, so the HUD shows nothing.
 ## Reads the player every frame, so it needs no wiring. Drop hud.tscn into any level.
@@ -27,7 +26,6 @@ var _player_seen: bool = false
 var _hp: HPCells
 var _slots: GunSlots
 var _widgets := {}  # kind -> the widget showing that gun's ammo
-var _widget_at := Vector2.ZERO
 var _shown_kind := ""
 var _slide_tweens := {}
 ## What the shown widget shows, and how far the reload has got (the SMG's mag out / in, the
@@ -50,22 +48,37 @@ func _ready() -> void:
 	_slots.name = "GunSlots"
 	_slots.scale = Vector2(0.5, 0.5)
 	add_child(_slots)
-	_slots.position = Vector2(MARGIN, MARGIN + _hp.size.y * 0.5 + SLOTS_GAP)
 	_slots.visible = false
-	_widget_at = Vector2(MARGIN + _hp.size.x * 0.5 + GAP, MARGIN)
 	var revolver := Revolver.new()
 	revolver.handles_input = false
 	_add_widget("pistol", revolver)
 	_add_widget("smg", SmgMag.new())
 	_add_widget("shotgun", ShellHolder.new())
+	_place_slots()
+
+
+## Bottom left: the gun's widget sits on the bottom edge (each its own height); the gun slots
+## are to the right of the widgets, on the same bottom edge.
+func _at(widget: Control) -> Vector2:
+	var view := get_viewport().get_visible_rect().size
+	return Vector2(MARGIN, view.y - MARGIN - widget.size.y * widget.scale.y).round()
+
+
+func _place_slots() -> void:
+	var view := get_viewport().get_visible_rect().size
+	var widest := 0.0
+	for kind in _widgets:
+		var w: Control = _widgets[kind]
+		widest = maxf(widest, w.size.x * w.scale.x)
+	_slots.position = Vector2(MARGIN + widest + GAP, view.y - MARGIN - _slots.size.y * _slots.scale.y).round()
 
 
 func _add_widget(kind: String, widget: Control) -> void:
 	widget.name = kind.capitalize() + "Ammo"
 	widget.scale = Vector2(0.5, 0.5)
 	widget.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	widget.position = _widget_at
 	add_child(widget)
+	widget.position = _at(widget)
 	widget.visible = false
 	_widgets[kind] = widget
 
@@ -156,12 +169,12 @@ func _slide(widget: Control, show: bool) -> void:
 	_slide_tweens[widget] = tw
 	if show:
 		widget.visible = true
-		widget.position = _widget_at + Vector2(0, -SLIDE)
+		widget.position = _at(widget) + Vector2(0, SLIDE)
 		widget.modulate.a = 0.0
-		tw.tween_property(widget, "position", _widget_at, SLIDE_TIME).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(widget, "position", _at(widget), SLIDE_TIME).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		tw.tween_property(widget, "modulate:a", 1.0, SLIDE_TIME * 0.6)
 	else:
-		tw.tween_property(widget, "position", _widget_at + Vector2(-SLIDE, 0), SLIDE_TIME * 0.8).set_ease(Tween.EASE_IN)
+		tw.tween_property(widget, "position", _at(widget) + Vector2(-SLIDE, 0), SLIDE_TIME * 0.8).set_ease(Tween.EASE_IN)
 		tw.tween_property(widget, "modulate:a", 0.0, SLIDE_TIME * 0.8)
 		tw.chain().tween_callback(widget.hide)
 

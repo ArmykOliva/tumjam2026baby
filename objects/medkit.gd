@@ -4,7 +4,7 @@ extends Area2D
 ## A soft pulsing glow under it shows it from across the room; picking it up bursts into a ring
 ## and little crosses.
 
-@export var amount: int = 3
+@export var amount: int = 1
 @export var glow_color: Color = Color(0.45, 1.0, 0.55)
 @export var glow_radius: float = 11.0
 
