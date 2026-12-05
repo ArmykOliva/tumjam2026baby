@@ -21,9 +21,13 @@ const BUTTON_WIDTH := 256.0  # must match PixelMenuButton.FINAL_SIZE.x
 # Hotline-Miami-style echo behind the logo: a darkened copy that slides
 # right -> left -> right continuously, independent of idle/active state.
 const ECHO_DARKEN := 0.5
-const ECHO_AMOUNT := 24.0  # max horizontal offset of the echo, px
+const ECHO_AMOUNT := 8.0  # max horizontal offset of the echo, px
 const ECHO_SPEED := 2.0
-const ECHO_VERTICAL_OFFSET := 6.0  # fixed vertical offset of the echo, px
+const ECHO_VERTICAL_OFFSET := 30.0  # fixed vertical offset of the echo, px
+# Second echo underneath: darker, wider swing, opposite phase (trailing look).
+const ECHO2_DARKEN := 0.25
+const ECHO2_AMOUNT := 16.0
+const ECHO2_VERTICAL_OFFSET := 60.0
 
 enum State { IDLE, ACTIVE }
 
@@ -38,7 +42,9 @@ var pulse_t := 0.0
 var dismissed := false
 var _known_logo_texture: Texture2D
 var _echo_offset := 0.0
+var _echo2_offset := 0.0
 var _logo_echo: TextureRect
+var _logo_echo2: TextureRect
 var _stagger_running := false
 
 func _ready() -> void:
@@ -46,12 +52,10 @@ func _ready() -> void:
 	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_known_logo_texture = logo.texture
 
-	# Echo layer behind the logo (added first, so the logo draws on top).
-	_logo_echo = TextureRect.new()
-	_logo_echo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_logo_echo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_logo_echo.modulate = Color(ECHO_DARKEN, ECHO_DARKEN, ECHO_DARKEN)
-	_logo_echo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Echo layers behind the logo (added first, so the logo draws on top).
+	_logo_echo2 = _make_echo_layer(ECHO2_DARKEN)
+	_logo_echo = _make_echo_layer(ECHO_DARKEN)
+	root.add_child(_logo_echo2)
 	root.add_child(_logo_echo)
 	root.move_child(logo, root.get_child_count() - 1)
 	_sync_logo()
@@ -67,11 +71,20 @@ func _ready() -> void:
 	_enter_idle()
 	call_deferred("_on_resized")
 
+func _make_echo_layer(darken: float) -> TextureRect:
+	var echo := TextureRect.new()
+	echo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	echo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	echo.modulate = Color(darken, darken, darken)
+	echo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return echo
+
 func _sync_logo() -> void:
 	var s := _logo_size()
 	logo.size = s
-	_logo_echo.texture = logo.texture
-	_logo_echo.size = s
+	for echo in [_logo_echo, _logo_echo2]:
+		echo.texture = logo.texture
+		echo.size = s
 
 func _input(event: InputEvent) -> void:
 	if dismissed:
@@ -105,7 +118,9 @@ func _process(delta: float) -> void:
 func _update_logo_echo() -> void:
 	# Echo slides right -> left -> right, always (idle or active).
 	_echo_offset = sin(pulse_t * ECHO_SPEED) * ECHO_AMOUNT
+	_echo2_offset = sin(pulse_t * ECHO_SPEED + PI) * ECHO2_AMOUNT  # opposite phase
 	_logo_echo.position = logo.position + Vector2(_echo_offset, ECHO_VERTICAL_OFFSET)
+	_logo_echo2.position = logo.position + Vector2(_echo2_offset, ECHO2_VERTICAL_OFFSET)
 
 func _on_cursor_activity() -> void:
 	if state == State.IDLE:
@@ -170,6 +185,7 @@ func _logo_target_pos() -> Vector2:
 func _set_logo_pos(p: Vector2) -> void:
 	logo.position = p
 	_logo_echo.position = p + Vector2(_echo_offset, ECHO_VERTICAL_OFFSET)
+	_logo_echo2.position = p + Vector2(_echo2_offset, ECHO2_VERTICAL_OFFSET)
 
 func _tween_logo(target: Vector2) -> void:
 	var from := logo.position
