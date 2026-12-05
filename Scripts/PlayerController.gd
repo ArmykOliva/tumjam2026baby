@@ -4,9 +4,10 @@ extends CharacterBody2D
 @export var move_speed: float = 300.0
 
 @onready var pistol: Pistol = $Pistol
-@onready var sprite: Sprite2D = $Sprite2D
+## The look (Look: body, legs, dead body) and its drawn body; the placeholder sprite without one.
+@onready var look: CharacterLook = get_node_or_null("Look") as CharacterLook
+@onready var sprite: Sprite2D = (look.body if look else $Sprite2D) as Sprite2D
 @onready var body_shape: CollisionShape2D = $CollisionShape2D
-@onready var legs: Sprite2D = $Legs
 
 @export var max_health: int = 5
 
@@ -37,12 +38,7 @@ const TOUCH_MASK := 4 | 8
 @export var body_gun: Texture2D
 ## Two frames: the pot on the shoulder with the gun put away (reloading), the pot held up.
 @export var body_pot: Texture2D
-## Walk-cycle frames per second at full speed.
-@export var walk_fps: float = 60.0
 
-## legs.png is a 5x5 grid: 21 walk frames, the 11th has both feet under the body.
-const LEG_FRAMES := 21
-const LEG_IDLE_FRAME := 10
 
 var health: int
 var is_dead: bool = false
@@ -55,7 +51,6 @@ var invulnerable_left: float = 0.0
 var dash_direction: Vector2 = Vector2.RIGHT
 var melee_cooldown_left: float = 0.0
 var _trail_wait: float = 0.0
-var _leg_phase: float = 0.0
 
 func _ready() -> void:
 	health = max_health
@@ -112,7 +107,8 @@ func handle_dash(delta: float) -> void:
 
 	# See-through while invulnerable.
 	sprite.self_modulate.a = 0.5 if invulnerable_left > 0.0 else 1.0
-	legs.self_modulate.a = sprite.self_modulate.a
+	if look and look.legs:
+		look.legs.self_modulate.a = sprite.self_modulate.a
 
 
 func is_dashing() -> bool:
@@ -130,8 +126,8 @@ func handle_rotation() -> void:
 	rotation = angle
 
 
-## Picks the body pose for what he holds, and walks the legs the way he moves.
-func update_sprites(delta: float) -> void:
+## Picks the body pose for what he holds.
+func update_sprites(_delta: float) -> void:
 	if carried_pot == null:
 		_show_body(body_plain)
 	elif is_pot_raised():
@@ -141,18 +137,14 @@ func update_sprites(delta: float) -> void:
 	else:
 		_show_body(body_gun)
 
-	var speed := velocity.length()
-	if speed > 1.0:
-		legs.global_rotation = velocity.angle()
-		_leg_phase = fposmod(_leg_phase + walk_fps * minf(speed / move_speed, 1.0) * delta, LEG_FRAMES)
-		legs.frame = int(_leg_phase)
-	else:
-		_leg_phase = 0.0
-		legs.frame = LEG_IDLE_FRAME
+	# the legs walk on their own (CharacterLook)
 
 
 func _show_body(texture: Texture2D, frames: int = 1, frame: int = 0) -> void:
 	if texture == null:
+		return
+	if look:
+		look.show_body(texture, frames, frame)  # with its normal map
 		return
 	sprite.frame = 0  # first, so the frame is never out of range while hframes changes
 	sprite.texture = texture
@@ -250,8 +242,8 @@ func die(reason: String = "shot") -> void:
 
 
 ## The camera is the player's child and would go away with him, and the view would jump to the
-## level's origin. Leave his body where he fell instead and give it the camera, which then
-## closes in on him a little.
+## level's origin. Leave a node where he fell and give it the camera, which then closes in on him
+## a little. The drawn dead body lies there too (left by the look).
 func _leave_body() -> void:
 	var parent := get_parent()
 	if parent == null:
@@ -262,9 +254,11 @@ func _leave_body() -> void:
 	parent.move_child(body, get_index())
 	body.global_transform = global_transform
 
-	var corpse := sprite.duplicate() as Sprite2D
-	corpse.self_modulate = Color(0.75, 0.5, 0.5)
-	body.add_child(corpse)
+	# the drawn dead body itself is left by the look (CharacterLook.dead_sheet)
+	if look == null:
+		var corpse := sprite.duplicate() as Sprite2D
+		corpse.self_modulate = Color(0.75, 0.5, 0.5)
+		body.add_child(corpse)
 
 	var camera := get_node_or_null("Camera2D") as Camera2D
 	if camera:
@@ -285,7 +279,9 @@ func _spawn_trail_ghost() -> void:
 	var ghost := Sprite2D.new()
 	ghost.texture = sprite.texture
 	ghost.hframes = sprite.hframes
+	ghost.vframes = sprite.vframes
 	ghost.frame = sprite.frame
+	ghost.material = sprite.material
 	ghost.modulate = Color(0.55, 0.8, 1.0, 0.45)
 	# right under the player, so it draws above the floor and the blood
 	if get_parent():

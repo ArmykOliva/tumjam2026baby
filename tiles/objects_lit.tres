@@ -1,0 +1,8 @@
+[gd_resource type="CanvasTexture" format=3]
+
+[ext_resource type="Texture2D" uid="uid://du0u4xveuveqe" path="res://tiles/objects.png" id="1_w7ntx"]
+[ext_resource type="Texture2D" uid="uid://ck0ebqwfi7wp3" path="res://tiles/objects_n.png" id="2_ptp1t"]
+
+[resource]
+diffuse_texture = ExtResource("1_w7ntx")
+normal_texture = ExtResource("2_ptp1t")
