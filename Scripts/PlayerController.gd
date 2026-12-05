@@ -32,7 +32,7 @@ const TOUCH_MASK := 4 | 8
 @export var melee_cooldown: float = 0.35
 
 @export_group("Sprites")
-## Before the pot is picked up.
+## Before the pot is picked up (the gun in hand).
 @export var body_plain: Texture2D
 ## Carrying the pot on the shoulder, gun in hand.
 @export var body_gun: Texture2D
@@ -132,8 +132,6 @@ func update_sprites(_delta: float) -> void:
 		_show_body(body_plain)
 	elif is_pot_raised():
 		_show_body(body_pot, 2, 1)
-	elif pistol.is_reloading:
-		_show_body(body_pot, 2, 0)
 	else:
 		_show_body(body_gun)
 

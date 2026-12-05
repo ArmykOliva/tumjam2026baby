@@ -2,12 +2,11 @@
 
 [ext_resource type="Script" uid="uid://kd3a3w2ndur0" path="res://Scripts/PlayerController.gd" id="1_kpjcp"]
 [ext_resource type="PackedScene" uid="uid://cqahfqfwtwx22" path="res://Scenes/Pistol.tscn" id="3_kne1u"]
-[ext_resource type="Texture2D" path="res://Sprites/player/player.png" id="4_plain"]
-[ext_resource type="Texture2D" path="res://Sprites/player/player_gun.png" id="5_gun"]
+[ext_resource type="Texture2D" path="res://aseprite/playerHoldingGun.png" id="4_plain"]
 [ext_resource type="Texture2D" path="res://Sprites/player/player_pot.png" id="6_pot"]
 [ext_resource type="Texture2D" path="res://Sprites/player/legs.png" id="7_legs"]
 [ext_resource type="Script" uid="uid://bd45mny3wwc5p" path="res://Scripts/character_look.gd" id="8_look"]
-[ext_resource type="Texture2D" path="res://Sprites/player/player_n.png" id="9_plain_n"]
+[ext_resource type="Texture2D" path="res://aseprite/playerHoldingGun_n.png" id="9_plain_n"]
 [ext_resource type="Texture2D" path="res://Sprites/player/legs_n.png" id="10_legs_n"]
 [ext_resource type="Texture2D" path="res://Sprites/player/legs_45.png" id="11_legs45"]
 [ext_resource type="Texture2D" path="res://Sprites/player/legs_45_n.png" id="12_legs45_n"]
@@ -24,7 +23,7 @@ collision_mask = 365
 motion_mode = 1
 script = ExtResource("1_kpjcp")
 body_plain = ExtResource("4_plain")
-body_gun = ExtResource("5_gun")
+body_gun = ExtResource("4_plain")
 body_pot = ExtResource("6_pot")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1865255658]
