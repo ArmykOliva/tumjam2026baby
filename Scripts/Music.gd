@@ -78,6 +78,15 @@ func _ready() -> void:
 	var menu_stream: AudioStream = MENU_THEME
 	if menu_stream is AudioStreamMP3:
 		(menu_stream as AudioStreamMP3).loop = true
+	# the ending theme loops for as long as the replay and its end screen last
+	var ending_stream: AudioStream = ENDING_THEME
+	if ending_stream is AudioStreamWAV:
+		var wav := ending_stream as AudioStreamWAV
+		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		wav.loop_begin = 0
+		wav.loop_end = int(floorf(wav.get_length() * wav.mix_rate))
+	elif ending_stream is AudioStreamOggVorbis:
+		(ending_stream as AudioStreamOggVorbis).loop = true
 	get_tree().node_added.connect(_on_node_added)
 	GameManager.game_over_started.connect(_on_game_over)
 	GameManager.escaped.connect(_on_escaped)
