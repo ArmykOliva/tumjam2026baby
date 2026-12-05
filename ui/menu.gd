@@ -59,7 +59,7 @@ func _ready() -> void:
 	shader.code = """
 shader_type canvas_item;
 uniform float skew_amount : hint_range(-1.0, 1.0) = 0.0;
-const float PAD := 0.25;
+const float PAD = 0.25;
 void fragment() {
 	// Map the padded layer rect onto the texture, then shear in texture space.
 	vec2 tuv = UV * (1.0 + 2.0 * PAD) - PAD;
