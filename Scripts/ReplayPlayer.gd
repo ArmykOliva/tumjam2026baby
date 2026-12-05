@@ -12,6 +12,8 @@ extends Node2D
 ## replay has its own blood (a second BloodSystem) and its own bodies, set to how things were when
 ## each moment starts. The worst moment plays in slow motion. A short cold caption says what it was.
 ## Music plays the ending theme while it runs (it starts when a ReplayPlayer enters the tree).
+## It starts with a rewind: the whole run backwards in 1.5 s under a VHS look, then a snap into
+## the first moment (see "the rewind" below).
 
 signal finished
 
@@ -31,6 +33,11 @@ const BAR := 26.0
 const BLOOD_SCENE := preload("res://effects/blood_system.tscn")
 ## Legs sheets are grids of 64 px frames.
 const LEG_FRAME := 64
+## The rewind before the first moment: the whole run backwards in this long (s).
+const REWIND_TIME := 1.5
+## A short run (a few seconds of tape) rewinds faster, never slower than 10x.
+const REWIND_MIN := 0.6
+const REWIND_SHADER := preload("res://ui/ending/vhs_rewind.gdshader")
 
 var moments: Array = []
 
@@ -60,6 +67,15 @@ var _bullets: Array = []
 var _next_event: int = 0
 var _caption_shown: bool = false
 var _done: bool = false
+var _rewinding: bool = false
+var _rewind_clock: float = 0.0
+var _rewind_segments: Array = []  # [life, from t, back to t], the last life first
+var _rewind_length: float = 0.0
+var _rewind_time: float = REWIND_TIME
+var _rewind_bodies: Array = []  # [Sprite2D, life index, death t, canon]
+var _vhs: CanvasLayer
+var _vhs_rect: ColorRect
+var _rew: Control
 
 
 func start(_recorder: RunRecorder = null) -> void:
@@ -77,7 +93,8 @@ func start(_recorder: RunRecorder = null) -> void:
 	_switch_to_real_world()
 	_build_world()
 	_build_overlay()
-	_next_moment()
+	if not _start_rewind():
+		_next_moment()
 
 
 ## Shows text over the replay once it has finished (the ending text, for example).
@@ -325,6 +342,9 @@ func _punch(life: RunRecorder.Life, event: Dictionary) -> void:
 
 func _process(delta: float) -> void:
 	_update_tags(delta)
+	if _rewinding:
+		_rewind_step(delta)
+		return
 	if _done or _moment < 0:
 		return
 	var key: Dictionary = _m.key
@@ -509,4 +529,164 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("Shoot") or event.is_action_pressed("Dash"):
 		get_viewport().set_input_as_handled()
-		_next_moment()
+		if _rewinding:
+			_end_rewind()
+		else:
+			_next_moment()
+
+
+# --- the rewind -------------------------------------------------------------------------------
+# Before the first moment the tape runs back: the whole run (every life, the last first) plays
+# backwards in REWIND_TIME, speeding up and braking into the first moment, under a VHS rewind look
+# (ui/ending/vhs_rewind.gdshader) with a blinking REW. The dead get up again, the level's blood
+# dries back up, he walks backwards through all of it with her. Then a white snap, and the first
+# moment plays forward. Sfx "rewind" at the start, "rewind_stop" at the snap.
+
+## Starts the rewind. False if there's nothing to rewind (then the replay starts right away).
+func _start_rewind() -> bool:
+	if moments.is_empty() or RunRecorder.lives.is_empty():
+		return false
+	var first: RunRecorder.Life = moments[0].life
+	_rewind_segments.clear()
+	_rewind_length = 0.0
+	for i in range(RunRecorder.lives.size() - 1, -1, -1):
+		var life: RunRecorder.Life = RunRecorder.lives[i]
+		if life.index < first.index:
+			break
+		var lo: float = moments[0].start if life == first else 0.0
+		if life.time > lo and not life.frames.is_empty():
+			_rewind_segments.append([life, life.time, lo])
+			_rewind_length += life.time - lo
+	if _rewind_length < 0.5:
+		return false
+	_rewind_time = clampf(_rewind_length / 10.0, REWIND_MIN, REWIND_TIME)
+	_rewinding = true
+	_rewind_clock = 0.0
+	# every body there will ever be; each one gets up when the tape passes its death
+	for l in RunRecorder.lives:
+		var life := l as RunRecorder.Life
+		for index in life.deaths:
+			var death: Dictionary = life.deaths[index]
+			var sheet: Texture2D = life.actors[index].get("dead")
+			if sheet == null:
+				continue
+			var corpse := Sprite2D.new()
+			corpse.texture = CharacterLook._lit_texture(CharacterLook.to_real(sheet), null)
+			_floor.add_child(corpse)
+			corpse.global_position = death.pos
+			var dir: Vector2 = death.dir
+			corpse.global_rotation = dir.angle() if dir != Vector2.ZERO else 0.0
+			_rewind_bodies.append([corpse, life.index, death.t, life.is_canon(death.t)])
+	# the blood as he left it, drying back up as the tape runs back
+	if _live_blood:
+		_live_blood.visible = true
+		_live_blood.modulate.a = 1.0
+	_build_vhs()
+	_title.text = ""
+	_fade.modulate.a = 0.0
+	_camera.zoom = Vector2.ONE
+	_sfx("rewind")
+	_rewind_to(0.0)
+	_camera.global_position = _player.global_position
+	_camera.reset_smoothing()
+	print("Replay: rewinding %.1f s of tape in %.1f s" % [_rewind_length, _rewind_time])
+	return true
+
+
+func _build_vhs() -> void:
+	var view := get_viewport().get_visible_rect().size
+	_vhs = CanvasLayer.new()
+	_vhs.name = "Rewind"
+	_vhs.layer = 9  # over the level and its light, under the letterbox and the labels
+	add_child(_vhs)
+	_vhs_rect = ColorRect.new()
+	_vhs_rect.size = view
+	_vhs_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var material := ShaderMaterial.new()
+	material.shader = REWIND_SHADER
+	_vhs_rect.material = material
+	_vhs.add_child(_vhs_rect)
+	# the VCR's own REW and two arrows, crisp over the picture
+	_rew = Control.new()
+	_rew.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_rew.position = Vector2(14.0, BAR + 10.0)
+	_layer.add_child(_rew)
+	var label := PixelLabel.new()
+	label.pixel_scale = 2
+	label.color = Color.WHITE
+	label.text = "REW"
+	_rew.add_child(label)
+	var arrows := Control.new()
+	arrows.position = Vector2(label.size.x + 8.0, 0.0)
+	arrows.draw.connect(func() -> void:
+		for k in 2:
+			var x := 12.0 * k
+			arrows.draw_colored_polygon(PackedVector2Array([Vector2(x, 7), Vector2(x + 11, 0),
+				Vector2(x + 11, 14)]), Color.WHITE))
+	_rew.add_child(arrows)
+
+
+func _rewind_step(delta: float) -> void:
+	_rewind_clock += delta
+	var x := clampf(_rewind_clock / _rewind_time, 0.0, 1.0)
+	var eased := x * x * (3.0 - 2.0 * x)  # speeds up, then brakes into the first moment
+	_rewind_to(eased * _rewind_length)
+	(_vhs_rect.material as ShaderMaterial).set_shader_parameter("speed", 4.0 * x * (1.0 - x))
+	_camera.global_position = _camera.global_position.lerp(_player.global_position, 1.0 - exp(-30.0 * delta))
+	if _live_blood:
+		_live_blood.modulate.a = 1.0 - eased
+	_rew.visible = fmod(_rewind_clock, 0.36) < 0.24
+	_clock.text = "%02d:%05.2f" % [int(_t / 60.0), fmod(_t, 60.0)]
+	_clock.position = Vector2(get_viewport().get_visible_rect().size.x - _clock.size.x - 8.0, 9.0)
+	if x >= 1.0:
+		_end_rewind()
+
+
+## Shows the run `u` seconds of tape back from its end.
+func _rewind_to(u: float) -> void:
+	var left := u
+	for i in _rewind_segments.size():
+		var segment: Array = _rewind_segments[i]
+		var span: float = segment[1] - segment[2]
+		if left > span and i < _rewind_segments.size() - 1:
+			left -= span
+			continue
+		var life: RunRecorder.Life = segment[0]
+		if life != _life:
+			_life = life
+			for index in _actors:
+				(_actors[index][0] as Node).queue_free()
+			_actors.clear()
+		_t = maxf(segment[2], segment[1] - left)
+		_show(_t)
+		for body in _rewind_bodies:
+			(body[0] as Sprite2D).visible = (body[1] < _life.index and body[3]) \
+				or (body[1] == _life.index and body[2] <= _t)
+		return
+
+
+## The snap: the tape stops, a white flash, and the first moment plays forward.
+func _end_rewind() -> void:
+	if not _rewinding:
+		return
+	_rewinding = false
+	_sfx("rewind_stop")
+	_rewind_bodies.clear()  # they are on the floor node: the first moment clears it
+	if _live_blood:
+		_live_blood.visible = false
+		_live_blood.modulate.a = 1.0
+	_vhs.queue_free()
+	_rew.queue_free()
+	_title.text = "WHAT REALLY HAPPENED"
+	_next_moment()
+	_fade.color = Color.WHITE
+	var back := create_tween()
+	back.tween_interval(0.4)
+	back.tween_callback(func() -> void: _fade.color = Color.BLACK)
+	_camera.zoom = ZOOM * 1.18  # a jolt, settling back (_process)
+
+
+func _sfx(sound: String) -> void:
+	var sfx := get_node_or_null("/root/Sfx")
+	if sfx:
+		sfx.call("play", sound)
