@@ -1,0 +1,7 @@
+<name Somebody> This is a dialogue demonstration.
+It goes something like this.<next>
+I tell you something.
+I wait a little...
+You need to read it.<next>
+<name Somebody else>I changed my name now, see? <next>
+All done now, are you ready to go?<end>

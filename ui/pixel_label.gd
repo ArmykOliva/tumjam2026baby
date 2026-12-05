@@ -7,6 +7,7 @@ extends Control
 const GLYPH_W := 5
 const GLYPH_H := 7
 const GLYPH_ADVANCE := 6
+const LINE_SPACING := 2  # extra pixels between lines
 
 const GLYPHS := {
 	"A": ["01110", "10001", "10001", "11111", "10001", "10001", "10001"],
@@ -75,24 +76,33 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_update_size()
 
+func _lines() -> PackedStringArray:
+	return text.split("\n")
+
 func _update_size() -> void:
+	var lines := _lines()
 	var w := 0
-	if text.length() > 0:
-		w = text.length() * GLYPH_ADVANCE - 1
-	custom_minimum_size = Vector2(w * pixel_scale, GLYPH_H * pixel_scale)
+	for line in lines:
+		if line.length() > 0:
+			w = maxi(w, line.length() * GLYPH_ADVANCE - 1)
+	var h := lines.size() * GLYPH_H + maxi(0, lines.size() - 1) * LINE_SPACING
+	custom_minimum_size = Vector2(w * pixel_scale, h * pixel_scale)
 	if get_parent() != null and not get_parent() is Container:
 		size = custom_minimum_size
 
 func _draw() -> void:
-	var x := 0
-	for i in range(text.length()):
-		var glyph: Array = GLYPHS.get(text.substr(i, 1), GLYPHS[" "])
-		for row in range(GLYPH_H):
-			var bits: String = glyph[row]
-			for col in range(GLYPH_W):
-				if bits.substr(col, 1) == "1":
-					draw_rect(
-						Rect2(x + col * pixel_scale, row * pixel_scale, pixel_scale, pixel_scale),
-						color
-					)
-		x += GLYPH_ADVANCE * pixel_scale
+	var y := 0
+	for line in _lines():
+		var x := 0
+		for i in range(line.length()):
+			var glyph: Array = GLYPHS.get(line.substr(i, 1), GLYPHS[" "])
+			for row in range(GLYPH_H):
+				var bits: String = glyph[row]
+				for col in range(GLYPH_W):
+					if bits.substr(col, 1) == "1":
+						draw_rect(
+							Rect2(x + col * pixel_scale, y + row * pixel_scale, pixel_scale, pixel_scale),
+							color
+						)
+			x += GLYPH_ADVANCE * pixel_scale
+		y += (GLYPH_H + LINE_SPACING) * pixel_scale

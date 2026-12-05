@@ -249,8 +249,8 @@ func _layout_static() -> void:
 func _on_button_pressed(label: String) -> void:
 	match label:
 		"Play":
-			# TODO: hand control to the game. For now just dismiss the menu.
-			_dismiss()
+			# TODO: hand control to the game. For now go to the dialogue scene.
+			get_tree().change_scene_to_file("res://dialogue/dialogue.tscn")
 		"Options":
 			# TODO: open the options screen.
 			print("Options pressed")
