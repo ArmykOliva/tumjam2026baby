@@ -503,3 +503,61 @@ class Sparks extends Node2D:
 			else:
 				var tail: Vector2 = b.pos - b.vel.normalized() * minf(3.0, b.vel.length() * 0.02)
 				draw_line(tail.round(), b.pos.round(), Color(1.0, 0.9 - 0.4 * t, 0.5 - 0.4 * t, 1.0 - t), 1.0)
+
+
+
+## A melee blow lands at `at`, travelling along `direction`: a white starburst that pops and
+## shrinks, a quick white flash of light, and for things that don't bleed (walls, crates, windows)
+## a puff of dust and a few sparks. `heavy` = it hit someone.
+static func melee_hit(from: Node, at: Vector2, direction: Vector2, heavy: bool) -> void:
+	var level := from.get_tree().current_scene
+	if level == null:
+		return
+	var star := PunchStar.new()
+	star.big = heavy
+	star.z_index = 22
+	star.material = BulletTracer.flat()
+	star.rotation = direction.angle()
+	level.add_child(star)
+	star.global_position = at
+	_flash_light(level, at, Color(1.0, 0.97, 0.92), 1.6 if heavy else 1.0, 0.35, 0.09, false)
+	if not heavy:
+		var dust := Sparks.new()
+		dust.setup(-direction, true)
+		dust.z_index = 19
+		level.add_child(dust)
+		dust.global_position = at
+		var sparks := Sparks.new()
+		sparks.setup(-direction, false, false, 0.6)
+		sparks.z_index = 20
+		sparks.material = glow()
+		level.add_child(sparks)
+		sparks.global_position = at
+
+
+## The white impact star of a melee hit: pops up big, then shrinks away. Longer rays along the blow.
+class PunchStar extends Node2D:
+	const LIFE := 0.13
+	var big: bool = true
+	var _age: float = 0.0
+
+	func _process(delta: float) -> void:
+		_age += delta
+		if _age >= LIFE:
+			queue_free()
+			return
+		queue_redraw()
+
+	func _draw() -> void:
+		var t := _age / LIFE
+		var size := (9.0 if big else 6.0) * (1.0 - t * t) * (1.25 if t < 0.25 else 1.0)
+		var edge := Color(BulletTracer.EDGE, BulletTracer.EDGE.a * (1.0 - t))
+		var white := Color(1, 1, 1, 1.0 - t * 0.6)
+		var rays: Array[Vector2] = [Vector2(size, 0), Vector2(0, size * 0.6),
+				Vector2(1, 1).normalized() * size * 0.5, Vector2(1, -1).normalized() * size * 0.5]
+		for ray in rays:
+			draw_line(-ray, ray, edge, 3.0)
+		for ray in rays:
+			draw_line(-ray, ray, white, 1.0)
+		var core := 2.0 if t < 0.5 else 1.0
+		draw_rect(Rect2(-core, -core, core * 2.0, core * 2.0), Color.WHITE)

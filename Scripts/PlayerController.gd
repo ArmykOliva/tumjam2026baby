@@ -9,7 +9,9 @@ extends CharacterBody2D
 ##   - The honeypot (RMB, or Shift on a touchpad): a short tap throws it at the cursor; held, it is
 ##     raised as a shield for as long as it's held, and lowered when let go. No shooting while
 ##     it's raised.
-##   - E punches whatever is in front of him, and makes a mess of any body on the floor there.
+##   - E strikes with the gun (a pistol-whip, a stock jab with the SMG or shotgun): the body plays
+##     the strike sheet, the blow lands on the swing frame and hits whatever is in front of him, and
+##     makes a mess of any body on the floor there. It puts a reload away half done.
 
 ## A gun was put in his hand (picked up or switched to).
 signal gun_changed(gun: Pistol)
@@ -47,6 +49,18 @@ const TOUCH_MASK := 4 | 8
 @export var melee_reach: float = 28.0
 @export var melee_arc_degrees: float = 100.0
 @export var melee_cooldown: float = 0.35
+## The strike: the body plays the gun's strike sheet over strike_time seconds, and the blow lands
+## strike_hit_time in (the swing frame, frame 1). Frame 0 is the wind-up, the rest share the time left.
+@export var strike_time: float = 0.28
+@export var strike_hit_time: float = 0.07
+## Strike sheets (64 px frames side by side): a pistol-whip for the pistol (and the lowered pose
+## before the pot), a stock jab for the SMG and the shotgun.
+@export var strike_pistol: Texture2D
+@export var strike_lowered: Texture2D
+@export var strike_smg: Texture2D
+@export var strike_shotgun: Texture2D
+## How far a blow shoves whoever it hits (px).
+@export var melee_knockback: float = 7.0
 
 @export_group("Guns")
 ## A moment to bring a gun up after switching to it, before it can fire (s).
@@ -95,6 +109,11 @@ var _trail_wait: float = 0.0
 var _recoil: Vector2 = Vector2.ZERO
 ## How long RMB / Shift has been held with the pot on his shoulder (s); negative when it isn't.
 var _pot_hold: float = -1.0
+## Seconds into the strike (E); negative when he isn't striking.
+var _strike_age: float = -1.0
+## The strike's sheet, picked when it starts; and whether its blow has landed yet.
+var _strike_sheet: Texture2D
+var _strike_landed: bool = false
 
 
 func _ready() -> void:
@@ -126,6 +145,7 @@ func _physics_process(delta: float) -> void:
 	handle_door_collisions(velocity, delta)
 	handle_pot(delta)
 	handle_attack()
+	advance_strike(delta)
 	update_sprites(delta)
 
 
@@ -203,6 +223,8 @@ func handle_rotation() -> void:
 func update_sprites(_delta: float) -> void:
 	if is_pot_raised():
 		_show_body(body_pot, 2, 1)
+	elif is_striking() and _strike_sheet:
+		_show_body(_strike_sheet, _strike_frames(), strike_frame())
 	elif not has_had_pot and body_lowered:
 		_show_body(body_lowered)
 	elif gun and gun.is_reloading and gun.player_reload_body:
@@ -301,8 +323,9 @@ func handle_attack() -> void:
 	if Input.is_action_just_pressed("Melee") and melee_cooldown_left <= 0.0:
 		punch()
 
-	# Before he first has the pot, the gun stays lowered: no shooting, no reloading.
-	if not has_had_pot:
+	# Before he first has the pot, the gun stays lowered: no shooting, no reloading. Nor while the
+	# gun is being swung.
+	if not has_had_pot or is_striking():
 		return
 
 	var trigger := Input.is_action_pressed("Shoot") if gun.automatic else Input.is_action_just_pressed("Shoot")
@@ -353,25 +376,130 @@ func is_pot_raised() -> bool:
 
 # --- Melee ---------------------------------------------------------------------
 
-## E: hits whatever is right in front of the player. A wall in the way takes the hit. A body
-## lying there gets messier with every punch (Scripts/gore.gd).
+## Where the gun swings in the strike drawings (64 px, facing right, the body's centre at 32, 32):
+## around the elbow, the gun's end this far out, from the wind-up angle through the hit to the
+## follow-through (degrees, + = toward his right hand side). The smear follows it.
+const STRIKE_PIVOT := Vector2(14, 10)
+const STRIKE_RADIUS := 17.0
+const STRIKE_SWING := {
+	"whip": [58.0, -32.0, -72.0],
+	"jab": [23.0, -39.0, -48.0],
+}
+
+
+## E: the strike. He swings the gun (a pistol-whip, or a jab with the SMG's or shotgun's stock);
+## the blow lands on the swing frame (strike_hit_time in, see land_strike()). It puts a reload
+## away half done, like a gun switch.
 func punch() -> void:
 	melee_cooldown_left = melee_cooldown
+	if gun:
+		gun.cancel_reload()
+	_strike_sheet = _strike_sheet_for()
+	_strike_age = 0.0
+	_strike_landed = false
+	if look:
+		look.kick(1.5)  # the wind-up: the body draws back a little
+	update_sprites(0.0)
+
+
+func is_striking() -> bool:
+	return _strike_age >= 0.0
+
+
+## The strike's frame now: 0 (the wind-up) until the blow lands, then the rest evenly.
+func strike_frame() -> int:
+	if _strike_age < strike_hit_time:
+		return 0
+	var frames := _strike_frames()
+	var rest := (_strike_age - strike_hit_time) / maxf(strike_time - strike_hit_time, 0.001)
+	return clampi(1 + int(rest * (frames - 1)), 1, frames - 1)
+
+
+func _strike_frames() -> int:
+	if _strike_sheet == null:
+		return 1
+	return maxi(1, _strike_sheet.get_width() / maxi(1, _strike_sheet.get_height()))
+
+
+func _strike_sheet_for() -> Texture2D:
+	var sheet: Texture2D = null
+	if not has_had_pot and body_lowered:
+		sheet = strike_lowered
+	elif gun and gun.kind == "smg":
+		sheet = strike_smg
+	elif gun and gun.kind == "shotgun":
+		sheet = strike_shotgun
+	return sheet if sheet else strike_pistol
+
+
+## Plays the strike along; the blow lands when the swing frame comes up. The raised pot takes
+## both hands: it stops a strike that hasn't landed.
+func advance_strike(delta: float) -> void:
+	if not is_striking():
+		return
+	if is_pot_raised():
+		_strike_age = -1.0
+		return
+	_strike_age += delta
+	if not _strike_landed and _strike_age >= strike_hit_time:
+		_strike_landed = true
+		land_strike()
+	if _strike_age >= strike_time:
+		_strike_age = -1.0
+		# the reload it put away starts again if the gun is empty
+		if has_had_pot and gun and gun.ammo <= 0 and not gun.is_reloading:
+			gun.reload()
+
+
+## The blow: hits whatever is right in front of the player. A wall in the way takes the hit. A body
+## lying there gets messier with every punch (Scripts/gore.gd). Juice: a smear along the gun's
+## path; on a hit a freeze, screen shake, a white star where it lands, a burst of blood and the
+## target shoved back.
+func land_strike() -> void:
 	var arc := deg_to_rad(melee_arc_degrees)
-	var level := get_tree().current_scene if get_tree().current_scene else get_parent()
-	SwingEffect.spawn(level, global_position, rotation, melee_reach, arc, Color(1, 1, 1, 0.8), 0.12)
+	var facing := Vector2.from_angle(rotation)
 	var blood := BloodSystem.find(self)
-	for target in Melee.swing(get_world_2d(), global_position, rotation, melee_reach, arc,
-			MELEE_MASK, [get_rid()]):
-		if blood and target is Node2D:
-			blood.hit(target, (target as Node2D).global_position, Vector2.from_angle(rotation), melee_damage)
+	var targets := Melee.swing(get_world_2d(), global_position, rotation, melee_reach, arc,
+			MELEE_MASK, [get_rid()])
+	var landed := false
+	for target in targets:
+		var to_target := facing
+		var contact := global_position + facing * melee_reach * 0.8
+		if target is Node2D:
+			var offset := (target as Node2D).global_position - global_position
+			if offset.length() > 0.5:
+				to_target = offset.normalized()
+				contact = global_position + to_target * clampf(offset.length() - 6.0, 4.0, melee_reach)
+		var person := target is Enemy or target is Patient
+		var bleeds := blood != null and target.is_in_group(BloodSystem.BLEEDS)
+		landed = landed or person or bleeds
+		GunFx.melee_hit(self, contact, to_target, person or bleeds)
+		if bleeds:
+			blood.hit(target, contact, to_target, melee_damage)
+			blood.splatter(contact + to_target * 4.0, to_target, 1.3)  # a meaty extra burst
+		if target is CharacterBody2D:
+			Melee.knock_back(target as CharacterBody2D, to_target * melee_knockback)
 		target.take_damage(melee_damage)
 		# Hitting someone starts the fight (Daniel's fix: punches didn't).
-		if target is Enemy or target is Patient:
+		if person:
 			GameManager.start_combat()
+	if blood and not targets.is_empty():
+		blood.shake(4.5 if landed else 2.0)
+		blood.hit_stop(0.07 if landed else 0.035)
 	var body := Gore.body_in_reach(self, global_position, rotation, melee_reach + Gore.BODY_RADIUS, arc)
 	if body:
-		Gore.punch_body(body, Vector2.from_angle(rotation))
+		Gore.punch_body(body, facing)
+	_strike_smear(not targets.is_empty() or body != null)
+
+
+## The streak the gun leaves along its swing, in the body's space so it turns with him. Brighter
+## and thicker when the blow hits something.
+func _strike_smear(hit: bool) -> void:
+	var parent: Node2D = look if look else self
+	var swing: Array = STRIKE_SWING["jab" if _strike_sheet == strike_smg or _strike_sheet == strike_shotgun else "whip"]
+	var color := Color(1, 1, 1, 0.95) if hit else Color(0.92, 0.95, 1.0, 0.55)
+	SwingEffect.smear(parent, STRIKE_PIVOT, STRIKE_RADIUS, deg_to_rad(swing[0]), deg_to_rad(swing[2]),
+			color, 6.0 if hit else 4.0, 0.07, 0.17 if hit else 0.13)
 
 
 func take_damage(damage: int) -> void:
