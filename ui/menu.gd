@@ -2,9 +2,11 @@ extends CanvasLayer
 
 ## Main menu.
 ## Idle (at startup and after 60s without cursor movement): logo centered,
-## pulsing "MOVE THE CURSOR TO START" prompt below it.
-## Active (cursor moved): logo slides up below the top edge, three buttons
-## build themselves in below it. After 60s idle the buttons fade out again.
+## pulsing "MOVE THE CURSOR TO START" prompt below it, logo layers gently
+## skewing left-right. Active (cursor moved): logo tweens up below the top
+## edge, three buttons build themselves in below it, logo skew follows the
+## cursor. After 60s idle the buttons fade out and the logo tweens back to
+## the center.
 
 const IDLE_TIMEOUT := 60.0
 const LOGO_TOP_MARGIN := 48.0
@@ -14,10 +16,22 @@ const BUTTON_STAGGER := 0.18
 const LOGO_TWEEN_TIME := 0.5
 const BUTTON_WIDTH := 128.0  # must match PixelMenuButton.FINAL_SIZE.x
 
+# Echo layers behind the logo, shifted to the bottom-right.
+const LOGO_MID_OFFSET := Vector2(4, 4)
+const LOGO_BACK_OFFSET := Vector2(8, 8)
+const LOGO_MID_DARKEN := 0.75  # second layer 25% darker
+const LOGO_BACK_DARKEN := 0.5  # third layer 50% darker
+
+# Skew: gentle left-right oscillation when idle, follows cursor when active.
+const IDLE_SKEW_AMOUNT := 0.10
+const IDLE_SKEW_SPEED := 1.6
+const ACTIVE_MAX_SKEW := 0.25
+const SKEW_LERP_SPEED := 8.0
+
 enum State { IDLE, ACTIVE }
 
 @onready var root: Control = $MenuRoot
-@onready var logo: TextureRect = $MenuRoot/Logo
+@onready var logo: TextureRect = $MenuRoot/Logo  # frontmost layer, unchanged
 @onready var prompt: PixelLabel = $MenuRoot/Prompt
 
 var buttons: Array[PixelMenuButton] = []
@@ -26,11 +40,22 @@ var idle_time := 0.0
 var pulse_t := 0.0
 var dismissed := false
 var _known_logo_texture: Texture2D
+var _logo_mid: TextureRect
+var _logo_back: TextureRect
+var _logo_skew := 0.0
 
 func _ready() -> void:
 	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_known_logo_texture = logo.texture
+
+	# Two darker echo layers behind the logo.
+	_logo_mid = _make_logo_layer(LOGO_MID_DARKEN)
+	_logo_back = _make_logo_layer(LOGO_BACK_DARKEN)
+	root.add_child(_logo_mid)
+	root.add_child(_logo_back)
+	root.move_child(logo, root.get_child_count() - 1)  # front layer renders on top
+	_sync_logo_layers()
 
 	for label in ["START", "OPTIONS", "EXIT"]:
 		var button := PixelMenuButton.new()
@@ -39,9 +64,25 @@ func _ready() -> void:
 		root.add_child(button)
 		buttons.append(button)
 
-	root.resized.connect(_reposition)
+	root.resized.connect(_on_resized)
 	_enter_idle()
-	call_deferred("_reposition")
+	call_deferred("_on_resized")
+
+func _make_logo_layer(darken: float) -> TextureRect:
+	var layer := TextureRect.new()
+	layer.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	layer.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	layer.modulate = Color(darken, darken, darken)
+	layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return layer
+
+func _sync_logo_layers() -> void:
+	_logo_mid.texture = logo.texture
+	_logo_back.texture = logo.texture
+	var s := _logo_size()
+	logo.size = s
+	_logo_mid.size = s
+	_logo_back.size = s
 
 func _input(event: InputEvent) -> void:
 	if dismissed:
@@ -56,10 +97,27 @@ func _process(delta: float) -> void:
 	if state == State.IDLE and prompt.visible:
 		# Slowly fading in and out.
 		prompt.modulate.a = 0.45 + 0.45 * sin(pulse_t * 2.0)
+	_update_logo_skew(delta)
 	if state == State.ACTIVE and not dismissed:
 		idle_time += delta
 		if idle_time >= IDLE_TIMEOUT:
 			_enter_idle()
+
+func _update_logo_skew(delta: float) -> void:
+	var target_skew := 0.0
+	if not dismissed:
+		if state == State.IDLE:
+			# Skew from left to right and back.
+			target_skew = sin(pulse_t * IDLE_SKEW_SPEED) * IDLE_SKEW_AMOUNT
+		else:
+			# Skew according to the horizontal cursor position.
+			var vp := get_viewport().get_visible_rect().size
+			var mx := get_viewport().get_mouse_position().x
+			target_skew = clamp((mx - vp.x / 2.0) / (vp.x / 2.0), -1.0, 1.0) * ACTIVE_MAX_SKEW
+	_logo_skew = lerpf(_logo_skew, target_skew, minf(1.0, delta * SKEW_LERP_SPEED))
+	logo.skew = _logo_skew
+	_logo_mid.skew = _logo_skew
+	_logo_back.skew = _logo_skew
 
 func _on_cursor_activity() -> void:
 	if state == State.IDLE:
@@ -73,15 +131,15 @@ func _enter_idle() -> void:
 	prompt.visible = true
 	for button in buttons:
 		button.fade_out()
-	_tween_logo(_logo_idle_pos())
-	_reposition()
+	_layout_static()
+	_tween_logo(_logo_target_pos())
 
 func _enter_active() -> void:
 	state = State.ACTIVE
 	idle_time = 0.0
 	prompt.visible = false
-	_tween_logo(_logo_active_pos())
-	_reposition()
+	_layout_static()
+	_tween_logo(_logo_target_pos())
 	for i in range(buttons.size()):
 		if i > 0:
 			await get_tree().create_timer(BUTTON_STAGGER).timeout
@@ -95,11 +153,6 @@ func _dismiss() -> void:
 	for button in buttons:
 		button.fade_out()
 
-func _tween_logo(target: Vector2) -> void:
-	var tw := create_tween()
-	tw.tween_property(logo, "position", target, LOGO_TWEEN_TIME) \
-		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
-
 func _logo_size() -> Vector2:
 	if logo.texture != null:
 		return logo.texture.get_size()
@@ -111,27 +164,46 @@ func _logo_idle_pos() -> Vector2:
 func _logo_active_pos() -> Vector2:
 	return Vector2((root.size.x - _logo_size().x) / 2.0, LOGO_TOP_MARGIN)
 
+func _logo_target_pos() -> Vector2:
+	if state == State.IDLE:
+		return _logo_idle_pos()
+	return _logo_active_pos()
+
+func _set_logo_pos(p: Vector2) -> void:
+	logo.position = p
+	_logo_mid.position = p + LOGO_MID_OFFSET
+	_logo_back.position = p + LOGO_BACK_OFFSET
+
+func _tween_logo(target: Vector2) -> void:
+	var from := logo.position
+	var tw := create_tween()
+	tw.tween_method(
+		func(t: float) -> void: _set_logo_pos(from.lerp(target, t)),
+		0.0, 1.0, LOGO_TWEEN_TIME
+	).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+
 func _on_logo_texture_changed() -> void:
 	# Assign the game logo to the Logo node's texture in the editor;
 	# once set, the layout adapts to its real size.
 	_known_logo_texture = logo.texture
 	if logo.texture != null:
 		logo.custom_minimum_size = logo.texture.get_size()
-	logo.size = _logo_size()
-	_reposition()
+	_sync_logo_layers()
+	_layout_static()
+	_set_logo_pos(_logo_target_pos())
 
-func _reposition() -> void:
+func _on_resized() -> void:
+	_sync_logo_layers()
+	_layout_static()
+	_set_logo_pos(_logo_target_pos())
+
+func _layout_static() -> void:
 	if root.size == Vector2.ZERO:
 		return
-	logo.size = _logo_size()
-	if state == State.IDLE:
-		logo.position = _logo_idle_pos()
-	else:
-		logo.position = _logo_active_pos()
-	# Prompt sits centered below the logo.
+	# Prompt sits centered below the (idle) logo.
 	prompt.position = Vector2(
 		(root.size.x - prompt.size.x) / 2.0,
-		logo.position.y + logo.size.y + 32.0
+		_logo_idle_pos().y + _logo_size().y + 32.0
 	)
 	# Buttons in a centered column below the logo area.
 	var start_y := root.size.y * BUTTON_START_Y_RATIO
