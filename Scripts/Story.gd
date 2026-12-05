@@ -341,6 +341,11 @@ const PROMPTS := {
 	"throw": ["rmb_tap", "TAP RMB", "THROW THE HONEYPOT. IT KILLS"],
 	"hold": ["rmb_hold", "HOLD RMB", "BLOCK BULLETS WITH IT"],
 	"block": ["rmb_hold", "HOLD RMB", "BLOCK THEIR BULLETS WITH THE HONEYPOT"],
+	"move": ["key", "WASD", "MOVE"],
+	"dash": ["key", "SPACE", "DASH"],
+	"strike": ["key", "E", "STRIKE. BODIES TOO"],
+	"reload": ["key", "R", "RELOAD"],
+	"switch": ["wheel", "WHEEL", "SWITCH GUNS (OR 1 2 3)"],
 }
 
 
@@ -430,6 +435,7 @@ func _process(delta: float) -> void:
 	if not _level or get_tree().paused:
 		return
 	_watch_player()
+	_watch_controls(delta)
 	_watch_pot()
 	_watch_patients()
 	_update_tutorial(delta)
@@ -629,3 +635,72 @@ func _on_escaped(_ending: String) -> void:
 	if _voices and is_instance_valid(_voices):
 		for w in _voices.whispers():
 			w.queue_free()
+
+
+# --- The controls, taught when they matter -------------------------------------------------------
+
+var _controls_scene: Node
+var _level_time: float = 0.0
+var _start_position := Vector2.INF
+var _gun_kind: String = ""
+var _dash_shown: bool = false
+
+
+func _watch_controls(delta: float) -> void:
+	var scene := get_tree().current_scene
+	if scene != _controls_scene:
+		_controls_scene = scene
+		_level_time = 0.0
+		_start_position = Vector2.INF
+		_gun_kind = ""
+		_dash_shown = false
+	if _player == null or not is_instance_valid(_player) or _player.is_dead:
+		return
+	_level_time += delta
+	if _start_position == Vector2.INF:
+		_start_position = _player.global_position
+	# WASD first, then SPACE once he walks
+	if not learned.has("move"):
+		if _player.global_position.distance_to(_start_position) > 48.0:
+			_learn("move")
+		elif _level_time > 1.5 and not prompt_showing("move"):
+			_show("move", 30.0)
+	elif not learned.has("dash"):
+		if _player.is_dashing():
+			_learn("dash")
+		elif not prompt_showing("dash") and not _dash_shown:
+			_dash_shown = true  # only once per level
+			_show("dash", 14.0)
+	# E: someone (or a body) within reach
+	if not learned.has("strike"):
+		if Input.is_action_just_pressed("Melee"):
+			_learn("strike")
+		elif not prompt_showing("strike") and _someone_near(_player.global_position, 56.0):
+			_show("strike", 10.0)
+	# R: the first time the magazine runs dry
+	var gun = _player.get("gun")
+	if gun and _player.get("has_had_pot"):
+		if not learned.has("reload"):
+			if gun.is_reloading and prompt_showing("reload"):
+				_learn("reload")
+			elif gun.ammo <= 0 and not gun.is_reloading and not prompt_showing("reload"):
+				_show("reload", 12.0)
+		# the wheel: once he owns a second gun
+		var kind: String = gun.kind
+		if not learned.has("switch"):
+			if prompt_showing("switch") and _gun_kind != "" and kind != _gun_kind:
+				_learn("switch")
+			elif _player.guns.size() >= 2 and not prompt_showing("switch"):
+				_show("switch", 14.0)
+		_gun_kind = kind
+
+
+func _someone_near(at: Vector2, reach: float) -> bool:
+	for group in ["enemies", "bodies"]:
+		for node in get_tree().get_nodes_in_group(group):
+			if node is Node2D and (node as Node2D).global_position.distance_to(at) < reach:
+				return true
+	for node in get_tree().current_scene.find_children("*", "CharacterBody2D", true, false):
+		if node is Patient and (node as Node2D).global_position.distance_to(at) < reach:
+			return true
+	return false
