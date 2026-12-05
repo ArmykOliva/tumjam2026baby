@@ -1,14 +1,14 @@
-[gd_scene load_steps=5 format=3 uid="uid://b7hudtest001"]
+[gd_scene format=3 uid="uid://b7hudtest001"]
 
-[ext_resource type="Script" path="res://ui/hud_test.gd" id="1_test"]
-[ext_resource type="Script" path="res://ui/hp_bar.gd" id="2_hp"]
-[ext_resource type="Script" path="res://ui/revolver.gd" id="3_rev"]
-[ext_resource type="Script" path="res://ui/pixel_label.gd" id="4_pxl"]
+[ext_resource type="Script" uid="uid://b7hudtst0001g" path="res://ui/hud_test.gd" id="1_test"]
+[ext_resource type="Script" uid="uid://b7hpbar0001e" path="res://ui/hp_bar.gd" id="2_hp"]
+[ext_resource type="Script" uid="uid://b7rev0lvr001f" path="res://ui/revolver.gd" id="3_rev"]
+[ext_resource type="Script" uid="uid://b7pxllbl001a" path="res://ui/pixel_label.gd" id="4_pxl"]
 
-[node name="HUDTest" type="CanvasLayer"]
+[node name="HUDTest" type="CanvasLayer" unique_id=581034867]
 script = ExtResource("1_test")
 
-[node name="Root" type="Control" parent="."]
+[node name="Root" type="Control" parent="." unique_id=1605965051]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -17,18 +17,16 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="HPBar" type="Control" parent="Root"]
-layout_mode = 0
+[node name="HPBar" type="Control" parent="Root" unique_id=277678731]
+anchors_preset = 0
 script = ExtResource("2_hp")
-max_hp = 3
-hp = 3
 
-[node name="Revolver" type="Control" parent="Root"]
-layout_mode = 0
+[node name="Revolver" type="Control" parent="Root" unique_id=2136121292]
+anchors_preset = 0
 script = ExtResource("3_rev")
 
-[node name="Hint" type="Control" parent="Root"]
-layout_mode = 0
+[node name="Hint" type="Control" parent="Root" unique_id=1885546708]
+anchors_preset = 0
 script = ExtResource("4_pxl")
 text = "H/J: HP- / HP+   LMB: SHOOT   R: RELOAD"
 pixel_scale = 2
