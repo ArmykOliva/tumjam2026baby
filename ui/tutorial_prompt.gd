@@ -13,7 +13,7 @@ const PAD := 5.0
 const ICON_GAP := 7.0
 
 var id: String = ""
-## "lmb", "rmb_tap" or "rmb_hold".
+## "lmb", "rmb_tap", "rmb_hold", "wheel" (the mouse, wheel rolling) or "key" (just the key, no mouse).
 var icon: String = "lmb"
 var key: String = ""
 var action: String = ""
@@ -39,11 +39,11 @@ func _ready() -> void:
 	_action_label.color = Color(0.95, 0.93, 0.88)
 	_action_label.text = action
 	add_child(_action_label)
-	var text_x := PAD + FRAME.x + ICON_GAP
+	var text_x := PAD + (0.0 if icon == "key" else FRAME.x + ICON_GAP)
 	_key_label.position = Vector2(text_x, PAD)
 	_action_label.position = Vector2(text_x, PAD + _key_label.size.y + 3.0)
 	var text_w := maxf(_key_label.size.x, _action_label.size.x)
-	size = Vector2(text_x + text_w + PAD + 3.0, PAD * 2.0 + FRAME.y)
+	size = Vector2(text_x + text_w + PAD + 3.0, PAD * 2.0 + (_key_label.size.y + 3.0 + _action_label.size.y if icon == "key" else FRAME.y))
 	# in: from a little lower, fading up
 	modulate.a = 0.0
 	var tween := create_tween().set_parallel()
@@ -102,8 +102,19 @@ func _draw() -> void:
 			var c := fmod(_t, 1.8)
 			frame = 2 if c < 1.4 else 0
 			hold = clampf(c / 1.1, 0.0, 1.0) if c < 1.4 else 0.0
+	if icon == "key":
+		# a key: no mouse; the key itself pulses a little
+		var glow := 0.5 + 0.5 * sin(_t * 5.0)
+		_key_label.modulate = Color(1, 1, 1, 0.8 + 0.2 * glow)
+		return
 	var icon_at := Vector2(PAD, PAD)
 	draw_texture_rect_region(MOUSE, Rect2(icon_at, FRAME), Rect2(Vector2(FRAME.x * frame, 0), FRAME))
+	if icon == "wheel":
+		# the wheel rolling: a tick that runs up the middle of the mouse, then down
+		var c := fmod(_t, 1.2)
+		var up := c < 0.6
+		var y := icon_at.y + (5.0 - floorf(c / 0.6 * 4.0) if up else 2.0 + floorf((c - 0.6) / 0.6 * 4.0))
+		draw_rect(Rect2(icon_at.x + floorf(FRAME.x / 2.0), y, 1, 2), HONEY)
 	if ticks:
 		var right := icon != "lmb"
 		var bx := icon_at.x + (FRAME.x + 1.0 if right else -2.0)
