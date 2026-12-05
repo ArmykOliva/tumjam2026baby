@@ -124,6 +124,12 @@ static func _light(color: Color, energy: float, size: float, shadows: bool) -> P
 	return light
 
 
+## A flash of light at a point that fades out over `time` seconds. For other effects, like the
+## honeypot's burst. A `size` of 1.0 lights about 500 px across.
+static func flash(level: Node, at: Vector2, color: Color, energy: float, size: float, time: float, shadows := false) -> void:
+	_flash_light(level, at, color, energy, size, time, shadows)
+
+
 static func _flash_light(level: Node, at: Vector2, color: Color, energy: float, size: float, time: float, shadows: bool) -> void:
 	var light := _light(color, energy, size, shadows)
 	level.add_child(light)
