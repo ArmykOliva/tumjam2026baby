@@ -72,6 +72,9 @@ static func impact(from: Node, at: Vector2, direction: Vector2, body: Node) -> v
 	var level := from.get_tree().current_scene
 	if level == null or (body and body.is_in_group(BloodSystem.BLEEDS)):
 		return
+	if body is ChaserShield:
+		_shield_impact(level, from, at, direction, body as ChaserShield)
+		return
 	var back := at - direction.normalized() * 1.5
 	var sparks := Sparks.new()
 	sparks.setup(-direction, false)
@@ -91,6 +94,59 @@ static func impact(from: Node, at: Vector2, direction: Vector2, body: Node) -> v
 	level.add_child(star)
 	star.global_position = back
 	_flash_light(level, back, Color(1.0, 0.85, 0.6), 1.2, 0.35, 0.08, false)
+
+
+## A bullet clangs off a Shield Chaser's shield: a spray of metal sparks, a ricochet streak, a
+## big starburst and a white flash of light, a jolt of screen shake and a split-second freeze.
+## (The shield itself shakes: ChaserShield.take_damage.) Breaking it hits harder.
+static func _shield_impact(level: Node, from: Node, at: Vector2, direction: Vector2, shield: ChaserShield) -> void:
+	var dir := direction.normalized()
+	var back := at - dir * 1.5
+	var breaks := shield.hp <= 1  # this hit breaks it (take_damage comes right after)
+	var facing := Vector2.from_angle(shield.global_rotation)  # the shield's outer face
+	var normal := facing if facing.dot(dir) < 0.0 else -facing
+
+	var sparks := Sparks.new()
+	sparks.setup(normal, false, true, 2.0 if breaks else 1.0)
+	sparks.z_index = 21
+	sparks.material = BulletTracer.flat()
+	level.add_child(sparks)
+	sparks.global_position = back
+
+	var star := ImpactStar.new()
+	star.z_index = 22
+	star.material = BulletTracer.flat()
+	star.rotation = randf() * TAU
+	star.scale = Vector2.ONE * (2.2 if breaks else 1.6)
+	level.add_child(star)
+	star.global_position = back
+
+	_ricochet(level, from, back, dir.bounce(normal).rotated(randf_range(-0.5, 0.5)))
+	if breaks:
+		_ricochet(level, from, back, dir.bounce(normal).rotated(randf_range(-1.2, 1.2)))
+	_flash_light(level, back, Color(1.0, 0.95, 0.8), 2.0 if breaks else 1.6, 0.5, 0.1, false)
+
+	var blood := BloodSystem.find(from)
+	if blood:
+		blood.shake(3.5 if breaks else 2.0)
+		blood.hit_stop(0.07 if breaks else 0.035)
+
+
+## A short streak that glances off a hard surface and flies on a little way.
+static func _ricochet(level: Node, from: Node, at: Vector2, direction: Vector2) -> void:
+	var end := at + direction * randf_range(30.0, 55.0)
+	var wall := from.get_tree().root.get_world_2d().direct_space_state.intersect_ray(
+		PhysicsRayQueryParameters2D.create(at, end, WALLS))
+	if not wall.is_empty():
+		end = wall.position
+	var carrier := Node2D.new()
+	level.add_child(carrier)
+	carrier.global_position = at
+	carrier.global_rotation = direction.angle()
+	BulletTracer.attach(carrier, true)
+	var t := carrier.create_tween()
+	t.tween_property(carrier, "global_position", end, at.distance_to(end) / 900.0)
+	t.tween_callback(carrier.queue_free)
 
 
 ## Additive, unaffected by the level's lights: flashes and sparks glow.
@@ -196,13 +252,18 @@ class Sparks extends Node2D:
 	var _age: float = 0.0
 	var _life: float = 0.2
 	var _dust: bool = false
+	var _metal: bool = false
 
-	func setup(normal: Vector2, dust: bool) -> void:
+	## metal: hot orange sparks, more and faster, with a dark edge so they show on white floors
+	## (a bullet off a shield); `amount` scales how many.
+	func setup(normal: Vector2, dust: bool, metal: bool = false, amount: float = 1.0) -> void:
 		_dust = dust
-		_life = 0.45 if dust else 0.18
-		for i in (5 if dust else 8):
+		_metal = metal
+		_life = 0.45 if dust else (0.3 if metal else 0.18)
+		var count := 5 if dust else (14 if metal else 8)
+		for i in int(count * amount):
 			var dir := normal.normalized().rotated(randf_range(-1.2, 1.2))
-			var speed := randf_range(10.0, 30.0) if dust else randf_range(70.0, 160.0)
+			var speed := randf_range(10.0, 30.0) if dust else (randf_range(110.0, 260.0) if metal else randf_range(70.0, 160.0))
 			_bits.append({"pos": Vector2.ZERO, "vel": dir * speed, "life": randf_range(0.6, 1.0) * _life})
 
 	func _process(delta: float) -> void:
@@ -222,6 +283,10 @@ class Sparks extends Node2D:
 				continue
 			if _dust:
 				draw_rect(Rect2(b.pos.round(), Vector2.ONE * (2.0 if t < 0.5 else 1.0)), Color(0.75, 0.74, 0.7, 0.55 * (1.0 - t)))
+			elif _metal:
+				var tail: Vector2 = b.pos - b.vel.normalized() * minf(5.0, b.vel.length() * 0.03)
+				draw_line(tail.round(), b.pos.round(), Color(BulletTracer.EDGE, BulletTracer.EDGE.a * (1.0 - t)), 3.0)
+				draw_line(tail.round(), b.pos.round(), Color(1.0, 0.95 - 0.5 * t, 0.4 - 0.35 * t, 1.0 - t * 0.7), 1.0)
 			else:
 				var tail: Vector2 = b.pos - b.vel.normalized() * minf(3.0, b.vel.length() * 0.02)
 				draw_line(tail.round(), b.pos.round(), Color(1.0, 0.9 - 0.4 * t, 0.5 - 0.4 * t, 1.0 - t), 1.0)
