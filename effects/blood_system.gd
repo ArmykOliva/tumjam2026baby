@@ -37,6 +37,10 @@ const WALL_MASK := 1  # collision layer 1: walls. Droplets stop there.
 @export var droplet_speed := Vector2(50, 230)
 @export var pool_radius := 9.0
 @export var pool_time := 2.5
+## Under a body that stays on the floor: a bigger pool that keeps spreading, and drips around it.
+@export var body_pool_radius := 16.0
+@export var body_pool_time := 7.0
+@export var drip_time := 5.0
 @export var footprint_steps := 10
 
 @export_group("Juice")
@@ -55,6 +59,7 @@ var _origin := Vector2.ZERO
 var _dirty := false
 var _drops: Array[Dictionary] = []
 var _pools: Array[Dictionary] = []
+var _drips: Array[Dictionary] = []
 var _feet := {}
 var _shake := 0.0
 var _stopped_until := 0.0
@@ -100,10 +105,21 @@ func death(pos: Vector2, direction := Vector2.ZERO, amount := 1.0) -> void:
 	hit_stop(hit_stop_on_death)
 
 
-## A pool that spreads out under something over `pool_time` seconds.
-func pool(pos: Vector2, radius := -1.0) -> void:
+## A pool that spreads out under something over `time` seconds (default `pool_time`).
+func pool(pos: Vector2, radius := -1.0, time := -1.0) -> void:
 	_pools.append({"pos": pos, "r": 0.0, "max": radius if radius > 0.0 else pool_radius,
-		"phase": _rng.randf() * 100.0})
+		"time": time if time > 0.0 else pool_time, "phase": _rng.randf() * 100.0})
+
+
+## A body on the floor: a big pool that keeps spreading, and drips around it for `drip_time` seconds.
+func body_pool(pos: Vector2) -> void:
+	pool(pos, body_pool_radius, body_pool_time)
+	_drips.append({"pos": pos, "left": drip_time, "wait": 0.0})
+
+
+## The direction of the last hit on something that bleeds (zero if it was never hit).
+func last_hit_direction(body: Node) -> Vector2:
+	return _last_hit_dir.get(body.get_instance_id(), Vector2.ZERO)
 
 
 ## Called by bullets (and anything else that hits). Only things that bleed react.
@@ -214,14 +230,18 @@ func _on_node_added(node: Node) -> void:
 		node.add_to_group(FOOTPRINTS)
 	elif node is Enemy:
 		node.add_to_group(BLEEDS)
-		node.tree_exiting.connect(_on_enemy_leaving.bind(node))
+	if node is PlayerController or node is Enemy:
+		node.tree_exiting.connect(_on_character_leaving.bind(node))
 
 
-## An enemy that died (Enemy.die() frees it) leaves a death splatter and a pool where it stood.
-func _on_enemy_leaving(enemy: Enemy) -> void:
-	if enemy.current_state == Enemy.State.DEAD:
-		death(enemy.global_position, _last_hit_dir.get(enemy.get_instance_id(), Vector2.ZERO))
-	_last_hit_dir.erase(enemy.get_instance_id())
+## Someone who died (Daniel's die() frees the node) leaves a death splatter, and a pool that keeps
+## spreading under the body (CharacterLook leaves the body itself on the floor).
+func _on_character_leaving(character: Node2D) -> void:
+	var dead: bool = (character is Enemy and (character as Enemy).current_state == Enemy.State.DEAD) 		or (character is PlayerController and (character as PlayerController).is_dead)
+	if dead:
+		death(character.global_position, last_hit_direction(character))
+		body_pool(character.global_position)
+	_last_hit_dir.erase(character.get_instance_id())
 
 
 # ------------------------------------------------------------------ simulation
@@ -237,6 +257,7 @@ func _spawn_drop(pos: Vector2, vel: Vector2) -> void:
 func _physics_process(delta: float) -> void:
 	_update_drops(delta)
 	_update_pools(delta)
+	_update_drips(delta)
 	_update_footprints()
 	if _dirty:
 		_tex.update(_img)
@@ -285,12 +306,30 @@ func _update_pools(delta: float) -> void:
 	var i := _pools.size() - 1
 	while i >= 0:
 		var p: Dictionary = _pools[i]
-		var grow: float = p.max / pool_time * delta * (1.6 - p.r / p.max)  # fast first, then slower
+		var grow: float = p.max / p.time * delta * (1.6 - p.r / p.max)  # fast first, then slower
 		var r0: float = p.r
 		p.r = minf(p.max, p.r + maxf(grow, 0.02))
 		_stamp_ring(p.pos, r0, p.r, p.phase)
 		if p.r >= p.max:
 			_pools.remove_at(i)
+		i -= 1
+
+
+## Slow honey drips around bodies: small blobs, now and then a drop that rolls off a bit.
+func _update_drips(delta: float) -> void:
+	var i := _drips.size() - 1
+	while i >= 0:
+		var d: Dictionary = _drips[i]
+		d.left -= delta
+		d.wait -= delta
+		if d.wait <= 0.0:
+			d.wait = _rng.randf_range(0.08, 0.3) * (1.0 + 1.5 * (1.0 - d.left / drip_time))
+			var at: Vector2 = d.pos + Vector2(_rng.randfn(0.0, 7.0), _rng.randfn(0.0, 7.0))
+			_stamp_blob(at, _rng.randf_range(0.6, 1.8), _colour())
+			if _rng.randf() < 0.25:
+				_spawn_drop(at, Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(8.0, 30.0))
+		if d.left <= 0.0:
+			_drips.remove_at(i)
 		i -= 1
 
 

@@ -1,0 +1,32 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" uid="uid://cmhvrbkv01l7c" path="res://Scenes/Enemy.tscn" id="1_enemy"]
+[ext_resource type="Script" uid="uid://bd45mny3wwc5p" path="res://Scripts/character_look.gd" id="2_look"]
+[ext_resource type="Texture2D" path="res://aseprite/animals/pig_police.png" id="3_body"]
+[ext_resource type="Texture2D" path="res://aseprite/animals/pig_police_n.png" id="4_body_n"]
+[ext_resource type="Texture2D" path="res://aseprite/animals/pig_police_legs.png" id="5_legs"]
+[ext_resource type="Texture2D" path="res://aseprite/animals/pig_police_legs_n.png" id="6_legs_n"]
+[ext_resource type="Material" uid="uid://7tlgxr1rqbvu" path="res://materials/enemies.tres" id="7_mat"]
+[ext_resource type="Texture2D" path="res://aseprite/animals/pig_police_dead.png" id="8_dead"]
+[ext_resource type="Texture2D" path="res://aseprite/animals/pig_police_dead_n.png" id="8_dead_n"]
+[ext_resource type="Texture2D" path="res://aseprite/animals/pig_police_legs_45.png" id="9_legs45"]
+[ext_resource type="Texture2D" path="res://aseprite/animals/pig_police_legs_45_n.png" id="9_legs45_n"]
+
+[node name="PigEnemy" instance=ExtResource("1_enemy")]
+
+[node name="Pistol" parent="." index="2"]
+position = Vector2(234.4, 90)
+rotation = -0.121
+
+[node name="Look" type="Node2D" parent="."]
+script = ExtResource("2_look")
+body_sheet = ExtResource("3_body")
+body_normal = ExtResource("4_body_n")
+body_frames = 2
+legs_sheet = ExtResource("5_legs")
+legs_normal = ExtResource("6_legs_n")
+category_material = ExtResource("7_mat")
+dead_sheet = ExtResource("8_dead")
+dead_normal = ExtResource("8_dead_n")
+legs_sheet_45 = ExtResource("9_legs45")
+legs_normal_45 = ExtResource("9_legs45_n")

@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" uid="uid://ce6sa2tc5oytm" path="res://objects/door.gd" id="1_khffo"]
 [ext_resource type="Material" uid="uid://c1djbfxjcpfl" path="res://materials/interactables.tres" id="2_4hvcy"]
-[ext_resource type="Texture2D" uid="uid://du0u4xveuveqe" path="res://tiles/objects.png" id="3_87mug"]
+[ext_resource type="CanvasTexture" path="res://tiles/objects_lit.tres" id="3_87mug"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_encw8"]
 size = Vector2(26, 4)

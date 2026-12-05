@@ -90,3 +90,6 @@ func spawn_bullet() -> void:
 
 	bullet.global_position = muzzle.global_position
 	bullet.global_rotation = bullet.direction.angle()
+
+	# muzzle flash, light, tracer, casing, kick (Scripts/gun_fx.gd)
+	GunFx.shot(self, muzzle, bullet, not is_enemy_weapon)
