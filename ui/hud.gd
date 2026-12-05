@@ -19,7 +19,8 @@ func _process(_delta: float) -> void:
 	if player == null or player.is_dead:
 		# The player is removed from the level when it dies.
 		stats.text = ""
-		message.text = "You died\nEnter to restart" if _player_seen else ""
+		var ending := "Captured" if GameManager.game_over_reason == "captured" else "You died"
+		message.text = ending + "\nEnter to restart" if _player_seen else ""
 		input_debug.text = ""
 		return
 	_player_seen = true
@@ -30,7 +31,7 @@ func _process(_delta: float) -> void:
 	stats.text = "HP  %d / %d\nAmmo  %s\nDash  %s\nEnemies  %d" % [
 		player.health, player.max_health, ammo, dash, enemies.size()]
 
-	message.text = _message(enemies)
+	message.text = _message(player, enemies)
 	input_debug.text = _input_state() if OS.is_debug_build() else ""
 
 
@@ -48,16 +49,23 @@ func _living_enemies() -> Array[Enemy]:
 ## Shows which game keys the game receives right now, to check that input reaches the window.
 func _input_state() -> String:
 	var held: PackedStringArray = []
-	for action in ["MoveUp", "MoveLeft", "MoveDown", "MoveRight", "Shoot", "Reload", "Dash", "Melee"]:
+	for action in ["MoveUp", "MoveLeft", "MoveDown", "MoveRight", "Shoot", "RaisePot", "Reload", "Dash", "Melee"]:
 		if Input.is_action_pressed(action):
 			held.append(action)
 	# The frame count shows whether the game is running at all (it stops if the editor pauses it).
 	return "frame %d   input: %s" % [Engine.get_process_frames(), ", ".join(held) if held.size() > 0 else "-"]
 
 
-func _message(enemies: Array[Enemy]) -> String:
+func _message(player: PlayerController, enemies: Array[Enemy]) -> String:
+	var pot := Honeypot.find(get_tree())
 	if _enemies_at_start > 0 and enemies.is_empty():
-		return "All clear. Get to the exit"
+		return "All clear. Get the pot to the exit" if pot and player.carried_pot == null \
+			else "All clear. Get to the exit"
+	if pot and pot.throws == 0 and pot.pot_state == Honeypot.PotState.GROUND:
+		return "Find the pot"
 	if not enemies.is_empty() and not GameManager.is_combat_active:
 		return "They wait until you shoot"
+	# The hold-and-throw hint comes after the first shot (design doc, Basic run).
+	if player.carried_pot and not player.carried_pot.was_raised_once:
+		return "Hold RMB or Shift to raise the pot, LMB to throw it"
 	return ""

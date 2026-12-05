@@ -38,6 +38,14 @@ func handle_attack() -> void:
 	_snipe(get_physics_process_delta_time())
 
 
+## Raised pot: drop the aim (no shot) and close in like everyone else.
+func handle_surround(delta: float, pot: Honeypot) -> void:
+	laser.visible = false
+	if phase == Phase.AIM:
+		phase = Phase.SEEK
+	super(delta, pot)
+
+
 func _snipe(delta: float) -> void:
 	# The sniper runs its own phases; it never uses Enemy's ATTACK state.
 	current_state = State.CHASE
