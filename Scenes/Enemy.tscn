@@ -36,4 +36,3 @@ path_desired_distance = 3.0
 target_desired_distance = 3.0
 path_max_distance = 10.0
 radius = 25.0
-debug_enabled = true
