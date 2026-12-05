@@ -50,14 +50,29 @@ func _ready() -> void:
 	_slots.name = "GunSlots"
 	_slots.scale = Vector2(0.5, 0.5)
 	add_child(_slots)
-	_slots.position = Vector2(MARGIN, MARGIN + _hp.size.y * 0.5 + SLOTS_GAP)
 	_slots.visible = false
-	_widget_at = Vector2(MARGIN + _hp.size.x * 0.5 + GAP, MARGIN)
 	var revolver := Revolver.new()
 	revolver.handles_input = false
 	_add_widget("pistol", revolver)
 	_add_widget("smg", SmgMag.new())
 	_add_widget("shotgun", ShellHolder.new())
+	# The HP cells only get their size once they know his max HP (the first set_hp), so the guns
+	# and the slots are laid out against them again whenever that changes.
+	_hp.resized.connect(_layout)
+	_layout()
+
+
+## The gun slots under the HP cells, the ammo widgets to their right.
+func _layout() -> void:
+	_slots.position = Vector2(MARGIN, MARGIN + _hp.size.y * _hp.scale.y + SLOTS_GAP)
+	_widget_at = Vector2(MARGIN + _hp.size.x * _hp.scale.x + GAP, MARGIN)
+	var widget: Control = _widgets.get(_shown_kind)
+	if widget:
+		var sliding: Tween = _slide_tweens.get(widget)
+		if sliding and sliding.is_valid():
+			sliding.kill()
+		widget.position = _widget_at
+		widget.modulate.a = 1.0
 
 
 func _add_widget(kind: String, widget: Control) -> void:
