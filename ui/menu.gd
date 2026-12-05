@@ -43,11 +43,27 @@ var _known_logo_texture: Texture2D
 var _logo_mid: TextureRect
 var _logo_back: TextureRect
 var _logo_skew := 0.0
+var _logo_skew_material: ShaderMaterial
 
 func _ready() -> void:
 	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_known_logo_texture = logo.texture
+
+	# Shear shader shared by all logo layers (CanvasItem has no skew property).
+	var shader := Shader.new()
+	shader.code = """
+shader_type canvas_item;
+uniform float skew_amount : hint_range(-1.0, 1.0) = 0.0;
+void fragment() {
+	vec2 uv = UV;
+	uv.x += (0.5 - uv.y) * skew_amount;
+	COLOR = texture(TEXTURE, uv);
+}
+"""
+	_logo_skew_material = ShaderMaterial.new()
+	_logo_skew_material.shader = shader
+	logo.material = _logo_skew_material
 
 	# Two darker echo layers behind the logo.
 	_logo_mid = _make_logo_layer(LOGO_MID_DARKEN)
@@ -69,12 +85,13 @@ func _ready() -> void:
 	call_deferred("_on_resized")
 
 func _make_logo_layer(darken: float) -> TextureRect:
-	var layer := TextureRect.new()
-	layer.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	layer.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	layer.modulate = Color(darken, darken, darken)
-	layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return layer
+	var logo_layer := TextureRect.new()
+	logo_layer.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo_layer.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	logo_layer.modulate = Color(darken, darken, darken)
+	logo_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	logo_layer.material = _logo_skew_material
+	return logo_layer
 
 func _sync_logo_layers() -> void:
 	_logo_mid.texture = logo.texture
@@ -115,9 +132,7 @@ func _update_logo_skew(delta: float) -> void:
 			var mx := get_viewport().get_mouse_position().x
 			target_skew = clamp((mx - vp.x / 2.0) / (vp.x / 2.0), -1.0, 1.0) * ACTIVE_MAX_SKEW
 	_logo_skew = lerpf(_logo_skew, target_skew, minf(1.0, delta * SKEW_LERP_SPEED))
-	logo.skew = _logo_skew
-	_logo_mid.skew = _logo_skew
-	_logo_back.skew = _logo_skew
+	_logo_skew_material.set_shader_parameter("skew_amount", _logo_skew)
 
 func _on_cursor_activity() -> void:
 	if state == State.IDLE:
