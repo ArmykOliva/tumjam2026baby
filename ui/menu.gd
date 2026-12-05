@@ -17,8 +17,8 @@ const LOGO_TWEEN_TIME := 0.5
 const BUTTON_WIDTH := 128.0  # must match PixelMenuButton.FINAL_SIZE.x
 
 # Echo layers behind the logo, shifted to the bottom-right.
-const LOGO_MID_OFFSET := Vector2(4, 4)
-const LOGO_BACK_OFFSET := Vector2(8, 8)
+const LOGO_MID_OFFSET := Vector2(16, 16)
+const LOGO_BACK_OFFSET := Vector2(32, 32)
 const LOGO_MID_DARKEN := 0.75  # second layer 25% darker
 const LOGO_BACK_DARKEN := 0.5  # third layer 50% darker
 
@@ -58,7 +58,7 @@ uniform float skew_amount : hint_range(-1.0, 1.0) = 0.0;
 void fragment() {
 	vec2 uv = UV;
 	uv.x += (0.5 - uv.y) * skew_amount;
-	COLOR = texture(TEXTURE, uv);
+	COLOR = texture(TEXTURE, uv) * COLOR;  # keep modulate (layer darkening)
 }
 """
 	_logo_skew_material = ShaderMaterial.new()
