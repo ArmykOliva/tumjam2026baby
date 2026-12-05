@@ -18,6 +18,11 @@ func _process(_delta: float) -> void:
 		_enemies_at_start = enemies.size() + waiting
 
 	var player := get_tree().get_first_node_in_group("player") as PlayerController
+	if GameManager.game_over_reason == "escaped":
+		stats.text = ""
+		message.text = _ending_text(GameManager.ending) + "\n\nEnter to restart"
+		input_debug.text = ""
+		return
 	if player == null or player.is_dead:
 		# The player is removed from the level when it dies.
 		stats.text = ""
@@ -48,6 +53,16 @@ func _living_enemies() -> Array[Enemy]:
 	return out
 
 
+func _near_exit(player: PlayerController) -> bool:
+	var level := get_tree().current_scene
+	if level == null:
+		return false
+	for exit in level.find_children("*", "LevelExit", true, false):
+		if (exit as Node2D).global_position.distance_to(player.global_position) < 32.0:
+			return true
+	return false
+
+
 ## Shows which game keys the game receives right now, to check that input reaches the window.
 func _input_state() -> String:
 	var held: PackedStringArray = []
@@ -58,8 +73,21 @@ func _input_state() -> String:
 	return "frame %d   input: %s" % [Engine.get_process_frames(), ", ".join(held) if held.size() > 0 else "-"]
 
 
+## Placeholder text for the endings (design doc, Endings).
+func _ending_text(ending: String) -> String:
+	match ending:
+		"secret":
+			return "Secret ending\nYou walked out without firing a shot"
+		"bad":
+			return "You escaped\nThe illusion falls away. The baby didn't make it"
+		_:
+			return "You escaped\nThe illusion falls away. The baby is alive"
+
+
 func _message(player: PlayerController, enemies: Array[Enemy], waiting: int) -> String:
 	var pot := Honeypot.find(get_tree())
+	if player.carried_pot == null and _near_exit(player):
+		return "The way out is shut. Bring the pot"
 	if _enemies_at_start > 0 and enemies.is_empty() and waiting == 0:
 		return "All clear. Get the pot to the exit" if pot and player.carried_pot == null \
 			else "All clear. Get to the exit"

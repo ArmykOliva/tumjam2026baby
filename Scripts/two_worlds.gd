@@ -18,6 +18,12 @@ var reveal_radius := 0.0
 var _tween: Tween
 
 
+## The materials are shared files, so whatever the last level left them at (an escape's reveal,
+## an F1 flip) would carry over into a restart. Every level starts in the delusion.
+func _ready() -> void:
+	set_state(0.0)
+
+
 ## Set the look directly. Useful for the replay, or for a scripted moment.
 func set_state(amount: float, origin := Vector2.ZERO, radius := 0.0) -> void:
 	real_amount = amount
