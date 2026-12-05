@@ -1,0 +1,17 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" uid="uid://cqahfqfwtwx22" path="res://Scenes/Pistol.tscn" id="1_pistol"]
+[ext_resource type="Texture2D" path="res://aseprite/playerHoldingSMG.png" id="2_body"]
+
+[node name="SMG" instance=ExtResource("1_pistol")]
+fire_cooldown = 0.075
+magazine_size = 30
+reload_time = 1.6
+kind = "smg"
+display_name = "SMG"
+automatic = true
+inaccuracy_degrees = 4.0
+player_body = ExtResource("2_body")
+
+[node name="Sprite2D" parent="." index="0"]
+visible = false

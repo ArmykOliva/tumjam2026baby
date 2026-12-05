@@ -2,33 +2,100 @@ class_name GunFx
 extends RefCounted
 ## Juice for every shot:
 ##   - a muzzle flash (fx/muzzle_flash.png) with a flash of warm light that throws wall shadows,
-##   - a tracer on the bullet that carries a small light,
-##   - a brass casing that flips out of the gun and stays on the floor,
+##   - a tracer on each bullet that carries a small light,
+##   - a casing that flips out of the gun and stays on the floor (brass, or a red shell that the
+##     shotgun's pump throws out a moment after the shot),
 ##   - a kick: the shooter's body jolts back, and the screen shakes on the player's own shots,
 ##   - sparks, dust and a little flash where a bullet hits a wall or furniture.
-## Pistol.spawn_bullet() calls shot(), Bullet calls impact(). Hits on people are the blood system's job.
+## Every kind of gun has its own STYLE: the pistol as before, quick small flashes and brass for the
+## SMG, a big blast, smoke and red shells for the shotgun.
+## Pistol.shoot() calls shot(), Bullet calls impact(). Hits on people are the blood system's job.
 
 const FLASH := preload("res://fx/muzzle_flash.png")
 const TRACER := preload("res://fx/tracer.png")
 const CASING := preload("res://fx/casing.png")
+const SHELL := preload("res://aseprite/weapons/shell_red.png")
+const SHELL_NORMAL := preload("res://aseprite/weapons/shell_red_n.png")
 const WALLS := 1
 ## Casings stay on the floor; past this many the oldest ones go.
 const MAX_CASINGS := 250
 
+## Per kind of gun (Pistol.kind):
+##   flash: muzzle flash size (whole pixels), flash_time (s), side_flashes: smaller ones fanned out,
+##   light / light_size / light_time: the flash of light, shake: screen shake (the player's shots),
+##   kick: how far the body jolts back (px), casing: "brass" or "shell", eject_back: how far
+##   behind the muzzle the casing comes out (px), eject_delay: the shotgun's pump (s),
+##   smoke: a puff and sparks at the muzzle, tracer: tracer length.
+const STYLES := {
+	"pistol": {"flash": 1, "flash_time": 0.06, "side_flashes": 0, "light": 1.5, "light_size": 0.6,
+		"light_time": 0.09, "shake": 1.4, "kick": 2.0, "casing": "brass", "eject_back": 6.0,
+		"eject_delay": 0.0, "smoke": false, "tracer": 1.0},
+	"smg": {"flash": 1, "flash_time": 0.035, "side_flashes": 0, "light": 0.9, "light_size": 0.45,
+		"light_time": 0.05, "shake": 0.9, "kick": 1.2, "casing": "brass", "eject_back": 8.0,
+		"eject_delay": 0.0, "smoke": false, "tracer": 0.8},
+	"shotgun": {"flash": 2, "flash_time": 0.09, "side_flashes": 2, "light": 2.6, "light_size": 1.0,
+		"light_time": 0.16, "shake": 5.0, "kick": 5.0, "casing": "shell", "eject_back": 13.0,
+		"eject_delay": 0.22, "smoke": true, "tracer": 0.7},
+}
+
 static var _light_texture: GradientTexture2D
 static var _glow: CanvasItemMaterial
 static var _casings: Array[Node2D] = []
+static var _shell_texture: CanvasTexture
 
 
-## Everything that happens at the gun when it fires.
-static func shot(pistol: Node2D, muzzle: Node2D, bullet: Node2D, by_player: bool) -> void:
-	var level := pistol.get_tree().current_scene
+static func style(kind: String) -> Dictionary:
+	return STYLES.get(kind, STYLES["pistol"])
+
+
+## Everything that happens at the gun when it fires. `bullets`: what this shot fired (one bullet,
+## or the shotgun's pellets).
+static func shot(gun: Node2D, muzzle: Node2D, bullets: Array, by_player: bool) -> void:
+	var level := gun.get_tree().current_scene
 	if level == null:
 		return
+	var kind = gun.get("kind")
+	var s := style(kind if kind is String else "pistol")
 	var at := muzzle.global_position
 	var aim := muzzle.global_rotation
 
-	# muzzle flash: three frames in 60 ms
+	# muzzle flash: three frames, in whole-pixel sizes so it stays crisp
+	_muzzle_flash(level, at, aim, s.flash, s.flash_time, kind == "smg")
+	for i in int(s.side_flashes):
+		var side := (1.0 if i % 2 == 0 else -1.0) * (0.35 + 0.1 * float(i / 2))
+		_muzzle_flash(level, at, aim + side, 1, s.flash_time * 0.8, true)
+
+	# a flash of light that lights up the room for a moment
+	_flash_light(level, at, Color(1.0, 0.78, 0.42), s.light, s.light_size, s.light_time, true)
+
+	# tracers: the bullets' placeholder icons go, bright streaks with small lights come
+	for bullet in bullets:
+		if is_instance_valid(bullet):
+			_tracer(bullet as Node2D, s.tracer)
+
+	if s.smoke:
+		_smoke(level, at, aim)
+
+	if s.casing == "shell":
+		_eject_later(level, gun, s)
+	else:
+		_eject_casing(level, gun, at, aim, CASING, s.eject_back)
+
+	# kick
+	var shooter := gun.get_parent()
+	var look := shooter.get_node_or_null("Look") as CharacterLook
+	if look:
+		look.kick(s.kick)
+	if by_player:
+		var blood := BloodSystem.find(gun)
+		if blood:
+			blood.shake(s.shake)
+		var push = gun.get("recoil_push")
+		if push is float and push > 0.0 and shooter.has_method("recoil"):
+			shooter.recoil(-Vector2.from_angle(aim) * push)
+
+
+static func _muzzle_flash(level: Node, at: Vector2, aim: float, size: int, time: float, small: bool) -> void:
 	var flash := Sprite2D.new()
 	flash.texture = FLASH
 	flash.hframes = 3
@@ -36,17 +103,17 @@ static func shot(pistol: Node2D, muzzle: Node2D, bullet: Node2D, by_player: bool
 	flash.offset = Vector2(0, -8)
 	flash.material = glow()
 	flash.z_index = 20
+	flash.scale = Vector2(size, size * (1 if small and randf() < 0.5 else -1 if small else 1))
 	level.add_child(flash)
 	flash.global_position = at
 	flash.global_rotation = aim
 	var t := flash.create_tween()
-	t.tween_property(flash, "frame", 2, 0.06).from(0)
+	# the small ones skip the big first frame
+	t.tween_property(flash, "frame", 2, time).from(1 if small else 0)
 	t.tween_callback(flash.queue_free)
 
-	# a flash of light that lights up the room for a moment
-	_flash_light(level, at, Color(1.0, 0.78, 0.42), 1.5, 0.6, 0.09, true)
 
-	# tracer: the bullet's placeholder icon goes, a bright streak with a small light comes
+static func _tracer(bullet: Node2D, length: float) -> void:
 	var icon := bullet.get_node_or_null("Sprite2D") as CanvasItem
 	if icon:
 		icon.visible = false
@@ -55,21 +122,53 @@ static func shot(pistol: Node2D, muzzle: Node2D, bullet: Node2D, by_player: bool
 	tracer.material = glow()
 	tracer.offset = Vector2(-4, 0)
 	bullet.add_child(tracer)
-	tracer.global_scale = Vector2.ONE
+	tracer.global_scale = Vector2(length, 1.0)
 	var bullet_light := _light(Color(1.0, 0.85, 0.55), 0.45, 0.22, false)
 	bullet.add_child(bullet_light)
 	bullet_light.global_scale = Vector2.ONE
 
-	_eject_casing(level, pistol, at, aim)
 
-	# kick
-	var look := pistol.get_parent().get_node_or_null("Look") as CharacterLook
-	if look:
-		look.kick()
-	if by_player:
-		var blood := BloodSystem.find(pistol)
-		if blood:
-			blood.shake(1.4)
+## Smoke and sparks blown off the muzzle (the shotgun).
+static func _smoke(level: Node, at: Vector2, aim: float) -> void:
+	var forward := Vector2.from_angle(aim)
+	for i in 2:
+		var dust := Sparks.new()
+		dust.setup(forward.rotated(randf_range(-0.5, 0.5)), true)
+		dust.z_index = 19
+		level.add_child(dust)
+		dust.global_position = at + forward * 3.0
+	var sparks := Sparks.new()
+	sparks.setup(forward, false)
+	sparks.z_index = 20
+	sparks.material = glow()
+	level.add_child(sparks)
+	sparks.global_position = at
+
+
+## The shotgun's pump: the empty shell comes out a moment after the shot, and the body jolts a
+## little again.
+static func _eject_later(level: Node, gun: Node2D, s: Dictionary) -> void:
+	var timer := gun.get_tree().create_timer(s.eject_delay, false)
+	timer.timeout.connect(func() -> void:
+		if not is_instance_valid(gun) or not gun.is_inside_tree() or not is_instance_valid(level):
+			return
+		var muzzle := gun.get_node_or_null("Muzzle") as Node2D
+		if muzzle == null:
+			return
+		_eject_casing(level, gun, muzzle.global_position, muzzle.global_rotation, shell_texture(),
+			s.eject_back, 1.3)
+		var look := gun.get_parent().get_node_or_null("Look") as CharacterLook
+		if look:
+			look.kick(1.0))
+
+
+## The red shell with its normal map, so it catches the lights like the rest.
+static func shell_texture() -> Texture2D:
+	if _shell_texture == null:
+		_shell_texture = CanvasTexture.new()
+		_shell_texture.diffuse_texture = SHELL
+		_shell_texture.normal_texture = SHELL_NORMAL
+	return _shell_texture
 
 
 ## A bullet hit something. Walls, furniture and breakables spark and puff dust; people just bleed.
@@ -140,19 +239,22 @@ static func _flash_light(level: Node, at: Vector2, color: Color, energy: float, 
 
 
 ## A casing flips out to the right of the gun, spins, bounces once and stays on the floor.
-static func _eject_casing(level: Node, pistol: Node2D, at: Vector2, aim: float) -> void:
+## `back`: how far behind the muzzle it comes out; `throw`: how far it flies (1 = like the pistol's).
+static func _eject_casing(level: Node, gun: Node2D, at: Vector2, aim: float, texture: Texture2D = CASING,
+		back: float = 6.0, throw: float = 1.0) -> void:
 	var casing := Sprite2D.new()
-	casing.texture = CASING
+	casing.texture = texture
 	# on the floor: above the blood, under walls, furniture and people (like the bodies)
-	var blood := BloodSystem.find(pistol)
+	var blood := BloodSystem.find(gun)
 	var parent: Node = blood.get_parent() if blood else level
 	parent.add_child(casing)
 	if blood:
 		parent.move_child(casing, blood.get_index() + 1)
 	var right := Vector2.from_angle(aim + PI / 2.0)
-	var start := at - Vector2.from_angle(aim) * 6.0
-	var end := start + right.rotated(randf_range(-0.5, 0.4)) * randf_range(10.0, 20.0) - Vector2.from_angle(aim) * randf_range(0.0, 6.0)
-	var space := pistol.get_world_2d().direct_space_state
+	var start := at - Vector2.from_angle(aim) * back
+	var end := start + right.rotated(randf_range(-0.5, 0.4)) * randf_range(10.0, 20.0) * throw \
+		- Vector2.from_angle(aim) * randf_range(0.0, 6.0)
+	var space := gun.get_world_2d().direct_space_state
 	var wall := space.intersect_ray(PhysicsRayQueryParameters2D.create(start, end, WALLS))
 	if not wall.is_empty():
 		end = wall.position - (end - start).normalized() * 2.0
