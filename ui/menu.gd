@@ -11,9 +11,10 @@ extends CanvasLayer
 ## independent of the idle/active state.
 
 const IDLE_TIMEOUT := 60.0
-const LOGO_TOP_MARGIN := 100.0
-const BUTTON_START_Y_RATIO := 0.42
+const LOGO_TOP_MARGIN := 30.0
+const BUTTON_START_Y_RATIO := 0.42  # fallback start when there's plenty of room
 const BUTTON_SPACING := 80.0
+const BUTTON_TOP_MARGIN := 24.0  # gap between the lowest echo and the first button
 const BUTTON_STAGGER := 0.18
 const LOGO_TWEEN_TIME := 0.5
 const BUTTON_WIDTH := 256.0  # must match PixelMenuButton.FINAL_SIZE.x
@@ -21,28 +22,28 @@ const BUTTON_WIDTH := 256.0  # must match PixelMenuButton.FINAL_SIZE.x
 # Hotline-Miami-style echo behind the logo: a darkened copy that slides
 # right -> left -> right continuously, independent of idle/active state.
 const ECHO_DARKEN := 0.5
-const ECHO_AMOUNT := 48.0  # max horizontal offset of the echo, px
+const ECHO_AMOUNT := 18.0  # max horizontal offset of the echo, px
 const ECHO_SPEED := 2.0
-const ECHO_PHASE := 0.0     # phase shift of echo1, radians
-const ECHO_VERTICAL_OFFSET := 30.0  # fixed vertical offset of the echo, px
-const ECHO_HORIZONTAL_OFFSET := 15.0  # fixed horizontal offset of the echo, px
+const ECHO_PHASE := 3*PI/2    # phase shift of echo1, radians
+const ECHO_VERTICAL_OFFSET := 25.0  # fixed vertical offset of the echo, px
+const ECHO_HORIZONTAL_OFFSET := 0.0  # fixed horizontal offset of the echo, px
 # The main logo also wobbles gently side to side.
 const LOGO_WOBBLE_AMOUNT := 24.0  # max horizontal wobble of the logo, px
 const LOGO_WOBBLE_SPEED := 2.0   # wobble speed, rad/s
 # Second echo underneath: darker, wider swing, own timing (trailing look).
 const ECHO2_DARKEN := 0.25
-const ECHO2_AMOUNT := 76.0
-const ECHO2_VERTICAL_OFFSET := 40.0
+const ECHO2_AMOUNT := 36.0
+const ECHO2_VERTICAL_OFFSET := 30.0
 const ECHO2_SPEED := 2.0   # oscillation speed, rad/s (independent of ECHO_SPEED)
-const ECHO2_PHASE := PI /6    # phase shift; PI = opposite direction to echo1
-const ECHO2_HORIZONTAL_OFFSET := 20.0  # fixed horizontal offset of echo2, px
+const ECHO2_PHASE := 3*PI/2    # phase shift; PI = opposite direction to echo1
+const ECHO2_HORIZONTAL_OFFSET := 0.0  # fixed horizontal offset of echo2, px
 # Third echo underneath echo2: faintest, widest swing, own timing.
 const ECHO3_DARKEN := 0.12
-const ECHO3_AMOUNT := 24.0
-const ECHO3_VERTICAL_OFFSET := 90.0
+const ECHO3_AMOUNT := 50.0
+const ECHO3_VERTICAL_OFFSET := 35.0
 const ECHO3_HORIZONTAL_OFFSET := 0.0
 const ECHO3_SPEED := 2.0
-const ECHO3_PHASE := PI / 3
+const ECHO3_PHASE := 3*PI/2
 
 enum State { IDLE, ACTIVE }
 
@@ -246,8 +247,13 @@ func _layout_static() -> void:
 		(s.x - prompt.size.x) / 2.0,
 		_logo_idle_pos().y + _logo_size().y + 32.0
 	)
-	# Buttons in a centered column below the logo area.
-	var start_y := s.y * BUTTON_START_Y_RATIO
+	# Buttons in a centered column. They only show in the active state, so
+	# anchor them below the active logo and its deepest echo; fall back to a
+	# ratio of the screen height, and clamp so the column fits on small windows.
+	var logo_bottom := _logo_active_pos().y + _logo_size().y + ECHO3_VERTICAL_OFFSET
+	var start_y := maxf(s.y * BUTTON_START_Y_RATIO, logo_bottom + BUTTON_TOP_MARGIN)
+	var max_start_y := s.y - BUTTON_SPACING * (buttons.size() - 1) - 64.0
+	start_y = minf(start_y, max_start_y)
 	for i in range(buttons.size()):
 		buttons[i].position = Vector2(
 			(s.x - BUTTON_WIDTH) / 2.0,
