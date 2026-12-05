@@ -49,6 +49,10 @@ var _building := false
 var _hovered := false
 var _active_tween: Tween
 var _anim_generation := 0  # bumped on every play_build/fade_out to cancel stale tweens
+var _sound_player: AudioStreamPlayer
+
+const HOVER_SOUND := "res://menu_sound/btn_hover.wav"
+const CLICK_SOUND := "res://menu_sound/btn_start.wav"
 
 func _ready() -> void:
 	custom_minimum_size = FINAL_SIZE
@@ -58,6 +62,8 @@ func _ready() -> void:
 	_layout(0.0, 0.0)
 	visible = false
 	modulate.a = 0.0
+	_sound_player = AudioStreamPlayer.new()
+	add_child(_sound_player)
 	mouse_entered.connect(_on_mouse_entered)
 	mouse_exited.connect(_on_mouse_exited)
 
@@ -248,9 +254,15 @@ func _kill_active_tween() -> void:
 		_active_tween.kill()
 	_active_tween = null
 
+func _play_sound(path: String) -> void:
+	if ResourceLoader.exists(path):
+		_sound_player.stream = load(path)
+		_sound_player.play()
+
 func _on_mouse_entered() -> void:
 	_hovered = true
 	if _built:
+		_play_sound(HOVER_SOUND)
 		create_tween().tween_property(self, "modulate", hover_color, 0.12)
 
 func _on_mouse_exited() -> void:
@@ -263,4 +275,5 @@ func _gui_input(event: InputEvent) -> void:
 			and event.pressed \
 			and event.button_index == MOUSE_BUTTON_LEFT \
 			and _built:
+		_play_sound(CLICK_SOUND)
 		pressed.emit()

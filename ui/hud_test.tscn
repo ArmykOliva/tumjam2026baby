@@ -1,0 +1,34 @@
+[gd_scene load_steps=5 format=3 uid="uid://b7hudtest001"]
+
+[ext_resource type="Script" path="res://ui/hud_test.gd" id="1_test"]
+[ext_resource type="Script" path="res://ui/hp_bar.gd" id="2_hp"]
+[ext_resource type="Script" path="res://ui/revolver.gd" id="3_rev"]
+[ext_resource type="Script" path="res://ui/pixel_label.gd" id="4_pxl"]
+
+[node name="HUDTest" type="CanvasLayer"]
+script = ExtResource("1_test")
+
+[node name="Root" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="HPBar" type="Control" parent="Root"]
+layout_mode = 0
+script = ExtResource("2_hp")
+max_hp = 3
+hp = 3
+
+[node name="Revolver" type="Control" parent="Root"]
+layout_mode = 0
+script = ExtResource("3_rev")
+
+[node name="Hint" type="Control" parent="Root"]
+layout_mode = 0
+script = ExtResource("4_pxl")
+text = "H/J: HP- / HP+   LMB: SHOOT   R: RELOAD"
+pixel_scale = 2
