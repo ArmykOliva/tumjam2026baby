@@ -19,7 +19,7 @@ func _process(_delta: float) -> void:
 	if player == null or player.is_dead:
 		# The player is removed from the level when it dies.
 		stats.text = ""
-		message.text = "You died" if _player_seen else ""
+		message.text = "You died\nEnter to restart" if _player_seen else ""
 		input_debug.text = ""
 		return
 	_player_seen = true
