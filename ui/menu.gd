@@ -30,6 +30,9 @@ const SKEW_LERP_SPEED := 8.0
 # Each logo layer's rect is padded by this UV fraction on every side so the
 # shear never samples outside the texture (which would cut the logo off).
 const LOGO_PAD := 0.25
+# Per-layer skew multipliers (front, mid, back): the echo layers skew a bit
+# more than the front so they fan out instead of overlapping when sheared.
+const LOGO_SKEW_FACTORS := [1.0, 1.2, 1.4]
 
 enum State { IDLE, ACTIVE }
 
@@ -46,7 +49,7 @@ var _known_logo_texture: Texture2D
 var _logo_mid: TextureRect
 var _logo_back: TextureRect
 var _logo_skew := 0.0
-var _logo_skew_material: ShaderMaterial
+var _logo_skew_materials: Array[ShaderMaterial] = []
 var _stagger_running := false
 
 func _ready() -> void:
@@ -71,15 +74,18 @@ void fragment() {
 	}
 }
 """
-	_logo_skew_material = ShaderMaterial.new()
-	_logo_skew_material.shader = shader
-	logo.material = _logo_skew_material
+	# One material instance per layer so each can skew by a different factor.
+	for i in range(LOGO_SKEW_FACTORS.size()):
+		var mat := ShaderMaterial.new()
+		mat.shader = shader
+		_logo_skew_materials.append(mat)
+	logo.material = _logo_skew_materials[0]
 
 	# Two darker echo layers behind the logo. Children render in order, so
 	# add the darkest (furthest) first and keep the front logo on top:
 	# back -> mid -> front.
-	_logo_mid = _make_logo_layer(LOGO_MID_DARKEN)
-	_logo_back = _make_logo_layer(LOGO_BACK_DARKEN)
+	_logo_mid = _make_logo_layer(LOGO_MID_DARKEN, _logo_skew_materials[1])
+	_logo_back = _make_logo_layer(LOGO_BACK_DARKEN, _logo_skew_materials[2])
 	root.add_child(_logo_back)
 	root.add_child(_logo_mid)
 	root.move_child(logo, root.get_child_count() - 1)  # front layer renders on top
@@ -96,13 +102,13 @@ void fragment() {
 	_enter_idle()
 	call_deferred("_on_resized")
 
-func _make_logo_layer(darken: float) -> TextureRect:
+func _make_logo_layer(darken: float, material: ShaderMaterial) -> TextureRect:
 	var logo_layer := TextureRect.new()
 	logo_layer.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	logo_layer.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	logo_layer.modulate = Color(darken, darken, darken)
 	logo_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	logo_layer.material = _logo_skew_material
+	logo_layer.material = material
 	return logo_layer
 
 func _sync_logo_layers() -> void:
@@ -151,7 +157,10 @@ func _update_logo_skew(delta: float) -> void:
 			var mx := get_viewport().get_mouse_position().x
 			target_skew = clamp((mx - vp.x / 2.0) / (vp.x / 2.0), -1.0, 1.0) * ACTIVE_MAX_SKEW
 	_logo_skew = lerpf(_logo_skew, target_skew, minf(1.0, delta * SKEW_LERP_SPEED))
-	_logo_skew_material.set_shader_parameter("skew_amount", _logo_skew)
+	for i in range(_logo_skew_materials.size()):
+		_logo_skew_materials[i].set_shader_parameter(
+			"skew_amount", _logo_skew * LOGO_SKEW_FACTORS[i]
+		)
 
 func _on_cursor_activity() -> void:
 	if state == State.IDLE:
