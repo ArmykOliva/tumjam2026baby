@@ -21,17 +21,21 @@ const BUTTON_WIDTH := 256.0  # must match PixelMenuButton.FINAL_SIZE.x
 # Hotline-Miami-style echo behind the logo: a darkened copy that slides
 # right -> left -> right continuously, independent of idle/active state.
 const ECHO_DARKEN := 0.5
-const ECHO_AMOUNT := 8.0  # max horizontal offset of the echo, px
+const ECHO_AMOUNT := 48.0  # max horizontal offset of the echo, px
 const ECHO_SPEED := 2.0
+const ECHO_PHASE := 0.0     # phase shift of echo1, radians
 const ECHO_VERTICAL_OFFSET := 30.0  # fixed vertical offset of the echo, px
-const ECHO_HORIZONTAL_OFFSET := 0.0  # fixed horizontal offset of the echo, px
+const ECHO_HORIZONTAL_OFFSET := 15.0  # fixed horizontal offset of the echo, px
+# The main logo also wobbles gently side to side.
+const LOGO_WOBBLE_AMOUNT := 6.0  # max horizontal wobble of the logo, px
+const LOGO_WOBBLE_SPEED := 1.2   # wobble speed, rad/s
 # Second echo underneath: darker, wider swing, own timing (trailing look).
 const ECHO2_DARKEN := 0.25
-const ECHO2_AMOUNT := 16.0
+const ECHO2_AMOUNT := 76.0
 const ECHO2_VERTICAL_OFFSET := 40.0
 const ECHO2_SPEED := 2.0   # oscillation speed, rad/s (independent of ECHO_SPEED)
-const ECHO2_PHASE := PI /12    # phase shift; PI = opposite direction to echo1
-const ECHO2_HORIZONTAL_OFFSET := 0.0  # fixed horizontal offset of echo2, px
+const ECHO2_PHASE := PI /6    # phase shift; PI = opposite direction to echo1
+const ECHO2_HORIZONTAL_OFFSET := 20.0  # fixed horizontal offset of echo2, px
 
 enum State { IDLE, ACTIVE }
 
@@ -47,6 +51,8 @@ var dismissed := false
 var _known_logo_texture: Texture2D
 var _echo_offset := 0.0
 var _echo2_offset := 0.0
+var _logo_wobble := 0.0
+var _logo_base := Vector2.ZERO
 var _logo_echo: TextureRect
 var _logo_echo2: TextureRect
 var _stagger_running := false
@@ -120,11 +126,17 @@ func _process(delta: float) -> void:
 			_enter_idle()
 
 func _update_logo_echo() -> void:
-	# Echo slides right -> left -> right, always (idle or active).
-	_echo_offset = sin(pulse_t * ECHO_SPEED) * ECHO_AMOUNT
+	# Echoes slide right -> left -> right, always (idle or active).
+	_echo_offset = sin(pulse_t * ECHO_SPEED + ECHO_PHASE) * ECHO_AMOUNT
 	_echo2_offset = sin(pulse_t * ECHO2_SPEED + ECHO2_PHASE) * ECHO2_AMOUNT
-	_logo_echo.position = logo.position + Vector2(_echo_offset + ECHO_HORIZONTAL_OFFSET, ECHO_VERTICAL_OFFSET)
-	_logo_echo2.position = logo.position + Vector2(_echo2_offset + ECHO2_HORIZONTAL_OFFSET, ECHO2_VERTICAL_OFFSET)
+	# The main logo wobbles gently side to side.
+	_logo_wobble = sin(pulse_t * LOGO_WOBBLE_SPEED) * LOGO_WOBBLE_AMOUNT
+	_apply_logo_pos()
+
+func _apply_logo_pos() -> void:
+	logo.position = _logo_base + Vector2(_logo_wobble, 0)
+	_logo_echo.position = _logo_base + Vector2(_echo_offset + ECHO_HORIZONTAL_OFFSET + _logo_wobble, ECHO_VERTICAL_OFFSET)
+	_logo_echo2.position = _logo_base + Vector2(_echo2_offset + ECHO2_HORIZONTAL_OFFSET + _logo_wobble, ECHO2_VERTICAL_OFFSET)
 
 func _on_cursor_activity() -> void:
 	if state == State.IDLE:
@@ -185,11 +197,11 @@ func _logo_target_pos() -> Vector2:
 		return _logo_idle_pos()
 	return _logo_active_pos()
 
-## p is the visual top-left of the logo texture.
+## p is the visual top-left of the logo texture (its base position; the
+## wobble is added on top in _apply_logo_pos).
 func _set_logo_pos(p: Vector2) -> void:
-	logo.position = p
-	_logo_echo.position = p + Vector2(_echo_offset + ECHO_HORIZONTAL_OFFSET, ECHO_VERTICAL_OFFSET)
-	_logo_echo2.position = p + Vector2(_echo2_offset + ECHO2_HORIZONTAL_OFFSET, ECHO2_VERTICAL_OFFSET)
+	_logo_base = p
+	_apply_logo_pos()
 
 func _tween_logo(target: Vector2) -> void:
 	var from := logo.position
