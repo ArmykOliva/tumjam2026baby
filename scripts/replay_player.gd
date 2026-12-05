@@ -179,15 +179,15 @@ func _show(t: float) -> void:
 
 	if a.has("player"):
 		var to: Array = b.get("player", a.player)
-		_player.visible = true
+		_player.visible = a.player[3] if a.player.size() > 3 else true
 		_player.global_position = a.player[0].lerp(to[0], w)
 		_player.global_rotation = lerp_angle(a.player[1], to[1], w)
 		_player.modulate = Color.WHITE if a.player[2] else Color(0.35, 0.35, 0.35)
 		_camera.global_position = _player.global_position
 
 	var pot_a: Array = a.get("pot", [])
-	_baby.visible = not pot_a.is_empty()
-	if _baby.visible:
+	_baby.visible = not pot_a.is_empty() and (pot_a[4] if pot_a.size() > 4 else true)
+	if not pot_a.is_empty():
 		var pot_b: Array = b.get("pot", pot_a)
 		_baby.global_position = pot_a[0].lerp(pot_b[0], w)
 		_baby.global_rotation = lerp_angle(pot_a[1], pot_b[1], w)

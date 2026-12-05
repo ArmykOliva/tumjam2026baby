@@ -2,7 +2,8 @@ class_name RunRecorder
 extends Node
 ## Records the run for the real-world replay (design doc, Endings): where the player, the
 ## Chasers, the pot and the bullets were, 30 times a second, plus the kills. At the end,
-## best_moments() picks 1-3 short clips around the kills, multi-kills first.
+## best_moments() picks short clips around the kills, multi-kills first, and always ends with the
+## escape through the door.
 
 const SAMPLE_RATE := 30.0
 ## Kills less than this far apart count as one moment (a combo).
@@ -11,8 +12,10 @@ const COMBO_GAP := 1.5
 const LEAD_IN := 1.5
 const FOLLOW_THROUGH := 1.0
 const MAX_MOMENTS := 3
+## The escape clip starts this long before the player reached the door.
+const ESCAPE_LEAD_IN := 2.0
 
-## Each frame: {t, player: [pos, rot, alive], pot: [pos, rot, scale, state] or [],
+## Each frame: {t, player: [pos, rot, alive, visible], pot: [pos, rot, scale, state, visible] or [],
 ## chasers: [[pos, rot, dead], ...] in the order of `chasers`, bullets: [[pos, dir], ...]}.
 var frames: Array[Dictionary] = []
 ## Every Chaser seen so far, in order. Each also has a look, see chaser_looks.
@@ -24,6 +27,8 @@ var player_look: Dictionary = {}
 var kills: Array[Dictionary] = []
 var splashes: Array[Dictionary] = []
 var pickup_time: float = -1.0
+## When the player reached the exit with the pot, or -1. Set by Run.
+var escape_time: float = -1.0
 var time: float = 0.0
 var recording: bool = true
 
@@ -57,11 +62,11 @@ func _sample() -> void:
 	if player:
 		if player_look.is_empty():
 			player_look = {"texture": player.sprite.texture, "scale": player.sprite.global_scale}
-		frame.player = [player.global_position, player.global_rotation, not player.is_dead]
+		frame.player = [player.global_position, player.global_rotation, not player.is_dead, player.visible]
 	if pot:
 		if not pot.splashed.is_connected(_on_splashed):
 			pot.splashed.connect(_on_splashed)
-		frame.pot = [pot.global_position, pot.global_rotation, pot.scale.x, pot.pot_state]
+		frame.pot = [pot.global_position, pot.global_rotation, pot.scale.x, pot.pot_state, pot.visible]
 		if pickup_time < 0.0 and pot.pot_state == Honeypot.PotState.CARRIED:
 			pickup_time = time
 
@@ -107,6 +112,7 @@ func _on_splashed(position: Vector2, killed: int) -> void:
 ## The moments worth replaying as [start, end] times, in the order they happened.
 ## Kills close together make one moment; moments with more kills (and pot kills) win.
 ## With no kills at all (nobody died), the moment the player picked up the pot.
+## If the player escaped, the last moment is always him walking out through the door.
 func best_moments() -> Array[Vector2]:
 	var groups: Array[Array] = []
 	for kill in kills:
@@ -124,11 +130,15 @@ func best_moments() -> Array[Vector2]:
 		scored.append({"score": score, "start": group[0].t - LEAD_IN, "end": group[-1].t + FOLLOW_THROUGH})
 	scored.sort_custom(func(a, b) -> bool: return a.score > b.score)
 
+	var escaped := escape_time >= 0.0
 	var moments: Array[Vector2] = []
-	for entry in scored.slice(0, MAX_MOMENTS):
+	for entry in scored.slice(0, MAX_MOMENTS - 1 if escaped else MAX_MOMENTS):
 		moments.append(Vector2(maxf(0.0, entry.start), minf(time, entry.end)))
 	if moments.is_empty() and pickup_time >= 0.0:
 		moments.append(Vector2(maxf(0.0, pickup_time - 1.0), minf(time, pickup_time + 2.0)))
+	if escaped:
+		# Runs to the end of the recording: through the door and gone.
+		moments.append(Vector2(maxf(0.0, escape_time - ESCAPE_LEAD_IN), time))
 	moments.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
 	# Clips that overlap play as one.
 	var merged: Array[Vector2] = []
