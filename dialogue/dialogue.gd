@@ -22,6 +22,7 @@ const BOUNCE_SPEED := 4.0
 const BOUNCE_AMOUNT := 4.0
 const POKE_AMOUNT := 6.0
 const MARGIN := 16.0
+const DECOR_LIFT := 32.0  # how far the top decoration floats above the bar
 const DIALOGUE_FILE := "res://dialogue/Sample.txt"
 
 @onready var root: Control = $Root
@@ -175,12 +176,12 @@ func _layout() -> void:
 	# Decoration along the top edge of the bar: decor centered, tiles on sides.
 	var decor_size := _tex_size(decor, decor.custom_minimum_size)
 	decor.size = decor_size
-	decor.position = Vector2((s.x - decor_size.x) / 2.0, -decor_size.y / 2.0)
+	decor.position = Vector2((s.x - decor_size.x) / 2.0, -decor_size.y / 2.0 - DECOR_LIFT)
 	var tile_size := _tex_size(tile_left, tile_left.custom_minimum_size)
 	tile_left.size = Vector2(decor.position.x, tile_size.y)
-	tile_left.position = Vector2(0, -tile_size.y / 2.0)
+	tile_left.position = Vector2(0, -tile_size.y / 2.0 - DECOR_LIFT)
 	tile_right.size = Vector2(s.x - decor.position.x - decor_size.x, tile_size.y)
-	tile_right.position = Vector2(decor.position.x + decor_size.x, -tile_size.y / 2.0)
+	tile_right.position = Vector2(decor.position.x + decor_size.x, -tile_size.y / 2.0 - DECOR_LIFT)
 
 	# Name and text inside the bar.
 	name_label.position = Vector2(MARGIN, MARGIN * 0.5)
