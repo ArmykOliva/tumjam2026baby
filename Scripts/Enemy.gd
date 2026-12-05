@@ -51,8 +51,9 @@ func _physics_process(delta: float) -> void:
 
 	# The player raised the honeypot: the enemies near him hold fire and close in to capture him
 	# (Honeypot.gd). The ones further off keep fighting, so the raised pot has to block their shots.
+	# Only once they're hostile: before the first shot or throw they leave him alone.
 	var pot := Honeypot.find(get_tree())
-	if pot and pot.is_surrounding(self):
+	if pot and GameManager.is_combat_active and pot.is_surrounding(self):
 		handle_surround(delta, pot)
 		move_and_slide()
 		return
@@ -94,6 +95,10 @@ func handle_peaceful() -> void:
 ## Touching him captures him.
 func handle_surround(delta: float, pot: Honeypot) -> void:
 	navigate_to(pot.surround_point(self), move_speed * 1.3, delta)
+	# The walkable area stops short of walls and furniture, and he can stand just off it (in a
+	# doorway, against a desk). Past the end of the path, walk straight at him.
+	if velocity == Vector2.ZERO:
+		velocity = global_position.direction_to(player.global_position) * move_speed * 1.3
 	look_at(player.global_position)
 
 
@@ -163,6 +168,7 @@ func take_damage(damage: int) -> void:
 
 func die() -> void:
 	current_state = State.DEAD
+	GameManager.enemy_killed(self)  # the secret ending needs nobody dead; the replay records it
 	velocity = Vector2.ZERO
 	queue_free()
 	

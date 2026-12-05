@@ -9,8 +9,14 @@ extends Node2D
 @export var damping: float = 4.0
 @export var max_angular_velocity: float = 300.0
 
+@export_group("Health")
+@export var max_health: int = 3
+
+var health: int
+var is_destroyed: bool = false
+
 @export_group("Navigation")
-@export var navigation_region: NavigationRegion2D
+var navigation_region: NavigationRegion2D
 @export var navigation_angle: float = 70.0
 @export var rebake_angle_threshold: float = 10.0
 
@@ -24,11 +30,22 @@ var navigation_dirty: bool = false
 
 
 func _ready() -> void:
+	health = max_health
+
 	obstacle.avoidance_enabled = false
 	obstacle.affect_navigation_mesh = false
 
+	navigation_region = get_tree().get_first_node_in_group(
+        "navigation_region"
+	) as NavigationRegion2D
+
 
 func _physics_process(delta: float) -> void:
+	if is_destroyed:
+		if navigation_dirty:
+			rebake_after_destruction()
+		return
+	
 	var angle = leaf.rotation_degrees
 
 	# Spring force towards closed position
@@ -75,7 +92,9 @@ func push_open(
 	push_direction: Vector2,
 	delta: float
 ) -> void:
-
+	if is_destroyed:
+		return
+	
 	var lever = contact_position - leaf.global_position
 
 	var torque = lever.normalized().cross(
@@ -117,3 +136,40 @@ func update_navigation() -> void:
 	last_baked_angle = angle
 
 	navigation_region.bake_navigation_polygon()
+	
+func take_damage(damage: int) -> void:
+	if is_destroyed:
+		return
+
+	print("Door HP before: ", health)
+	print("Received damage: ", damage)
+
+	health -= damage
+
+	print("Door HP after: ", health)
+
+	if health <= 0:
+		is_destroyed = true
+		destroy.call_deferred()
+
+
+func destroy() -> void:
+	angular_velocity = 0.0
+
+	obstacle.affect_navigation_mesh = false
+
+	leaf.queue_free()
+
+	navigation_dirty = true
+	
+func rebake_after_destruction() -> void:
+	if not is_instance_valid(navigation_region):
+		return
+
+	if navigation_region.is_baking():
+		return
+
+	navigation_dirty = false
+	navigation_region.bake_navigation_polygon()
+
+	queue_free()

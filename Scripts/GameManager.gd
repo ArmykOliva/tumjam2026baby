@@ -2,12 +2,20 @@ extends Node
 
 signal combat_started
 signal game_over_started
+signal escaped(ending: String)
+## An enemy died (the replay records it before it's freed).
+signal enemy_died(enemy: Enemy)
 
 var is_combat_active: bool = false
 ## True once the player has died, until the level restarts.
 var is_game_over: bool = false
-## Why the run ended: "shot", or "captured" (caught holding the pot up).
+## Why the run ended: "shot", "captured" (caught holding the pot up), or "escaped" (walked out
+## with the pot).
 var game_over_reason: String = ""
+## How many enemies died this run. The secret ending needs none.
+var enemies_killed: int = 0
+## After an escape: "secret", "good" or "bad" (design doc, Endings).
+var ending: String = ""
 
 
 func _ready() -> void:
@@ -33,12 +41,41 @@ func game_over(reason: String = "shot") -> void:
 	game_over_started.emit()
 
 
+## The player walked out with the pot. Ends the run like a game over (the doors stop, Enter
+## restarts), but with an ending instead of a death.
+func escape(the_ending: String) -> void:
+	if is_game_over:
+		return
+	is_game_over = true
+	game_over_reason = "escaped"
+	ending = the_ending
+	escaped.emit(ending)
+
+
+func enemy_killed(enemy: Enemy) -> void:
+	enemies_killed += 1
+	enemy_died.emit(enemy)
+
+
+## Placeholder text for the endings (design doc, Endings). The HUD and the replay show it.
+func ending_text(the_ending: String) -> String:
+	match the_ending:
+		"secret":
+			return "Secret ending\nYou walked out without firing a shot"
+		"bad":
+			return "You escaped\nThe illusion falls away. The baby didn't make it"
+		_:
+			return "You escaped\nThe illusion falls away. The baby is alive"
+
+
 ## Reloads the current level from the start. This node lives on between scenes, so its own
 ## state is reset here too, or the enemies would start the new run already hostile.
 func restart() -> void:
 	is_combat_active = false
 	is_game_over = false
 	game_over_reason = ""
+	enemies_killed = 0
+	ending = ""
 	get_tree().paused = false
 	get_tree().reload_current_scene()
 

@@ -1,0 +1,20 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Scripts/EnemyDoor.gd" id="1_door"]
+[ext_resource type="Texture2D" path="res://Sprites/doors/enemy_door.svg" id="2_closed"]
+[ext_resource type="Texture2D" path="res://Sprites/doors/enemy_door_open.svg" id="3_open"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_door"]
+size = Vector2(8, 16)
+
+[node name="EnemyDoor" type="StaticBody2D"]
+collision_mask = 0
+script = ExtResource("1_door")
+closed_texture = ExtResource("2_closed")
+open_texture = ExtResource("3_open")
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+texture = ExtResource("2_closed")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("RectangleShape2D_door")
