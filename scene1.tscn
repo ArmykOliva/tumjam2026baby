@@ -26,4 +26,4 @@ tile_set = ExtResource("2_p20re")
 [node name="Player" parent="." unique_id=1830762025 instance=ExtResource("3_m2sqd")]
 move_speed = 200.0
 
-[node name="Menu" parent="." instance=ExtResource("4_menu")]
+[node name="Menu" parent="." unique_id=1730000001 instance=ExtResource("4_menu")]
