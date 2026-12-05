@@ -58,6 +58,7 @@ var _pools: Array[Dictionary] = []
 var _feet := {}
 var _shake := 0.0
 var _stopped_until := 0.0
+var _last_hit_dir := {}  # instance id -> direction of the last hit, for the death splatter
 var _rng := RandomNumberGenerator.new()
 
 
@@ -109,6 +110,7 @@ func pool(pos: Vector2, radius := -1.0) -> void:
 func hit(body: Node, pos: Vector2, direction: Vector2, damage := 1) -> void:
 	if not bleeds(body):
 		return
+	_last_hit_dir[body.get_instance_id()] = direction
 	splatter(pos, direction, clampf(0.7 + 0.3 * damage, 0.7, 2.5))
 	flash(body)
 	shake(shake_on_hit)
@@ -206,10 +208,20 @@ func _make_canvas() -> void:
 
 
 func _on_node_added(node: Node) -> void:
-	# Daniel's player bleeds and leaves footprints without changing his scene.
+	# Daniel's player and enemies bleed without changing his scenes.
 	if node is PlayerController:
 		node.add_to_group(BLEEDS)
 		node.add_to_group(FOOTPRINTS)
+	elif node is Enemy:
+		node.add_to_group(BLEEDS)
+		node.tree_exiting.connect(_on_enemy_leaving.bind(node))
+
+
+## An enemy that died (Enemy.die() frees it) leaves a death splatter and a pool where it stood.
+func _on_enemy_leaving(enemy: Enemy) -> void:
+	if enemy.current_state == Enemy.State.DEAD:
+		death(enemy.global_position, _last_hit_dir.get(enemy.get_instance_id(), Vector2.ZERO))
+	_last_hit_dir.erase(enemy.get_instance_id())
 
 
 # ------------------------------------------------------------------ simulation
