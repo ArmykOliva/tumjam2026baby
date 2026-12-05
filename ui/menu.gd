@@ -24,10 +24,12 @@ const ECHO_DARKEN := 0.5
 const ECHO_AMOUNT := 8.0  # max horizontal offset of the echo, px
 const ECHO_SPEED := 2.0
 const ECHO_VERTICAL_OFFSET := 30.0  # fixed vertical offset of the echo, px
-# Second echo underneath: darker, wider swing, opposite phase (trailing look).
+# Second echo underneath: darker, wider swing, own timing (trailing look).
 const ECHO2_DARKEN := 0.25
 const ECHO2_AMOUNT := 16.0
-const ECHO2_VERTICAL_OFFSET := 60.0
+const ECHO2_VERTICAL_OFFSET := 40.0
+const ECHO2_SPEED := 2.0   # oscillation speed, rad/s (independent of ECHO_SPEED)
+const ECHO2_PHASE := PI     # phase shift; PI = opposite direction to echo1
 
 enum State { IDLE, ACTIVE }
 
@@ -118,7 +120,7 @@ func _process(delta: float) -> void:
 func _update_logo_echo() -> void:
 	# Echo slides right -> left -> right, always (idle or active).
 	_echo_offset = sin(pulse_t * ECHO_SPEED) * ECHO_AMOUNT
-	_echo2_offset = sin(pulse_t * ECHO_SPEED + PI) * ECHO2_AMOUNT  # opposite phase
+	_echo2_offset = sin(pulse_t * ECHO2_SPEED + ECHO2_PHASE) * ECHO2_AMOUNT
 	_logo_echo.position = logo.position + Vector2(_echo_offset, ECHO_VERTICAL_OFFSET)
 	_logo_echo2.position = logo.position + Vector2(_echo2_offset, ECHO2_VERTICAL_OFFSET)
 
