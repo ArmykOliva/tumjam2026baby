@@ -18,6 +18,8 @@ const GAP := 8.0
 const SLOTS_GAP := 4.0
 const SLIDE := 24.0
 const SLIDE_TIME := 0.18
+## For this long after the level loads the health just shows (a checkpoint sets it after loading).
+const SETTLE_TIME := 0.5
 
 @onready var message: Label = $Message
 
@@ -35,6 +37,7 @@ var _mag_out: bool = false
 var _mag_in: bool = false
 var _pumped: bool = false
 var _message_text := ""
+var _time := 0.0
 
 
 func _ready() -> void:
@@ -43,7 +46,6 @@ func _ready() -> void:
 	_hp.position = Vector2(MARGIN, MARGIN)
 	_hp.scale = Vector2(0.5, 0.5)
 	add_child(_hp)
-	_hp.set_hp(5, 5)
 	_slots = GunSlots.new()
 	_slots.name = "GunSlots"
 	_slots.scale = Vector2(0.5, 0.5)
@@ -68,7 +70,8 @@ func _add_widget(kind: String, widget: Control) -> void:
 	_widgets[kind] = widget
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_time += delta
 	var player := get_tree().get_first_node_in_group("player") as PlayerController
 	if GameManager.game_over_reason == "escaped":
 		# the ending reveal and the replay show their own text
@@ -85,6 +88,8 @@ func _process(_delta: float) -> void:
 	_set_message("")
 
 	_hp.visible = true
+	if _time < SETTLE_TIME:
+		_hp.snap()
 	_hp.set_hp(player.health, player.max_health)
 	# No gun on show until he has had the pot: he walks in unarmed.
 	if not player.has_had_pot or player.gun == null:
