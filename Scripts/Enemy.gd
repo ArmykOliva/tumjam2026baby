@@ -32,6 +32,7 @@ var health: int
 
 func _ready() -> void:
 	health = max_health
+	add_to_group("enemies")  # the honeypot looks for enemies here
 
 	player = get_tree().get_first_node_in_group("player") as Node2D
 
@@ -46,6 +47,13 @@ func _physics_process(delta: float) -> void:
 		return
 
 	if not is_instance_valid(player):
+		return
+
+	# The player raised the honeypot: everyone holds fire and closes in (Honeypot.gd).
+	var pot := Honeypot.find(get_tree())
+	if pot and pot.is_raised:
+		handle_surround(delta, pot)
+		move_and_slide()
 		return
 
 	match current_state:
@@ -73,6 +81,22 @@ func handle_idle() -> void:
 		
 func handle_peaceful() -> void:
 	velocity = Vector2.ZERO
+	# Once the player has the pot, they aim at him and wait for the first shot.
+	if (player as PlayerController).carried_pot and can_see_player():
+		look_at(player.global_position)
+
+
+## The pot is raised: hold fire, come at the player and surround him. Touching him captures him.
+func handle_surround(delta: float, pot: Honeypot) -> void:
+	navigate_to(pot.surround_point(self), move_speed * 1.3, delta)
+	look_at(player.global_position)
+
+
+## The capture: jump onto the player.
+func jump_at(target: Vector2) -> void:
+	set_physics_process(false)
+	var stop := target - global_position.direction_to(target) * 9.0
+	create_tween().tween_property(self, "global_position", stop, 0.2).set_ease(Tween.EASE_OUT)
 
 
 func handle_chase(delta: float) -> void:

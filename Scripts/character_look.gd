@@ -40,6 +40,7 @@ var legs: Sprite2D
 var _walk: float = 0.0
 var _legs_straight: Texture2D
 var _legs_diagonal: Texture2D
+var _poses := {}  # sheet -> its texture with the normal map
 @onready var _mover: CharacterBody2D = get_parent() as CharacterBody2D
 
 
@@ -84,6 +85,23 @@ func kick(amount: float = 2.0) -> void:
 	body.position.x = -amount
 	var t := create_tween()
 	t.tween_property(body, "position:x", 0.0, 0.09).set_ease(Tween.EASE_OUT)
+
+
+## Show another body sheet (a pose), e.g. the player with or without the pot. Its normal map is found
+## next to it (<name>_n.png, see tools/normals.py).
+func show_body(sheet: Texture2D, frames: int = 1, frame: int = 0) -> void:
+	if body == null or sheet == null:
+		return
+	var texture: Texture2D = _poses.get(sheet)
+	if texture == null:
+		var normal_path := sheet.resource_path.get_basename() + "_n.png"
+		var normal: Texture2D = load(normal_path) if ResourceLoader.exists(normal_path) else null
+		texture = _texture(sheet, normal)
+		_poses[sheet] = texture
+	body.frame = 0  # first, so the frame is never out of range while hframes changes
+	body.texture = texture
+	body.hframes = frames
+	body.frame = frame
 
 
 func _texture(sheet: Texture2D, normal: Texture2D) -> Texture2D:
