@@ -238,7 +238,7 @@ func _physics_process(delta: float) -> void:
 			var hit := space.intersect_ray(query)
 			if not hit.is_empty():
 				p.pos = hit.position - global_position + hit.normal * 0.8
-				p.vel = p.vel.bounce(hit.normal) * 0.35
+				p.vel = (p.vel.bounce(hit.normal) if (hit.normal as Vector2).is_normalized() else -p.vel) * 0.35
 				p.spin *= -0.5
 				step = Vector2.ZERO
 		p.pos += step
@@ -476,7 +476,7 @@ class Spinner extends Node2D:
 		var space := get_world_2d().direct_space_state
 		var hit := space.intersect_ray(PhysicsRayQueryParameters2D.create(global_position, global_position + step * 1.5, WALL_MASK))
 		if not hit.is_empty():
-			_vel = _vel.bounce(hit.normal) * 0.6
+			_vel = (_vel.bounce(hit.normal) if (hit.normal as Vector2).is_normalized() else -_vel) * 0.6
 			_spin = -_spin
 			step = Vector2.ZERO
 		global_position += step
