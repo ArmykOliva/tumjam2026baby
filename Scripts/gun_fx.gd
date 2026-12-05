@@ -52,6 +52,26 @@ static func style(kind: String) -> Dictionary:
 	return STYLES.get(kind, STYLES["pistol"])
 
 
+## The sound of a shot: the player's pistol / SMG / shotgun, or the enemy's gun by who holds it
+## (the owl's sniper rifle, the rifle pig's rifle, everyone else's pistol).
+static func shot_sound(gun: Node, by_player: bool) -> String:
+	if by_player:
+		var kind = gun.get("kind")
+		return "%s_shot" % (kind if kind is String and kind != "" else "pistol")
+	var shooter := gun.get_parent()
+	if shooter is SniperChaser:
+		return "sniper_shot"
+	if shooter is RifleChaser:
+		return "rifle_shot"
+	return "enemy_shot"
+
+
+## A player's gun sound plays without a position (he is the listener), an enemy's where it is.
+static func _gun_sound(sound: String, gun: Node2D, volume_db: float = 0.0) -> void:
+	var player_gun: bool = not gun.get("is_enemy_weapon")
+	Sfx.play(sound, null if player_gun else gun.global_position, volume_db)
+
+
 ## Everything that happens at the gun when it fires. `bullets`: what this shot fired (one bullet,
 ## or the shotgun's pellets).
 static func shot(gun: Node2D, muzzle: Node2D, bullets: Array, by_player: bool) -> void:
@@ -62,6 +82,9 @@ static func shot(gun: Node2D, muzzle: Node2D, bullets: Array, by_player: bool) -
 	var s := style(kind if kind is String else "pistol")
 	var at := muzzle.global_position
 	var aim := muzzle.global_rotation
+
+	# the bang (audio/sfx): the player's own guns non-positional, the enemies' where they stand
+	Sfx.play(shot_sound(gun, by_player), null if by_player else at)
 
 	# muzzle flash: three frames, in whole-pixel sizes so it stays crisp
 	_muzzle_flash(level, at, aim, s.flash, s.flash_time, kind == "smg")
@@ -159,6 +182,7 @@ static func _eject_later(level: Node, gun: Node2D, s: Dictionary) -> void:
 			return
 		_eject_casing(level, gun, muzzle.global_position, muzzle.global_rotation, shell_texture(),
 			s.eject_back, 1.3)
+		_gun_sound("shotgun_pump", gun, -4.0)
 		var look := gun.get_parent().get_node_or_null("Look") as CharacterLook
 		if look:
 			look.kick(1.0))
@@ -181,6 +205,9 @@ static func impact(from: Node, at: Vector2, direction: Vector2, body: Node) -> v
 	if body is ChaserShield:
 		_shield_impact(level, from, at, direction, body as ChaserShield)
 		return
+	# a bullet's crack on the wall (the pot makes its own thunks: Honeypot)
+	if from is Bullet and not body is Honeypot.Shield:
+		Sfx.play("bullet_wall", at)
 	var back := at - direction.normalized() * 1.5
 	var sparks := Sparks.new()
 	sparks.setup(-direction, false)
@@ -209,6 +236,7 @@ static func _shield_impact(level: Node, from: Node, at: Vector2, direction: Vect
 	var dir := direction.normalized()
 	var back := at - dir * 1.5
 	var breaks := shield.hp <= 1  # this hit breaks it (take_damage comes right after)
+	Sfx.play("ricochet", at)  # the clang itself: ChaserShield.take_damage
 	var facing := Vector2.from_angle(shield.global_rotation)  # the shield's outer face
 	var normal := facing if facing.dot(dir) < 0.0 else -facing
 
@@ -329,6 +357,12 @@ static func _eject_casing(level: Node, gun: Node2D, at: Vector2, aim: float, tex
 	t.tween_property(casing, "global_rotation", casing.global_rotation + randf_range(8.0, 16.0) * signf(randf() - 0.5), 0.28).set_ease(Tween.EASE_OUT)
 	t.tween_property(casing, "scale", Vector2.ONE, 0.28).from(Vector2.ONE * 1.6).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 	_keep_on_floor(casing)
+	# it tinkles on the floor as it lands (not every brass casing: the SMG would be a wind chime)
+	var shell := texture != CASING
+	if shell or randf() < 0.6:
+		var land := casing.create_tween()
+		land.tween_interval(0.2)
+		land.tween_callback(func() -> void: Sfx.play("shell_drop" if shell else "casing", end))
 
 
 # --- Reloads ----------------------------------------------------------------------------------
@@ -363,10 +397,16 @@ static func drop_mag(gun: Node2D) -> void:
 	# drops from the hand to the floor: shrinks onto it and bounces once
 	t.tween_property(mag, "scale", Vector2.ONE, 0.35).from(Vector2.ONE * 1.5).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 	_keep_on_floor(mag)
+	# the release click, then the clatter when it lands
+	_gun_sound("mag_out", gun)
+	var land := mag.create_tween()
+	land.tween_interval(0.24)
+	land.tween_callback(func() -> void: Sfx.play("mag_drop", end))
 
 
 ## The new mag clicks in: a tiny spark at the gun and a very small nudge of the camera.
 static func mag_in(gun: Node2D) -> void:
+	_gun_sound("mag_in", gun)
 	_click(gun, 3, Color(1.0, 0.95, 0.8))
 	var blood := BloodSystem.find(gun)
 	if blood:
@@ -378,6 +418,7 @@ static func mag_in(gun: Node2D) -> void:
 
 ## The slide / charging handle racked: a smaller click.
 static func rack(gun: Node2D) -> void:
+	_gun_sound("slide_rack", gun)
 	_click(gun, 2, Color(0.9, 0.9, 0.95))
 	var look := gun.get_parent().get_node_or_null("Look") as CharacterLook
 	if look:
@@ -386,11 +427,13 @@ static func rack(gun: Node2D) -> void:
 
 ## A shell pushed into the shotgun: a tiny spark.
 static func shell_in(gun: Node2D) -> void:
+	_gun_sound("shell_in", gun)
 	_click(gun, 2, Color(1.0, 0.75, 0.55))
 
 
 ## The shotgun's pump at the end of a reload: a small kick.
 static func pump(gun: Node2D) -> void:
+	_gun_sound("shotgun_pump", gun)
 	_click(gun, 3, Color(1.0, 0.9, 0.7))
 	var look := gun.get_parent().get_node_or_null("Look") as CharacterLook
 	if look:
@@ -513,6 +556,8 @@ static func melee_hit(from: Node, at: Vector2, direction: Vector2, heavy: bool) 
 	var level := from.get_tree().current_scene
 	if level == null:
 		return
+	# a meaty smack on someone, a dull knock on anything else
+	Sfx.play("punch" if heavy else "melee_wall", at)
 	var star := PunchStar.new()
 	star.big = heavy
 	star.z_index = 22

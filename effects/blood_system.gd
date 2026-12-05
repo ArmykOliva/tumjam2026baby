@@ -246,6 +246,9 @@ func _on_character_leaving(character: Node2D) -> void:
 	if dead:
 		death(character.global_position, last_hit_direction(character))
 		body_pool(character.global_position)
+		# the body hits the floor in a splash (audio/sfx)
+		Sfx.play("body_fall", character.global_position)
+		Sfx.play("blood_splat", character.global_position, -2.0)
 	_last_hit_dir.erase(character.get_instance_id())
 
 

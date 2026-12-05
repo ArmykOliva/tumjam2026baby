@@ -72,6 +72,10 @@ static func punch_body(body: Sprite2D, direction: Vector2) -> void:
 		blood.hit_stop(0.04)
 	_jolt(body, direction)
 	_spill_gibs(body, direction, 2 + mini(count, 4), blood)
+	# wet, and wetter: once it comes apart the gibs squelch out too (audio/sfx)
+	Sfx.play("corpse_punch", at)
+	if count >= MANGLE_AFTER:
+		Sfx.play("gibs", at, -3.0 + minf(3.0, float(count - MANGLE_AFTER)))
 	_mess_up(body, direction, count, blood)
 	RunRecorder.note_punch(body, direction)  # the replay shows it
 

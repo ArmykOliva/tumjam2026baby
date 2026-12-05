@@ -211,6 +211,8 @@ func die() -> void:
 	if blood:
 		blood.death(global_position, direction)
 		blood.body_pool(global_position)
+	Sfx.play("body_fall", global_position)
+	Sfx.play("blood_splat", global_position, -2.0)
 	# CharacterLook leaves a body by itself only for enemies and the player: lay this one down now,
 	# along the shot (its fallback when it knows no hit is "backward" from the node's rotation).
 	global_rotation = (-direction).angle()
@@ -269,6 +271,7 @@ func _start_panic() -> void:
 	state = State.PANIC
 	_pose(1)
 	_show_alert()
+	Sfx.play("patient_panic", global_position)  # a muffled yelp
 	_choose_spot(null)
 	# the ones around catch it
 	for node in get_tree().get_nodes_in_group(GROUP):
