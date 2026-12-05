@@ -156,12 +156,12 @@ static func _eject_casing(level: Node, pistol: Node2D, at: Vector2, aim: float) 
 	t.tween_property(casing, "global_position", end, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	t.tween_property(casing, "global_rotation", casing.global_rotation + randf_range(8.0, 16.0) * signf(randf() - 0.5), 0.28).set_ease(Tween.EASE_OUT)
 	t.tween_property(casing, "scale", Vector2.ONE, 0.28).from(Vector2.ONE * 1.6).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	# The list is static, so it outlives the level: after a restart it still holds the old level's
+	# casings, already freed. Drop those first. (Typed as Node2D, the check itself errored on them.)
+	_casings.assign(_casings.filter(func(c: Variant) -> bool: return is_instance_valid(c)))
 	_casings.append(casing)
 	while _casings.size() > MAX_CASINGS:
-		var old: Node2D = _casings.pop_front()
-		if is_instance_valid(old):
-			old.queue_free()
-	_casings = _casings.filter(func(c: Node2D) -> bool: return is_instance_valid(c))
+		_casings.pop_front().queue_free()
 
 
 ## Pixel sparks (bright, fast) or dust (grey, slow) flying back off a wall.
