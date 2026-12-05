@@ -15,6 +15,9 @@ const BULLET_PATH := "res://ui/gun_bullet.png"
 
 const SLOTS := 6
 const STEP_DEG := 60.0  # rotation jump per slot
+const ORIGIN_LIFT := 53.0  # case/bullet rotation origin shifted up by this many px
+const JAM_DEG := 20.0  # empty-gun jam rotation
+const JAM_TIME := 0.15
 const FADE_TIME := 0.25
 const SPIN_TIME := 0.3
 const FALLBACK_SIZE := Vector2(96, 96)
@@ -24,6 +27,7 @@ var _holes: Array[TextureRect] = []
 var _bullets: Array[TextureRect] = []
 var _case_angle := 0.0
 var _top_index := 0
+var _bullets_left := SLOTS
 var _base_size := FALLBACK_SIZE
 
 ## Off in the game's HUD: there the pistol's ammo drives it (shoot / reload / set_rounds).
@@ -51,7 +55,7 @@ func _ready() -> void:
 	_case = Control.new()
 	_case.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_case.size = _base_size
-	_case.pivot_offset = Vector2(_base_size.x / 2.0, _base_size.y)  # bottom-center
+	_case.pivot_offset = Vector2(_base_size.x / 2.0, _base_size.y - ORIGIN_LIFT)  # bottom-center, lifted
 	add_child(_case)
 
 	# Six bulletholes, each rotated in 60 deg jumps around the sprite's
@@ -63,7 +67,7 @@ func _ready() -> void:
 		h.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		h.size = hole_size
-		h.position = Vector2(_base_size.x / 2.0 - hole_size.x / 2.0, _base_size.y - hole_size.y)
+		h.position = Vector2(_base_size.x / 2.0 - hole_size.x / 2.0, _base_size.y - hole_size.y - ORIGIN_LIFT)
 		h.pivot_offset = Vector2(hole_size.x / 2.0, hole_size.y)  # bottom-center
 		h.rotation = deg_to_rad(STEP_DEG * i)
 		_case.add_child(h)
@@ -77,7 +81,7 @@ func _ready() -> void:
 		b.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		b.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.size = bullet_size
-		b.position = Vector2(_base_size.x / 2.0 - bullet_size.x / 2.0, _base_size.y - bullet_size.y)
+		b.position = Vector2(_base_size.x / 2.0 - bullet_size.x / 2.0, _base_size.y - bullet_size.y - ORIGIN_LIFT)
 		b.pivot_offset = Vector2(bullet_size.x / 2.0, bullet_size.y)  # bottom-center
 		b.rotation = deg_to_rad(STEP_DEG * i)
 		_case.add_child(b)
@@ -103,12 +107,17 @@ func _unhandled_input(event: InputEvent) -> void:
 		reload()
 		get_viewport().set_input_as_handled()
 
-## Remove the top bullet (fade out) and rotate the whole case left by one slot.
+## Remove the top bullet (fade out) and rotate the whole case left by one
+## slot. With no bullets left, the case just jams: 20 deg left, then back.
 func shoot() -> void:
+	if _bullets_left <= 0:
+		_jam()
+		return
 	var bullet := _bullets[_top_index]
 	if bullet.modulate.a > 0.0:
 		var tw := create_tween()
 		tw.tween_property(bullet, "modulate:a", 0.0, FADE_TIME)
+	_bullets_left -= 1
 	_case_angle -= STEP_DEG
 	_top_index = (_top_index + 1) % SLOTS
 	_spin_case()
@@ -117,6 +126,7 @@ func shoot() -> void:
 func reload() -> void:
 	_case_angle = 0.0
 	_top_index = 0
+	_bullets_left = SLOTS
 	_spin_case()
 	for b in _bullets:
 		b.modulate.a = 0.0
@@ -127,6 +137,14 @@ func _spin_case() -> void:
 	var tw := create_tween()
 	tw.tween_property(_case, "rotation", deg_to_rad(_case_angle), SPIN_TIME) \
 		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+## Empty gun: rotate left by JAM_DEG, then return to the current angle.
+func _jam() -> void:
+	var tw := create_tween()
+	tw.tween_property(_case, "rotation", deg_to_rad(_case_angle - JAM_DEG), JAM_TIME) \
+		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_case, "rotation", deg_to_rad(_case_angle), JAM_TIME) \
+		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 
 func _load_tex(path: String, placeholder: Texture2D) -> Texture2D:
 	if ResourceLoader.exists(path):
