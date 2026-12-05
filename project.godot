@@ -25,6 +25,8 @@ GameManager="*uid://dvmfmmvc5ghnn"
 
 [display]
 
+mouse_cursor/custom_image="res://ui/crosshair.png"
+mouse_cursor/custom_image_hotspot=Vector2(12, 12)
 window/size/viewport_width=640
 window/size/viewport_height=360
 window/size/window_width_override=1280
