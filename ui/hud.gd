@@ -12,8 +12,10 @@ var _player_seen: bool = false
 
 func _process(_delta: float) -> void:
 	var enemies := _living_enemies()
+	# Enemies still behind enemy doors count too: the level isn't clear until they're out and dead.
+	var waiting := EnemyDoor.waiting_in(get_tree())
 	if _enemies_at_start < 0:
-		_enemies_at_start = enemies.size()
+		_enemies_at_start = enemies.size() + waiting
 
 	var player := get_tree().get_first_node_in_group("player") as PlayerController
 	if player == null or player.is_dead:
@@ -29,9 +31,9 @@ func _process(_delta: float) -> void:
 	var ammo := "reloading..." if pistol.is_reloading else "%d / %d" % [pistol.ammo, pistol.magazine_size]
 	var dash := "ready" if player.dash_cooldown_left <= 0.0 else "%.1f s" % player.dash_cooldown_left
 	stats.text = "HP  %d / %d\nAmmo  %s\nDash  %s\nEnemies  %d" % [
-		player.health, player.max_health, ammo, dash, enemies.size()]
+		player.health, player.max_health, ammo, dash, enemies.size() + waiting]
 
-	message.text = _message(player, enemies)
+	message.text = _message(player, enemies, waiting)
 	input_debug.text = _input_state() if OS.is_debug_build() else ""
 
 
@@ -56,9 +58,9 @@ func _input_state() -> String:
 	return "frame %d   input: %s" % [Engine.get_process_frames(), ", ".join(held) if held.size() > 0 else "-"]
 
 
-func _message(player: PlayerController, enemies: Array[Enemy]) -> String:
+func _message(player: PlayerController, enemies: Array[Enemy], waiting: int) -> String:
 	var pot := Honeypot.find(get_tree())
-	if _enemies_at_start > 0 and enemies.is_empty():
+	if _enemies_at_start > 0 and enemies.is_empty() and waiting == 0:
 		return "All clear. Get the pot to the exit" if pot and player.carried_pot == null \
 			else "All clear. Get to the exit"
 	if pot and pot.throws == 0 and pot.pot_state == Honeypot.PotState.GROUND:
