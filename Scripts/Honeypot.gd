@@ -9,8 +9,7 @@ extends Node2D
 ##     Chaser's shield counts), he's captured: game over. The enemies further off keep shooting.
 ##     All of this only once the enemies are hostile (after the first shot or throw); before
 ##     that they leave him alone.
-##   - Tap RMB / Shift (shorter than PlayerController.pot_tap_time): throw it at the cursor, from
-##     the shoulder. Like a shot, it makes everyone hostile. It flies in a straight line, fast and spinning,
+##   - LMB while it is raised: throw it at the cursor. Like a shot, it makes everyone hostile. It flies in a straight line, fast and spinning,
 ##     bounces off walls, furniture and doors, and slows down until it stops. While it is fast,
 ##     any enemy it hits dies, and it bounces off the body and goes on slower. Where it first
 ##     hits something (or where it stops, if it hits nothing) it bursts: every enemy within
