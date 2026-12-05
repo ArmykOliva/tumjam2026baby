@@ -73,6 +73,7 @@ static func punch_body(body: Sprite2D, direction: Vector2) -> void:
 	_jolt(body, direction)
 	_spill_gibs(body, direction, 2 + mini(count, 4), blood)
 	_mess_up(body, direction, count, blood)
+	RunRecorder.note_punch(body, direction)  # the replay shows it
 
 
 # --- The body jolts -------------------------------------------------------------
@@ -153,7 +154,7 @@ static func _spill_gibs(body: Sprite2D, direction: Vector2, count: int, blood: B
 		var old: Node2D = _gibs.pop_front()
 		if is_instance_valid(old):
 			old.queue_free()
-	_gibs = _gibs.filter(func(g: Node2D) -> bool: return is_instance_valid(g))
+	_gibs = _gibs.filter(func(g) -> bool: return is_instance_valid(g))  # untyped: some are freed
 
 
 # --- The body gets messier -----------------------------------------------------
