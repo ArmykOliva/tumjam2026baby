@@ -246,8 +246,14 @@ func _spawn_rings(from: float, to: float) -> void:
 
 func _draw() -> void:
 	for bullet in _bullets:
+		# like the live tracer (BulletTracer): a fading tail, a bright core, a white head
 		var pos := to_local(bullet[0])
-		draw_line(pos - bullet[1] * 6.0, pos, Color(1.0, 0.9, 0.5), 1.5)
+		var dir: Vector2 = bullet[1]
+		var tail := PackedVector2Array([pos - dir * 40.0, pos])
+		draw_polyline_colors(tail, PackedColorArray([Color(BulletTracer.EDGE, 0.0), BulletTracer.EDGE]), 4.0)
+		draw_polyline_colors(tail, PackedColorArray([Color(BulletTracer.PLAYER_GLOW, 0.0), BulletTracer.PLAYER_GLOW]), 2.0)
+		draw_line(pos - dir * BulletTracer.CORE_LENGTH, pos, BulletTracer.PLAYER_CORE, 2.0)
+		draw_rect(Rect2(pos - Vector2.ONE, Vector2(2.0, 2.0)), Color.WHITE)
 	for ring in _rings:
 		var t: float = ring.age / 0.6
 		draw_arc(to_local(ring.pos), ring.radius * (0.4 + 0.6 * t), 0.0, TAU, 32,
