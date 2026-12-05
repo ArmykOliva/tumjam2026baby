@@ -9,7 +9,8 @@ extends Node2D
 ##     Chaser's shield counts), he's captured: game over. The enemies further off keep shooting.
 ##     All of this only once the enemies are hostile (after the first shot or throw); before
 ##     that they leave him alone.
-##   - LMB while raised: throw it at the cursor. Like a shot, it makes everyone hostile. It flies in a straight line, fast and spinning,
+##   - Tap RMB / Shift (shorter than PlayerController.pot_tap_time): throw it at the cursor, from
+##     the shoulder. Like a shot, it makes everyone hostile. It flies in a straight line, fast and spinning,
 ##     bounces off walls, furniture and doors, and slows down until it stops. While it is fast,
 ##     any enemy it hits dies, and it bounces off the body and goes on slower. Where it first
 ##     hits something (or where it stops, if it hits nothing) it bursts: every enemy within
@@ -254,9 +255,10 @@ func enemies_in_splash(point: Vector2) -> Array[Enemy]:
 
 # --- Throw -----------------------------------------------------------------
 
-## Throws the raised pot toward the target, straight and fast.
+## Throws the pot toward the target, straight and fast: from his shoulder (a tap on RMB) or
+## raised.
 func throw_to(target: Vector2) -> void:
-	if pot_state != PotState.CARRIED or not is_raised or not is_instance_valid(carrier):
+	if pot_state != PotState.CARRIED or not is_instance_valid(carrier):
 		return
 	# A throw gives him away like a shot does.
 	GameManager.start_combat()

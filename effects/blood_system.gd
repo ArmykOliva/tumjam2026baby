@@ -41,7 +41,12 @@ const WALL_MASK := 1  # collision layer 1: walls. Droplets stop there.
 @export var body_pool_radius := 16.0
 @export var body_pool_time := 7.0
 @export var drip_time := 5.0
+## Bloody footprints after walking through blood: how many prints, fading out one by one.
 @export var footprint_steps := 10
+## Distance from one print to the next (left, right, left...), in px.
+@export var footprint_stride := 12.0
+## How far each print is from the walking line, to its side (px).
+@export var footprint_spread := 4.0
 
 @export_group("Juice")
 @export var screen_shake_enabled := true
@@ -333,32 +338,70 @@ func _update_drips(delta: float) -> void:
 		i -= 1
 
 
+## A shoe print, toe to the right (+x): 5 long, 3 across. Centred on (2, 1).
+const PRINT_STRAIGHT: Array[String] = ["..XX.", "X.XXX", "X.XXX"]
+## The same print walking diagonally, toe to the bottom right. Centred on (2, 2).
+const PRINT_DIAGONAL: Array[String] = ["XX...", "XX...", "..XX.", "..XXX", "...XX"]
+
+
+## Feet that stepped in blood leave prints for footprint_steps steps: left, right, left..., one
+## every footprint_stride px, footprint_spread px to each side of the walking line, turned the way
+## they walk, fading out step by step.
 func _update_footprints() -> void:
 	for node in get_tree().get_nodes_in_group(FOOTPRINTS):
 		var body := node as Node2D
 		if body == null:
 			continue
-		var f: Dictionary = _feet.get(body, {"last": body.global_position, "dist": 0.0, "left": 0, "side": 1.0})
-		_feet[body] = f
 		var pos := body.global_position
+		var f: Dictionary = _feet.get(body, {"last": pos, "from": pos, "dist": 0.0, "left": 0, "side": 1.0})
+		_feet[body] = f
 		if blood_at(pos) > 0.5:
+			if f.left <= 0:
+				f.dist = footprint_stride * 0.5  # the first print comes half a stride on
+				f.from = pos
 			f.left = footprint_steps
 		var moved := pos.distance_to(f.last)
+		f.last = pos
 		if moved < 0.01:
 			continue
+		if f.left <= 0:
+			continue
 		f.dist += moved
-		var dir: Vector2 = (pos - f.last).normalized()
-		f.last = pos
-		if f.left > 0 and f.dist >= 5.0:
-			f.dist = 0.0
-			f.side = -f.side
-			var foot: Vector2 = pos + dir.orthogonal() * 1.5 * f.side
-			var fade := float(f.left) / footprint_steps
-			var c := _colour(1)
-			c.a = clampf(0.35 + 0.65 * fade, 0.0, 1.0)
-			_stamp_px(foot, c)
-			_stamp_px(foot + dir, c)
-			f.left -= 1
+		if f.dist < footprint_stride:
+			continue
+		f.dist = fmod(f.dist, footprint_stride)
+		# the way he walked since the last print, steadier than a single frame's
+		var dir: Vector2 = (pos - f.from).normalized()
+		f.from = pos
+		if dir == Vector2.ZERO:
+			continue
+		f.side = -f.side
+		var fade := float(f.left) / footprint_steps
+		var c := _colour(1)
+		c.a = clampf(0.3 + 0.7 * fade, 0.0, 1.0)
+		_stamp_print(pos + dir.orthogonal() * footprint_spread * f.side, dir, f.side, c)
+		f.left -= 1
+
+
+## One shoe print at `at`, turned to the nearest of 8 directions (in 90-degree steps of the straight
+## or the diagonal print, so the pixels stay clean). The other foot (side < 0) is mirrored.
+func _stamp_print(at: Vector2, direction: Vector2, side: float, c: Color) -> void:
+	var step := posmod(roundi(direction.angle() / (PI / 4.0)), 8)
+	var diagonal := step % 2 == 1
+	var shape: Array[String] = PRINT_DIAGONAL if diagonal else PRINT_STRAIGHT
+	var centre := Vector2i(2, 2 if diagonal else 1)
+	var turns := floori(step / 2.0)
+	var origin := at.floor()
+	for row in shape.size():
+		for col in shape[row].length():
+			if shape[row][col] != "X":
+				continue
+			var p := Vector2i(col, row) - centre
+			if side < 0.0:
+				p = Vector2i(p.y, p.x) if diagonal else Vector2i(p.x, -p.y)  # mirrored across the walking line
+			for _t in turns:
+				p = Vector2i(-p.y, p.x)
+			_stamp_px(origin + Vector2(p), c)
 
 
 func _process(delta: float) -> void:

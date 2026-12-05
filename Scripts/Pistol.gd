@@ -1,5 +1,12 @@
 class_name Pistol
 extends Node2D
+## A gun: every enemy's pistol, and the player's pistol, SMG and shotgun (Scenes/SMG.tscn and
+## Scenes/Shotgun.tscn are this scene with other settings). The defaults are the plain pistol.
+##   - shoot() fires one shot if it can (not reloading, cooled down, ammo left) and returns true.
+##     Automatic guns (the SMG) are fired every frame the trigger is held; the cooldown sets the rate.
+##   - A shot is `pellets` bullets: the shotgun's fan out evenly over spread_degrees.
+##   - Reloads by itself when the magazine runs dry.
+## GunFx (Scripts/gun_fx.gd) adds the juice for each `kind` of gun.
 
 @export var is_enemy_weapon: bool = false
 
@@ -10,11 +17,35 @@ extends Node2D
 
 @export var bullet_scene: PackedScene
 
+@export_group("Kind")
+## Which gun this is. Picks its juice (GunFx), its slot (1 pistol, 2 SMG, 3 shotgun) and its pickup.
+@export_enum("pistol", "smg", "shotgun") var kind: String = "pistol"
+## Its name in the HUD.
+@export var display_name: String = "Pistol"
+## Keeps firing while the trigger is held.
+@export var automatic: bool = false
+## Bullets per shot (the shotgun's pellets).
+@export var pellets: int = 1
+## The pellets fan out evenly over this angle (degrees).
+@export var spread_degrees: float = 0.0
+## A random extra angle on every bullet, up to this either way (degrees).
+@export var inaccuracy_degrees: float = 0.0
+## Bullet speed, random between x and y (px/s). Zero: the bullet scene's own speed.
+@export var bullet_speed: Vector2 = Vector2.ZERO
+## How long its bullets fly (s), so the shotgun's pellets don't carry far. Zero: the bullet's own.
+@export var bullet_lifetime: float = 0.0
+## How hard a shot shoves the shooter back (px/s). The player takes it (PlayerController.recoil).
+@export var recoil_push: float = 0.0
+## The player's body drawn holding this gun (CharacterLook.show_body). Empty: the player's default.
+@export var player_body: Texture2D
+
 @onready var muzzle: Marker2D = $Muzzle
 
 var ammo: int
 var cooldown_remaining: float = 0.0
 var is_reloading: bool = false
+## Seconds left until the reload is done.
+var reload_left: float = 0.0
 
 
 func _ready() -> void:
@@ -22,54 +53,90 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	cooldown_remaining = maxf(0.0, cooldown_remaining - delta)
-
-
-func shoot() -> void:
+	# An automatic gun keeps the rest of a frame for the next shot, so it fires at its real rate
+	# whatever the frame rate is.
+	cooldown_remaining = maxf(-1.0 / 60.0 if automatic else 0.0, cooldown_remaining - delta)
 	if is_reloading:
-		return
+		reload_left -= delta
+		if reload_left <= 0.0:
+			ammo = magazine_size
+			is_reloading = false
+			reload_left = 0.0
+
+
+## Fires one shot if it can. True if it fired.
+func shoot() -> bool:
+	if is_reloading:
+		return false
 
 	if cooldown_remaining > 0.0:
-		return
+		return false
 
 	if ammo <= 0:
-		return
+		return false
 
 	if bullet_scene == null:
-		return
+		return false
 
 	ammo -= 1
-	cooldown_remaining = fire_cooldown
+	cooldown_remaining = fire_cooldown + minf(cooldown_remaining, 0.0)
 
-	spawn_bullet()
-	
+	var bullets: Array[Node2D] = []
+	var spread := deg_to_rad(spread_degrees)
+	for i in pellets:
+		var angle := 0.0
+		if pellets > 1:
+			angle = lerpf(-spread / 2.0, spread / 2.0, float(i) / (pellets - 1))
+		if inaccuracy_degrees > 0.0:
+			angle += deg_to_rad(randf_range(-inaccuracy_degrees, inaccuracy_degrees))
+		bullets.append(spawn_bullet(angle))
+
+	# muzzle flash, light, tracers, casing, kick (Scripts/gun_fx.gd)
+	GunFx.shot(self, muzzle, bullets, not is_enemy_weapon)
+
 	if not is_enemy_weapon:
 		GameManager.start_combat()
-	
+
 	if ammo == 0:
 		reload()
+	return true
 
 
 func reload() -> void:
 	if is_reloading or ammo == magazine_size:
 		return
-
 	is_reloading = true
+	reload_left = reload_time
 
-	print("Reloading...")
 
-	await get_tree().create_timer(reload_time).timeout
-
-	ammo = magazine_size
+## Stops a reload that is under way (the gun was put away). The magazine stays as it was.
+func cancel_reload() -> void:
 	is_reloading = false
+	reload_left = 0.0
 
-	print("Reload complete! Ammo: ", ammo)
-	
-func spawn_bullet() -> void:
+
+## How far the reload is (0..1), 1 when not reloading.
+func reload_progress() -> float:
+	if not is_reloading or reload_time <= 0.0:
+		return 1.0
+	return clampf(1.0 - reload_left / reload_time, 0.0, 1.0)
+
+
+## Full magazine, no reload (a fresh gun picked up).
+func refill() -> void:
+	cancel_reload()
+	ammo = magazine_size
+
+
+func spawn_bullet(angle_offset: float = 0.0) -> Bullet:
 	var bullet: Bullet = bullet_scene.instantiate() as Bullet
 
 	bullet.damage = damage
-	bullet.direction = muzzle.global_transform.x.normalized()
+	bullet.direction = muzzle.global_transform.x.normalized().rotated(angle_offset)
+	if bullet_speed != Vector2.ZERO:
+		bullet.speed = randf_range(bullet_speed.x, bullet_speed.y)
+	if bullet_lifetime > 0.0:
+		bullet.lifetime = bullet_lifetime
 
 	bullet.collision_layer = 0
 	bullet.collision_mask = 0
@@ -91,6 +158,4 @@ func spawn_bullet() -> void:
 
 	bullet.global_position = muzzle.global_position
 	bullet.global_rotation = bullet.direction.angle()
-
-	# muzzle flash, light, tracer, casing, kick (Scripts/gun_fx.gd)
-	GunFx.shot(self, muzzle, bullet, not is_enemy_weapon)
+	return bullet
