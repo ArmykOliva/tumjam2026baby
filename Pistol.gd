@@ -1,6 +1,8 @@
 class_name Pistol
 extends Node2D
 
+signal shot_fired
+
 @export var is_enemy_weapon: bool = false
 
 @export var damage: int = 1
@@ -9,6 +11,9 @@ extends Node2D
 @export var reload_time: float = 1.5
 
 @export var bullet_scene: PackedScene
+@export var bullet_speed: float = 1000.0
+## Random spread in degrees each side of the aim. Enemies use it so their shots can miss.
+@export var spread_degrees: float = 0.0
 
 @onready var muzzle: Marker2D = $Muzzle
 
@@ -42,7 +47,8 @@ func shoot() -> void:
 	cooldown_remaining = fire_cooldown
 
 	spawn_bullet()
-	
+	shot_fired.emit()
+
 	if ammo == 0:
 		reload()
 
@@ -53,20 +59,23 @@ func reload() -> void:
 
 	is_reloading = true
 
-	print("Reloading...")
+	# A timer callback instead of await: if the gun is freed while reloading
+	# (its owner died), the callback is simply dropped.
+	get_tree().create_timer(reload_time).timeout.connect(_finish_reload)
 
-	await get_tree().create_timer(reload_time).timeout
 
+func _finish_reload() -> void:
 	ammo = magazine_size
 	is_reloading = false
 
-	print("Reload complete! Ammo: ", ammo)
-	
+
 func spawn_bullet() -> void:
 	var bullet: Bullet = bullet_scene.instantiate() as Bullet
 
 	bullet.damage = damage
-	bullet.direction = muzzle.global_transform.x.normalized()
+	bullet.speed = bullet_speed
+	var spread := deg_to_rad(randf_range(-spread_degrees, spread_degrees))
+	bullet.direction = muzzle.global_transform.x.normalized().rotated(spread)
 
 	bullet.collision_layer = 0
 	bullet.collision_mask = 0

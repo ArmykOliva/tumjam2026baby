@@ -1,0 +1,37 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://enemies/rifle_chaser.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://enemies/sprites/rifle_chaser.svg" id="2_tex"]
+[ext_resource type="PackedScene" path="res://Pistol.tscn" id="3_pistol"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_body"]
+radius = 7.0
+
+[node name="RifleChaser" type="CharacterBody2D"]
+collision_layer = 8
+collision_mask = 15
+motion_mode = 1
+script = ExtResource("1_script")
+max_hp = 3
+move_speed = 70.0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("CircleShape2D_body")
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+texture = ExtResource("2_tex")
+
+[node name="Pistol" parent="." instance=ExtResource("3_pistol")]
+position = Vector2(9, 0)
+scale = Vector2(0.04, 0.04)
+is_enemy_weapon = true
+fire_cooldown = 0.45
+magazine_size = 5
+reload_time = 1.6
+bullet_speed = 380.0
+spread_degrees = 5.0
+
+[node name="NavigationAgent2D" type="NavigationAgent2D" parent="."]
+path_desired_distance = 4.0
+target_desired_distance = 6.0
+radius = 8.0
