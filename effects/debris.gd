@@ -9,7 +9,9 @@ extends Node2D
 ##     d.chunks(texture, region, centre, direction)      # the sprite cut into pixel chunks
 ##     d.bits(colours, 12, centre, direction)            # coloured bits: glass, paper, leaves...
 ##     d.puddle(centre, 9.0, colour)                     # a puddle that spreads and stays
-## Extras: Debris.dust(), Debris.sparks(), Debris.flicker() (a light that sputters and dies).
+## Extras: Debris.dust(), Debris.sparks(), Debris.flicker() (a light that sputters and dies),
+## Debris.fireball() (an oxygen tank going up), Debris.spinner() (a burst extinguisher flying about),
+## d.fish() (fish that flop about on the wet floor).
 
 const WALL_MASK := 1
 const GRAVITY := 320.0
@@ -102,10 +104,25 @@ func puddle(centre: Vector2, radius: float, colour: Color, time := 1.2) -> void:
 	_wake()
 
 
+## `count` fish that land on the floor and flop about for a few seconds, then lie still.
+func fish(count: int, centre: Vector2, direction: Vector2) -> void:
+	var colours := PackedColorArray([Color(0.98, 0.55, 0.15), Color(1.0, 0.7, 0.25), Color(0.9, 0.4, 0.12)])
+	for i in count:
+		var p := _piece(centre, _spray(direction, Vector2.ZERO, 1.2) * _rng.randf_range(40.0, 110.0), 6.0,
+			_rng.randf_range(50.0, 90.0))
+		p.size = Vector2(3, 2)
+		p.colour = colours[i % colours.size()]
+		p.flop = _rng.randf_range(3.5, 6.0)
+		_pieces.append(p)
+	_wake()
+
+
 # ------------------------------------------------------------------ extras
-## A puff of dust that rolls out and fades.
-static func dust(from: Node, at: Vector2, direction := Vector2.ZERO, amount := 8, colour := Color(0.78, 0.76, 0.72, 0.5)) -> void:
+## A puff of dust that rolls out and fades. `life`: how long the slowest puffs last (s).
+static func dust(from: Node, at: Vector2, direction := Vector2.ZERO, amount := 8, colour := Color(0.78, 0.76, 0.72, 0.5),
+		life := 0.7) -> void:
 	var puff := Dust.new()
+	puff._life = life
 	puff.setup(direction, amount, colour)
 	puff.z_index = 18
 	from.get_tree().current_scene.add_child(puff)
@@ -130,13 +147,49 @@ static func flicker(from: Node, at: Vector2, colour: Color, time := 2.0, crackle
 	f.global_position = at
 
 
+## A fireball `radius` px across at its biggest: a white-hot core, fire that rolls out and turns to
+## smoke, embers, and a light that lights up the room.
+static func fireball(from: Node, at: Vector2, radius: float) -> void:
+	var f := Fireball.new()
+	f.setup(radius)
+	f.z_index = 21
+	f.material = GunFx.glow()
+	from.get_tree().current_scene.add_child(f)
+	f.global_position = at
+	var smoke := Dust.new()
+	smoke._life = 1.8
+	smoke.setup(Vector2.ZERO, 22, Color(0.16, 0.15, 0.15, 0.55))
+	for p in smoke._puffs:
+		p.vel *= 2.2
+		p.r += 3.0
+	smoke.z_index = 19
+	from.get_tree().current_scene.add_child(smoke)
+	smoke.global_position = at
+	GunFx.flash(from.get_tree().current_scene, at, Color(1.0, 0.62, 0.25), 2.4, 0.5, 0.45)
+
+
+## Whatever `region` of `texture` shows flies off along `direction`, spinning, bouncing off the
+## walls and hissing out a white cloud, then lies still where it ends up (a burst extinguisher).
+static func spinner(from: Node, mat: Material, texture: Texture2D, region: Rect2, at: Vector2, direction: Vector2,
+		time := 1.6) -> Node2D:
+	var s := Spinner.new()
+	s.material = mat
+	if mat:
+		s.add_to_group(TwoWorlds.GROUP)
+	s.setup(texture, region, direction, time)
+	s.z_index = 2
+	from.get_tree().current_scene.add_child(s)
+	s.global_position = at
+	return s
+
+
 # ------------------------------------------------------------------ simulation
 func _piece(pos: Vector2, vel: Vector2, h: float, vh: float) -> Dictionary:
 	return {"pos": pos - global_position, "vel": vel, "h": h, "vh": vh,
 		"rot": _rng.randf() * TAU, "spin": _rng.randf_range(-16.0, 16.0),
 		"bounce": _rng.randf_range(0.25, 0.45), "flutter": 0.0, "liquid": false,
 		"size": Vector2.ONE, "colour": Color.WHITE, "region": Rect2(), "texture": null,
-		"phase": _rng.randf() * TAU, "rest": false}
+		"phase": _rng.randf() * TAU, "rest": false, "flop": 0.0}
 
 
 func _spray(direction: Vector2, offset: Vector2, spread: float) -> Vector2:
@@ -156,6 +209,16 @@ func _physics_process(delta: float) -> void:
 	var moving := false
 	for p in _pieces:
 		if p.rest:
+			if p.flop <= 0.0:
+				continue
+			# a fish on the floor: a flop now and then, weaker as it tires
+			p.flop -= delta
+			moving = true
+			if _rng.randf() < delta * 3.0:
+				p.rest = false
+				p.vh = _rng.randf_range(30.0, 60.0) * clampf(p.flop / 3.0, 0.4, 1.0)
+				p.vel = Vector2.RIGHT.rotated(_rng.randf() * TAU) * _rng.randf_range(8.0, 30.0)
+				p.spin = _rng.randf_range(-14.0, 14.0)
 			continue
 		moving = true
 		var flutter: float = p.flutter
@@ -175,7 +238,7 @@ func _physics_process(delta: float) -> void:
 			var hit := space.intersect_ray(query)
 			if not hit.is_empty():
 				p.pos = hit.position - global_position + hit.normal * 0.8
-				p.vel = p.vel.bounce(hit.normal) * 0.35
+				p.vel = (p.vel.bounce(hit.normal) if (hit.normal as Vector2).is_normalized() else -p.vel) * 0.35
 				p.spin *= -0.5
 				step = Vector2.ZERO
 		p.pos += step
@@ -330,3 +393,99 @@ class Flicker extends PointLight2D:
 		if _crackle and _next <= 0.0:
 			_next = randf_range(0.15, 0.6) / maxf(fade, 0.3)
 			Debris.sparks(self, global_position, Vector2.UP.rotated(randf_range(-1.2, 1.2)))
+
+
+## An explosion: a white flash, fire puffs that roll out, grow and darken, and embers flying out.
+class Fireball extends Node2D:
+	var _puffs: Array[Dictionary] = []
+	var _embers: Array[Dictionary] = []
+	var _age := 0.0
+	var _radius := 40.0
+
+	func setup(radius: float) -> void:
+		_radius = radius
+		for i in 26:
+			var dir := Vector2.RIGHT.rotated(randf() * TAU)
+			_puffs.append({"pos": dir * randf_range(0.0, 4.0), "vel": dir * randf_range(0.6, 1.6) * radius * 1.6,
+				"r": randf_range(3.0, 6.0), "grow": randf_range(10.0, 22.0), "life": randf_range(0.35, 0.7)})
+		for i in 30:
+			var dir := Vector2.RIGHT.rotated(randf() * TAU)
+			_embers.append({"pos": Vector2.ZERO, "vel": dir * randf_range(80.0, 260.0), "life": randf_range(0.3, 0.9)})
+
+	func _process(delta: float) -> void:
+		_age += delta
+		if _age > 1.0:
+			queue_free()
+			return
+		for p in _puffs:
+			p.pos += p.vel * delta
+			p.vel *= pow(0.004, delta)
+			p.r += p.grow * delta
+		for e in _embers:
+			e.pos += e.vel * delta
+			e.vel *= pow(0.05, delta)
+		queue_redraw()
+
+	func _draw() -> void:
+		if _age < 0.08:
+			draw_circle(Vector2.ZERO, _radius * (0.4 + _age * 6.0), Color(1.0, 0.98, 0.85, 1.0 - _age * 8.0))
+		for p in _puffs:
+			var t: float = _age / p.life
+			if t >= 1.0:
+				continue
+			var col := Color(1.0, 0.9, 0.5).lerp(Color(1.0, 0.45, 0.1), clampf(t * 1.6, 0.0, 1.0))
+			col = col.lerp(Color(0.35, 0.12, 0.05), clampf(t * 1.6 - 0.6, 0.0, 1.0))
+			col.a = 1.0 - t * t
+			draw_circle(p.pos.round(), p.r, col)
+		for e in _embers:
+			var t: float = _age / e.life
+			if t < 1.0:
+				draw_rect(Rect2(e.pos.round(), Vector2.ONE * (2.0 if t < 0.4 else 1.0)), Color(1.0, 0.75, 0.3, 1.0 - t))
+
+
+## A burst extinguisher: flies off spinning, bounces off the walls, hisses a white cloud out
+## behind it, slows down and then lies where it stopped.
+class Spinner extends Node2D:
+	const WALL_MASK := 1
+	var _texture: Texture2D
+	var _region: Rect2
+	var _vel := Vector2.ZERO
+	var _spin := 0.0
+	var _age := 0.0
+	var _time := 1.6
+	var _puff_t := 0.0
+
+	func setup(texture: Texture2D, region: Rect2, direction: Vector2, time: float) -> void:
+		_texture = texture
+		_region = region
+		_time = time
+		_vel = direction.normalized().rotated(randf_range(-0.6, 0.6)) * randf_range(150.0, 210.0)
+		_spin = randf_range(14.0, 22.0) * (1.0 if randf() < 0.5 else -1.0)
+
+	func _physics_process(delta: float) -> void:
+		_age += delta
+		if _age > _time + 0.6:
+			set_physics_process(false)
+			return
+		var thrust := clampf(1.0 - _age / _time, 0.0, 1.0)
+		# the jet keeps pushing it the way it's pointing, so it zigzags about
+		_vel += Vector2.RIGHT.rotated(rotation) * 260.0 * thrust * delta
+		_vel *= pow(0.25 if thrust > 0.0 else 0.02, delta)
+		_spin *= pow(0.5 if thrust > 0.0 else 0.03, delta)
+		var step := _vel * delta
+		var space := get_world_2d().direct_space_state
+		var hit := space.intersect_ray(PhysicsRayQueryParameters2D.create(global_position, global_position + step * 1.5, WALL_MASK))
+		if not hit.is_empty():
+			_vel = (_vel.bounce(hit.normal) if (hit.normal as Vector2).is_normalized() else -_vel) * 0.6
+			_spin = -_spin
+			step = Vector2.ZERO
+		global_position += step
+		rotation += _spin * delta
+		_puff_t -= delta
+		if thrust > 0.0 and _puff_t <= 0.0:
+			_puff_t = 0.035
+			Debris.dust(self, global_position - Vector2.RIGHT.rotated(rotation) * 5.0, -Vector2.RIGHT.rotated(rotation), 3,
+				Color(0.96, 0.97, 1.0, 0.6), 1.3)
+
+	func _draw() -> void:
+		draw_texture_rect_region(_texture, Rect2(-_region.size * 0.5, _region.size), _region)
