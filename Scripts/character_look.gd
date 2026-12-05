@@ -28,10 +28,10 @@ extends Node2D
 ## How far the character moves during one full walk cycle (two steps), in pixels. Smaller = faster steps.
 @export var stride_length: float = 60.0
 ## The legs turn toward where the character goes, but at most this far from where the body faces
-## (degrees), so the hips stay under the shoulders: the body is narrow front to back, and legs turned
-## fully sideways stuck out in front of and behind it. Moving away from where it faces, the legs face
-## forward and walk backward (backpedal).
-@export_range(0.0, 90.0) var legs_turn_limit: float = 45.0
+## (degrees). Moving away from where it faces, the legs face forward and walk backward (backpedal).
+## Each foot stays under its own side of the body whatever the angle (see _place_feet), so even
+## a full sideways turn keeps them attached: they step sideways, under the shoulders.
+@export_range(0.0, 90.0) var legs_turn_limit: float = 90.0
 @export var category_material: Material
 ## The body left on the floor when the character dies (head toward +X). It stays for the rest of the run,
 ## lying along the killing shot, with a pool spreading under it (blood system). In the "bodies" group.
@@ -41,13 +41,21 @@ extends Node2D
 @export var hide_nodes: Array[NodePath] = [^"../Sprite2D", ^"../Pistol/Sprite2D"]
 
 var body: Sprite2D
+## The first foot (both are in `feet`).
 var legs: Sprite2D
+## The two feet. Each draws only its own half of the legs sheet (the foot on its side of the
+## walking line), so it can stay under its own hip while the stride turns (see _place_feet).
+var feet: Array[Sprite2D] = []
 var _walk: float = 0.0
 ## Walking backward (backpedaling). Kept until the direction is clearly forward again, so it doesn't
 ## flicker when moving at right angles to the aim.
 var _backward: bool = false
-var _legs_straight: Texture2D
-var _legs_diagonal: Texture2D
+var _foot_straight: Array[Texture2D] = []
+var _foot_diagonal: Array[Texture2D] = []
+## How far each foot sits to the side of the centre in the legs art, in pixels (its hip).
+var _hips: Array[float] = []
+## Split sheets, shared by every character that uses the same art: "path|side|diagonal|grid" -> Image.
+static var _halves := {}
 var _poses := {}  # sheet -> its texture with the normal map
 @onready var _mover: CharacterBody2D = get_parent() as CharacterBody2D
 
@@ -58,13 +66,21 @@ func _ready() -> void:
 		var node := get_node_or_null(path) as CanvasItem
 		if node:
 			node.visible = false
-	legs = _sprite("Legs", legs_sheet, legs_normal, legs_columns, legs_rows)
+	if legs_sheet:
+		for side in 2:
+			var straight := _texture_from(_half(legs_sheet, side, false), _half(legs_normal, side, false))
+			var foot := _make_sprite_from(straight)
+			foot.name = "Legs" if side == 0 else "Legs2"
+			foot.hframes = legs_columns
+			foot.vframes = legs_rows
+			foot.frame = legs_idle_frame
+			add_child(foot)
+			feet.append(foot)
+			_foot_straight.append(straight)
+			_foot_diagonal.append(_texture_from(_half(legs_sheet_45, side, true), _half(legs_normal_45, side, true)) if legs_sheet_45 else null)
+			_hips.append(_hip(_half(legs_sheet, side, false)))
+		legs = feet[0]
 	body = _sprite("Body", body_sheet, body_normal, body_frames, 1)
-	if legs:
-		legs.frame = legs_idle_frame
-		_legs_straight = legs.texture
-		if legs_sheet_45:
-			_legs_diagonal = _texture(legs_sheet_45, legs_normal_45)
 
 
 func _sprite(node_name: String, sheet: Texture2D, normal: Texture2D, columns: int, rows: int) -> Sprite2D:
@@ -79,8 +95,12 @@ func _sprite(node_name: String, sheet: Texture2D, normal: Texture2D, columns: in
 
 
 func _make_sprite(sheet: Texture2D, normal: Texture2D) -> Sprite2D:
+	return _make_sprite_from(_texture(sheet, normal))
+
+
+func _make_sprite_from(texture: Texture2D) -> Sprite2D:
 	var sprite := Sprite2D.new()
-	sprite.texture = _texture(sheet, normal)
+	sprite.texture = texture
 	sprite.material = category_material
 	sprite.add_to_group(TwoWorlds.GROUP)
 	return sprite
@@ -121,17 +141,89 @@ func _texture(sheet: Texture2D, normal: Texture2D) -> Texture2D:
 	return lit
 
 
+func _texture_from(sheet: Image, normal: Image) -> Texture2D:
+	if sheet == null:
+		return null
+	return _texture(ImageTexture.create_from_image(sheet),
+		ImageTexture.create_from_image(normal) if normal else null)
+
+
+## One foot's half of a legs sheet: in every frame, only the pixels on its side of the walking line
+## through the frame's centre (side 0: the foot on the left of the walking direction, -y in the
+## art; side 1: the right). The diagonal sheet is the art turned 45 degrees, so its line is too.
+func _half(sheet: Texture2D, side: int, diagonal: bool) -> Image:
+	if sheet == null:
+		return null
+	var key := "%s|%d|%s|%dx%d" % [sheet.resource_path, side, diagonal, legs_columns, legs_rows]
+	if _halves.has(key):
+		return _halves[key]
+	var image := sheet.get_image()
+	if image.is_compressed():
+		image.decompress()
+	image.convert(Image.FORMAT_RGBA8)
+	var cell := Vector2i(image.get_width() / legs_columns, image.get_height() / legs_rows)
+	# a mask for one frame, laid over every frame of the sheet
+	var cell_mask := Image.create(cell.x, cell.y, false, Image.FORMAT_RGBA8)
+	for y in cell.y:
+		for x in cell.x:
+			var d := Vector2(x, y) - Vector2(cell) / 2.0 + Vector2(0.5, 0.5)
+			var lateral := d.y - d.x if diagonal else d.y
+			if (lateral < 0.0) == (side == 0):
+				cell_mask.set_pixel(x, y, Color.WHITE)
+	var mask := Image.create(image.get_width(), image.get_height(), false, Image.FORMAT_RGBA8)
+	for row in legs_rows:
+		for column in legs_columns:
+			mask.blit_rect(cell_mask, Rect2i(Vector2i.ZERO, cell), Vector2i(column * cell.x, row * cell.y))
+	var half := Image.create(image.get_width(), image.get_height(), false, Image.FORMAT_RGBA8)
+	half.blit_rect_mask(image, mask, Rect2i(Vector2i.ZERO, image.get_size()), Vector2i.ZERO)
+	_halves[key] = half
+	return half
+
+
+## Where a foot sits to the side of the centre in the (straight) legs art: the middle of its
+## pixels across all the frames.
+func _hip(half: Image) -> float:
+	var cell := Vector2i(half.get_width() / legs_columns, half.get_height() / legs_rows)
+	var total := 0.0
+	var count := 0
+	for frame in legs_columns * legs_rows:
+		var origin := Vector2i(frame % legs_columns * cell.x, frame / legs_columns * cell.y)
+		var used := half.get_region(Rect2i(origin, cell)).get_used_rect()
+		if used.size != Vector2i.ZERO:
+			total += used.get_center().y - cell.y / 2.0
+			count += 1
+	return total / count if count > 0 else 0.0
+
+
 ## Face the legs toward one of 8 directions, turning only in 90-degree steps (see legs_sheet_45).
-func _face_legs(angle: float) -> void:
+## Returns the angle they now show.
+func _face_legs(angle: float) -> float:
 	var step := posmod(roundi(angle / (PI / 4.0)), 8)
-	if _legs_diagonal and step % 2 == 1:
-		legs.texture = _legs_diagonal
-		legs.global_rotation = (step - 1) * PI / 4.0
-	elif _legs_diagonal:
-		legs.texture = _legs_straight
-		legs.global_rotation = step * PI / 4.0
-	else:
-		legs.global_rotation = angle
+	var shown := angle
+	for side in feet.size():
+		var foot := feet[side]
+		if _foot_diagonal[side] and step % 2 == 1:
+			foot.texture = _foot_diagonal[side]
+			foot.global_rotation = (step - 1) * PI / 4.0
+			shown = step * PI / 4.0
+		elif _foot_diagonal[side]:
+			foot.texture = _foot_straight[side]
+			foot.global_rotation = step * PI / 4.0
+			shown = step * PI / 4.0
+		else:
+			foot.global_rotation = angle
+	return shown
+
+
+## Keeps each foot under its own side of the body. Turned as a whole, the legs would swing both
+## feet around the centre, and walking sideways they'd end up in front of and behind the body
+## (which is narrow front to back). So each foot is moved back to its hip: the stride turns where
+## the character goes, the hips stay where the body faces.
+func _place_feet(shown: float) -> void:
+	var turn := shown - global_rotation
+	for side in feet.size():
+		var hip := Vector2(0.0, _hips[side])
+		feet[side].position = hip - hip.rotated(turn)
 
 
 func _is_dead() -> bool:
@@ -206,9 +298,11 @@ func _process(delta: float) -> void:
 		var limit := deg_to_rad(legs_turn_limit)
 		var step := delta * speed / stride_length * legs_frame_count
 		_walk = fposmod(_walk + (-step if _backward else step), legs_frame_count)
-		legs.frame = int(_walk)
-		_face_legs(facing + clampf(off, -limit, limit))
+		for foot in feet:
+			foot.frame = int(_walk)
+		_place_feet(_face_legs(facing + clampf(off, -limit, limit)))
 	else:
 		_walk = float(legs_idle_frame)
-		legs.frame = legs_idle_frame
+		for foot in feet:
+			foot.frame = legs_idle_frame
 		_backward = false
