@@ -45,6 +45,8 @@ const TOUCH_MASK := 4 | 8
 
 @export_group("Melee")
 @export var melee_damage: int = 1
+## HP a kill with the strike gives back.
+@export var strike_kill_heal: int = 1
 ## How far the punch reaches from the player's centre, in pixels.
 @export var melee_reach: float = 28.0
 @export var melee_arc_degrees: float = 100.0
@@ -387,6 +389,10 @@ func handle_attack() -> void:
 	if trigger:
 		gun.shoot()
 
+	# Empty: it reloads by itself (whatever emptied it, or stopped the last reload).
+	if gun.ammo <= 0 and not gun.is_reloading:
+		gun.reload()
+
 	if Input.is_action_just_pressed("Reload"):
 		gun.reload()
 
@@ -536,7 +542,15 @@ func land_strike() -> void:
 			Melee.knock_back(target as CharacterBody2D, to_target * melee_knockback)
 		if target.has_method("set_impact_direction"):
 			target.set_impact_direction(to_target)  # a door flies apart away from him
-		target.take_damage(melee_damage)
+		if target is Enemy:
+			# a kill with the strike heals him (the reward for going in close)
+			var enemy := target as Enemy
+			var was_alive := enemy.current_state != Enemy.State.DEAD
+			enemy.take_strike(melee_damage)
+			if was_alive and enemy.current_state == Enemy.State.DEAD:
+				heal(strike_kill_heal)
+		else:
+			target.take_damage(melee_damage)
 		# Hitting someone starts the fight (Daniel's fix: punches didn't).
 		if person:
 			GameManager.start_combat()

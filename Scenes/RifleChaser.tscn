@@ -22,7 +22,7 @@ script = ExtResource("2_script")
 move_speed = 90.0
 detection_range = 320.0
 attack_range = 230.0
-max_health = 3
+max_health = 2
 
 [node name="Sprite2D" parent="." index="0"]
 scale = Vector2(10, 10)
@@ -31,9 +31,11 @@ texture = ExtResource("3_tex")
 [node name="Pistol" parent="." index="2"]
 position = Vector2(234.4, 90)
 rotation = -0.121
-fire_cooldown = 0.6
-magazine_size = 5
+fire_cooldown = 0.85
+magazine_size = 6
 reload_time = 1.6
+inaccuracy_degrees = 3.0
+bullet_speed = Vector2(460, 500)
 
 [node name="Look" type="Node2D" parent="."]
 script = ExtResource("look_script")
