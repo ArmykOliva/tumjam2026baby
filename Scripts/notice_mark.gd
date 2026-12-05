@@ -34,6 +34,9 @@ func _process(_delta: float) -> void:
 	if is_instance_valid(_owner_node):
 		global_position = (_owner_node.global_position + OFFSET).round()
 		global_rotation = 0.0
+	# Once he's out (the reveal, the real world, the replay) nobody is noticing anything.
+	if GameManager.game_over_reason == "escaped":
+		visible = false
 
 
 ## Pops the mark: grows in with an overshoot, holds `hold` seconds (forever if negative), fades.
