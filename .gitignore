@@ -6,5 +6,3 @@
 .DS_Store
 *.zip
 
-# local tool folders
-.claude/
