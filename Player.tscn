@@ -1,0 +1,23 @@
+[gd_scene format=3 uid="uid://cjo6q1furnc2k"]
+
+[ext_resource type="Texture2D" uid="uid://dm6qkf55ssmwt" path="res://icon.svg" id="1_xhfnw"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_ob4pf"]
+radius = 70.0
+
+[node name="Player" type="CharacterBody2D" unique_id=1830762025]
+motion_mode = 1
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1865255658]
+shape = SubResource("CircleShape2D_ob4pf")
+
+[node name="Camera2D" type="Camera2D" parent="." unique_id=1322216787]
+
+[node name="Sprite2D" type="Sprite2D" parent="." unique_id=828773118]
+texture = ExtResource("1_xhfnw")
+
+[node name="WeaponPivot" type="Node2D" parent="." unique_id=1065737337]
+position = Vector2(100, 0)
+
+[node name="Marker2D" type="Marker2D" parent="WeaponPivot" unique_id=1871638762]
+position = Vector2(10, 0)
