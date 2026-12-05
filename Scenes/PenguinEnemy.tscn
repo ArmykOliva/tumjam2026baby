@@ -19,6 +19,8 @@ move_speed = 130.0
 detection_range = 300.0
 attack_range = 16.0
 max_health = 2
+shot_damage_multiplier = 2
+strike_damage = 1
 turn_speed = 10.0
 
 [node name="Sprite2D" parent="." index="0"]
