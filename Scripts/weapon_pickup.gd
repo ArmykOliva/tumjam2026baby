@@ -117,13 +117,13 @@ func _draw_glint() -> void:
 	var arm := roundf(sin(t * PI) * 2.5)
 	var c := Color(1.0, 0.97, 0.85, 0.9 * sin(t * PI))
 	var p := _glint_at.round()
-	draw_rect(Rect2(p, Vector2.ONE), c)
+	_glint.draw_rect(Rect2(p, Vector2.ONE), c)
 	for i in range(1, int(arm) + 1):
 		var fade := Color(c, c.a * (1.0 - 0.3 * i))
-		draw_rect(Rect2(p + Vector2(i, 0), Vector2.ONE), fade)
-		draw_rect(Rect2(p - Vector2(i, 0), Vector2.ONE), fade)
-		draw_rect(Rect2(p + Vector2(0, i), Vector2.ONE), fade)
-		draw_rect(Rect2(p - Vector2(0, i), Vector2.ONE), fade)
+		_glint.draw_rect(Rect2(p + Vector2(i, 0), Vector2.ONE), fade)
+		_glint.draw_rect(Rect2(p - Vector2(i, 0), Vector2.ONE), fade)
+		_glint.draw_rect(Rect2(p + Vector2(0, i), Vector2.ONE), fade)
+		_glint.draw_rect(Rect2(p - Vector2(0, i), Vector2.ONE), fade)
 
 
 ## A random lit pixel of the gun, in this node's space.

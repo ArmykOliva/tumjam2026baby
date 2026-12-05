@@ -4,8 +4,8 @@ extends Node
 ##   - The void: behind the level, wherever there's no building, bands and rings pump with the
 ##     music (faster and brighter with every music layer), flash on every kill and send a ring
 ##     out from where the body fell. In the real world it goes dark and still.
-##   - The kill kick: the colours split for a moment, a short warm flash, a vignette, a small
-##     zoom punch. Kills close together stack up.
+##   - The kill kick: a short warm flash, a vignette and a small zoom punch. Kills close together
+##     stack up.
 
 const BACKDROP_SHADER := preload("res://effects/backdrop.gdshader")
 const KILL_SHADER := preload("res://effects/kill_fx.gdshader")
@@ -18,7 +18,6 @@ var _kick: ShaderMaterial
 var _kick_rect: ColorRect
 var _clock := 0.0
 var _flash := 0.0
-var _split := 0.0
 var _vignette := 0.0
 var _screen_flash := 0.0
 var _combo := 0
@@ -39,7 +38,6 @@ func _ready() -> void:
 	for i in MAX_RIPPLES:
 		_ripples.append(Vector4.ZERO)
 	Music.kill.connect(_on_kill)
-	Music.beat.connect(_on_beat)
 	for node in get_tree().current_scene.find_children("*", "Node", true, false):
 		if node is TwoWorlds:
 			_two_worlds = node
@@ -50,9 +48,8 @@ func _process(delta: float) -> void:
 	var intensity := Music.intensity()
 	_clock += delta * (0.35 + 1.1 * intensity + 1.2 * Music.pulse * intensity)
 	_flash = maxf(0.0, _flash - delta * 2.6)
-	_split = maxf(0.0, _split - delta * 14.0)
 	_vignette = maxf(0.0, _vignette - delta * 1.6)
-	_screen_flash = maxf(0.0, _screen_flash - delta * 6.0)
+	_screen_flash = maxf(0.0, _screen_flash - delta * 0.9)
 	_combo_left -= delta
 	if _combo_left <= 0.0:
 		_combo = 0
@@ -73,10 +70,9 @@ func _process(delta: float) -> void:
 			_ripples[i] = r
 		packed.append(r)
 	_backdrop.set_shader_parameter("ripples", packed)
-	var kicking := _split > 0.05 or _vignette > 0.01 or _screen_flash > 0.01
+	var kicking := _vignette > 0.01 or _screen_flash > 0.01
 	_kick_rect.visible = kicking
 	if kicking:
-		_kick.set_shader_parameter("split", _split)
 		_kick.set_shader_parameter("vignette", _vignette)
 		_kick.set_shader_parameter("flash", _screen_flash)
 
@@ -88,18 +84,10 @@ func _on_kill(world_position: Vector2) -> void:
 	_combo_left = COMBO_TIME
 	var power := minf(1.0, 0.6 + 0.15 * _combo)
 	_flash = power
-	_split = 2.0 + minf(_combo, 4)
 	_vignette = minf(0.55, 0.25 + 0.08 * _combo)
-	_screen_flash = 0.12 + 0.04 * minf(_combo, 3)
-	_kick.set_shader_parameter("split_dir", Vector2.from_angle(randf() * TAU))
+	_screen_flash = 0.05 + 0.015 * minf(_combo, 3)
 	_add_ripple(get_viewport().get_canvas_transform() * world_position, power)
 	_punch(0.04 + 0.01 * minf(_combo, 4))
-
-
-func _on_beat(strong: bool) -> void:
-	# The loudest layers make the screen itself throb a little.
-	if Music.layer >= 3 and not (_two_worlds and _two_worlds.is_real()):
-		_split = maxf(_split, 1.0 if strong else 0.6)
 
 
 func _add_ripple(at: Vector2, strength: float) -> void:
