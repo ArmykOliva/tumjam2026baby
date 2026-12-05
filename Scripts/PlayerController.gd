@@ -39,6 +39,32 @@ const TOUCH_MASK := 4 | 8
 ## Two frames: the pot on the shoulder with the gun put away (reloading), the pot held up.
 @export var body_pot: Texture2D
 
+@export_group("Camera")
+@export var camera: Camera2D
+## Fixed distance of the camera centre from the player, as a fraction of the shorter side of
+## what the camera sees.
+@export_range(0.0, 0.5, 0.01) var max_look_fraction := 0.12
+## Radius around the player, as a multiple of the camera distance, inside which the camera only
+## changes sides when the cursor crosses the player on that axis. Keep it at 1 or more.
+@export_range(1.0, 3.0, 0.1) var look_hold_zone := 1.5
+## How fast the camera swings around the player. Higher = snappier.
+@export var look_smoothing := 10.0
+
+@export_group("Camera tilt")
+## Largest tilt in either direction, in degrees.
+@export_range(0.0, 15.0, 0.5) var max_tilt_degrees := 4.0
+## Seconds of continuous sideways movement to go from level to full tilt.
+@export_range(0.05, 3.0, 0.05) var tilt_time := 0.4
+## Seconds of vertical movement to go from full tilt back to level.
+@export_range(0.05, 5.0, 0.05) var tilt_return_time := 1.5
+## Higher = snappier, lower = floatier.
+@export var tilt_smoothing := 6.0
+
+var _tilt_target := 0.0  # radians, where the tilt is heading
+var _tilt := 0.0         # radians, the tilt right now
+
+var _look_dir := Vector2.RIGHT   # where the camera is heading
+var _look_angle := 0.0           # where it is right now
 
 var health: int
 var is_dead: bool = false
@@ -54,6 +80,15 @@ var _trail_wait: float = 0.0
 
 func _ready() -> void:
 	health = max_health
+	var to_mouse := get_global_mouse_position() - global_position
+	if not to_mouse.is_zero_approx():
+		_look_dir = to_mouse.normalized()
+	_look_angle = _look_dir.angle()
+
+func _process(delta: float) -> void:
+	if not is_dead:
+		update_camera(delta)
+		
 
 func _physics_process(delta: float) -> void:
 	if is_dead:
@@ -69,6 +104,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		handle_movement()
 	handle_rotation()
+	update_camera_tilt(delta)
 	move_and_slide()
 	handle_door_collisions(velocity, delta)
 	handle_pot()
@@ -260,7 +296,6 @@ func _leave_body() -> void:
 		corpse.self_modulate = Color(0.75, 0.5, 0.5)
 		body.add_child(corpse)
 
-	var camera := get_node_or_null("Camera2D") as Camera2D
 	if camera:
 		# It trails the player a little (smoothing), and moving it resets that: start it where the
 		# view is now, then glide onto the body.
@@ -271,6 +306,8 @@ func _leave_body() -> void:
 		var tween := camera.create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 		tween.tween_property(camera, "position", Vector2.ZERO, 0.6)
 		tween.tween_property(camera, "zoom", camera.zoom * 1.4, 0.8)
+		tween.tween_property(camera, "offset", Vector2.ZERO, 0.6)
+		tween.tween_property(camera, "global_rotation", 0.0, 0.8)
 
 
 ## A fading copy of the player left behind during a dash.
@@ -316,3 +353,48 @@ func handle_door_collisions(
 						intended_velocity,
 						delta
 					)
+
+func update_camera(delta: float) -> void:
+	var viewport_size := get_viewport_rect().size
+	var visible_size := viewport_size / camera.zoom
+	var radius := minf(visible_size.x, visible_size.y) * max_look_fraction
+
+	# Cursor relative to the screen centre, in world units. The camera can't change this.
+	var from_center := (get_viewport().get_mouse_position() - viewport_size * 0.5) / camera.zoom
+	# Cursor relative to the player, as it will be once the camera has settled on _look_dir.
+	var to_cursor := from_center + _look_dir * radius
+
+	if to_cursor.length() >= radius * look_hold_zone:
+		# Far from the player the angle is stable: follow the cursor.
+		_look_dir = to_cursor.normalized()
+	else:
+		# Near the player: keep the side, and mirror an axis only when the cursor crosses
+		# the player on that axis.
+		if to_cursor.x * _look_dir.x < 0.0:
+			_look_dir.x = -_look_dir.x
+		if to_cursor.y * _look_dir.y < 0.0:
+			_look_dir.y = -_look_dir.y
+
+	# Swing the angle, never the vector, so the camera stays on its orbit.
+	var weight := 1.0 - exp(-look_smoothing * delta)
+	_look_angle = lerp_angle(_look_angle, _look_dir.angle(), weight)
+	camera.offset = Vector2.from_angle(_look_angle) * radius
+
+func update_camera_tilt(delta: float) -> void:
+	# Intended movement, -1..1 per axis (also during a dash).
+	var move := -(get_real_velocity() / move_speed).limit_length(1.0)
+	var max_tilt := deg_to_rad(max_tilt_degrees)
+
+	# Godot rotates clockwise for positive angles: moving left (x < 0) turns the camera
+	# counter-clockwise, moving right turns it clockwise.
+	_tilt_target += move.x * (max_tilt / tilt_time) * delta
+	# Moving up or down slowly brings it back towards level.
+	_tilt_target = move_toward(_tilt_target, 0.0, absf(move.y) * (max_tilt / tilt_return_time) * delta)
+	_tilt_target = clampf(_tilt_target, -max_tilt, max_tilt)
+
+	# Ease the actual angle towards the target so the transitions have no corners.
+	_tilt = lerpf(_tilt, _tilt_target, 1.0 - exp(-tilt_smoothing * delta))
+
+	# The camera inherits the player's rotation, which is rewritten every tick to face the
+	# cursor. Setting the global rotation makes the tilt independent of that.
+	camera.global_rotation = _tilt
