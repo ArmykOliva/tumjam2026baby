@@ -26,6 +26,9 @@ var _case_angle := 0.0
 var _top_index := 0
 var _base_size := FALLBACK_SIZE
 
+## Off in the game's HUD: there the pistol's ammo drives it (shoot / reload / set_rounds).
+@export var handles_input := true
+
 func _ready() -> void:
 	var inner := _load_tex(INNER_PATH, _placeholder(FALLBACK_SIZE, Color(0.25, 0.25, 0.3)))
 	var outer := _load_tex(OUTER_PATH, _placeholder(FALLBACK_SIZE, Color(0.8, 0.8, 0.85, 0.4)))
@@ -89,6 +92,8 @@ func _ready() -> void:
 	add_child(outer_rect)
 
 func _unhandled_input(event: InputEvent) -> void:
+	if not handles_input:
+		return
 	if event is InputEventMouseButton \
 			and event.pressed \
 			and event.button_index == MOUSE_BUTTON_LEFT:
@@ -132,3 +137,12 @@ func _placeholder(size: Vector2, color: Color) -> Texture2D:
 	var img := Image.create(int(size.x), int(size.y), false, Image.FORMAT_RGBA8)
 	img.fill(color)
 	return ImageTexture.create_from_image(img)
+
+## Snap to a number of rounds left (no animation): spent chambers empty, the case turned to match.
+func set_rounds(rounds: int) -> void:
+	var spent := SLOTS - clampi(rounds, 0, SLOTS)
+	for i in range(SLOTS):
+		_bullets[i].modulate.a = 0.0 if i < spent else 1.0
+	_top_index = spent % SLOTS
+	_case_angle = -STEP_DEG * spent
+	_case.rotation = deg_to_rad(_case_angle)
