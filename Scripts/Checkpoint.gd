@@ -7,8 +7,8 @@ extends Node
 ##     (kills, harm), the music layer and the lights are as they were.
 ##   - A new game (the menu or the intro) or the restart after the ending starts from the beginning.
 
-const IDS := ["pickup_room", "after_penguins", "pigs_arrive", "smg_room", "patients_room",
-		"gallery", "pharmacy", "exit_near"]
+const IDS := ["pickup_room", "after_penguins", "pigs_arrive", "smg_room", "cafeteria", "storeroom",
+		"patients_room", "gallery", "pharmacy", "waiting_room", "exit_near"]
 ## GameManager state that a respawn must not bring back.
 const SKIP_GAME_VARS := ["is_game_over", "game_over_reason", "ending", "debug_harm"]
 
@@ -153,6 +153,10 @@ func save(id: String) -> void:
 		game[name] = GameManager.get(name)
 	data["game"] = game
 	data["music_layer"] = Music.layer
+	# the story beats that have played (so a respawn doesn't play them again)
+	var story := get_node_or_null("/root/Story")
+	if story:
+		data["story_fired"] = (story.get("_fired") as Dictionary).duplicate()
 
 	for body in old_bodies:
 		if is_instance_valid(body):
@@ -239,6 +243,17 @@ func _restore(scene: Node) -> void:
 	Music.set("_kills_seen", Music.call("_kill_count"))
 	Music.set("_pending_flashes", 0)
 	Music.set_layer(int(saved.get("music_layer", -1)))
+
+	# the story: beats already played stay played, the pickup moment and the reactions to old
+	# kills don't come again
+	var story := get_node_or_null("/root/Story")
+	if story:
+		var fired: Dictionary = (story.get("_fired") as Dictionary)
+		fired.merge(saved.get("story_fired", {}), true)
+		story.set("_had_pot", player.has_had_pot)
+		var patients = GameManager.get("patients_killed")
+		if patients is int:
+			story.set("_patients_seen", patients)
 
 	# the lights: on at once if he had the pot (no dark start, no wave)
 	if player.has_had_pot:

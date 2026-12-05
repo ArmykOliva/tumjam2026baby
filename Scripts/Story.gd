@@ -143,6 +143,14 @@ func trigger(id: String) -> bool:
 			whisper("take it. they deserve it", "edge", false, 1.5)
 		"patients_room":
 			whisper("they want it too", "edge")
+		"cafeteria":
+			whisper("they're hungry", "edge")
+			whisper("let them have it", "player", false, 1.4)
+		"storeroom":
+			whisper("close now. closer", "edge")
+		"waiting_room":
+			whisper("nearly out", "edge")
+			whisper("look up", "player", false, 1.6)
 		"gallery":
 			whisper("they're waiting at the end", "edge")
 			whisper("keep your head down", "player", false, 1.4)
