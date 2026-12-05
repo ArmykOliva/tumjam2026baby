@@ -1,11 +1,11 @@
-// The kick on the whole screen when someone dies: a short warm flash and a warm vignette. Drawn over the level, under the HUD (effects/level_fx.gd).
+// The kick on the whole screen when someone dies: a faint warm flash and the edges pulsing dark red. Drawn over the level, under the HUD (effects/level_fx.gd).
 shader_type canvas_item;
 
 uniform sampler2D screen_tex : hint_screen_texture, filter_nearest;
 uniform float flash : hint_range(0.0, 1.0) = 0.0;
 uniform vec3 flash_col : source_color = vec3(1.0, 0.86, 0.55);
 uniform float vignette : hint_range(0.0, 1.0) = 0.0;
-uniform vec3 vignette_col : source_color = vec3(0.85, 0.32, 0.08);
+uniform vec3 vignette_col : source_color = vec3(0.28, 0.03, 0.04);
 
 void fragment() {
 	vec2 uv = SCREEN_UV;
