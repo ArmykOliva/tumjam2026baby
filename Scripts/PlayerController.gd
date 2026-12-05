@@ -366,6 +366,9 @@ func punch() -> void:
 		if blood and target is Node2D:
 			blood.hit(target, (target as Node2D).global_position, Vector2.from_angle(rotation), melee_damage)
 		target.take_damage(melee_damage)
+		# Hitting someone starts the fight (Daniel's fix: punches didn't).
+		if target is Enemy or target is Patient:
+			GameManager.start_combat()
 	var body := Gore.body_in_reach(self, global_position, rotation, melee_reach + Gore.BODY_RADIUS, arc)
 	if body:
 		Gore.punch_body(body, Vector2.from_angle(rotation))

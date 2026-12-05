@@ -22,6 +22,18 @@ var has_navigation_target: bool = false
 @export var attack_range: float = 250.0
 @export var max_health: int = 3
 
+@export_group("Patrol")
+## A node whose Marker2D children are the waypoints, walked in order and looped, before the fight.
+@export var patrol_route: Node2D
+@export var patrol_speed: float = 80.0
+## How long to stand at each waypoint.
+@export var patrol_wait_time: float = 1.0
+@export var waypoint_threshold: float = 4.0
+
+var patrol_points: Array[Marker2D] = []
+var patrol_index: int = 0
+var patrol_wait_remaining: float = 0.0
+
 @onready var pistol: Pistol = $Pistol
 @onready var raycast: RayCast2D = $RayCast2D
 
@@ -40,6 +52,11 @@ func _ready() -> void:
 
 	if GameManager.is_combat_active:
 		_on_combat_started()
+
+	if patrol_route != null:
+		for child in patrol_route.get_children():
+			if child is Marker2D:
+				patrol_points.append(child)
 
 
 func _physics_process(delta: float) -> void:
@@ -78,17 +95,46 @@ func _physics_process(delta: float) -> void:
 
 
 func handle_idle() -> void:
-	velocity = Vector2.ZERO
-
 	if can_see_player():
+		velocity = Vector2.ZERO
+		has_navigation_target = false
 		current_state = State.CHASE
-		
-		
+		return
+
+	handle_patrol(get_physics_process_delta_time())
+
+
 func handle_peaceful() -> void:
-	velocity = Vector2.ZERO
-	# Once the player has the pot, they aim at him and wait for the first shot.
+	# Once the player has the pot, they stop, aim at him and wait for the first shot.
 	if (player as PlayerController).carried_pot and can_see_player():
+		velocity = Vector2.ZERO
+		has_navigation_target = false
 		look_at(player.global_position)
+		return
+	handle_patrol(get_physics_process_delta_time())
+
+
+## Walks the patrol route (Daniel's patrols): waypoint to waypoint, waiting a moment at each.
+## Without a route the enemy stands still.
+func handle_patrol(delta: float) -> void:
+	if patrol_points.is_empty():
+		velocity = Vector2.ZERO
+		return
+
+	if patrol_wait_remaining > 0.0:
+		patrol_wait_remaining -= delta
+		velocity = Vector2.ZERO
+		return
+
+	var target := patrol_points[patrol_index].global_position
+	if global_position.distance_to(target) <= waypoint_threshold:
+		patrol_index = (patrol_index + 1) % patrol_points.size()
+		patrol_wait_remaining = patrol_wait_time
+		has_navigation_target = false
+		velocity = Vector2.ZERO
+		return
+
+	navigate_to(target, patrol_speed, delta)
 
 
 ## The pot is raised and this enemy is near the player: hold fire, come at him and surround him.
