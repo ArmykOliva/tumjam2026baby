@@ -56,6 +56,11 @@ const SPLASH_RING_TIME := 0.4
 const BLOCK_FLASH_TIME := 0.12
 const HONEY := Color(1.0, 0.72, 0.2)
 const HONEY_LIGHT := Color(1.0, 0.7, 0.28)
+## The pot's glow (a warm light on it): its energy with no honey left and with all of it, and
+## its reach (px).
+const GLOW_EMPTY := 0.12
+const GLOW_FULL := 1.15
+const GLOW_REACH := 46.0
 
 @export var max_hp: int = 10
 @export var splash_radius: float = 48.0
@@ -113,6 +118,10 @@ var _exit_direction: Vector2 = Vector2.ZERO
 var _exit_checked_at: int = -1000
 var _circle: CircleShape2D
 var _shield: Shield
+var _glow: PointLight2D
+## Seconds of sputtering left (after a blocked bullet), and the flare (1 = a burst, fading).
+var _glow_flicker: float = 0.0
+var _glow_flare: float = 0.0
 
 @onready var sprite: Sprite2D = $Sprite2D
 
@@ -145,6 +154,7 @@ func _ready() -> void:
 	shape.shape = circle
 	_shield.add_child(shape)
 	add_child(_shield)
+	_make_glow()
 
 
 ## The pot in the current level, or null.
@@ -168,6 +178,7 @@ func _physics_process(delta: float) -> void:
 			_fly(delta)
 	_update_shield()
 	_update_sprite(delta)
+	_update_glow(delta)
 	if _splash_left > 0.0:
 		_splash_left -= delta
 		queue_redraw()
@@ -572,6 +583,47 @@ func _update_sprite(delta: float) -> void:
 		sprite.modulate = Color(1.0 + 3.0 * t, 1.0 + 3.0 * t, 1.0 + 3.0 * t, t)
 	else:
 		sprite.modulate = Color.WHITE
+
+
+## The glow: a warm light on the pot, as bright as the honey left in it. It sputters when the
+## raised pot stops a bullet and flares up when it's thrown and when it bursts.
+func _make_glow() -> void:
+	var gradient := Gradient.new()
+	gradient.offsets = PackedFloat32Array([0.0, 0.25, 1.0])
+	gradient.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0.6), Color(1, 1, 1, 0)])
+	var texture := GradientTexture2D.new()
+	texture.gradient = gradient
+	texture.width = 64
+	texture.height = 64
+	texture.fill = GradientTexture2D.FILL_RADIAL
+	texture.fill_from = Vector2(0.5, 0.5)
+	texture.fill_to = Vector2(1.0, 0.5)
+	_glow = PointLight2D.new()
+	_glow.name = "Glow"
+	_glow.texture = texture
+	_glow.texture_scale = GLOW_REACH * 2.0 / 64.0
+	_glow.color = HONEY_LIGHT
+	_glow.shadow_enabled = true
+	_glow.shadow_filter = Light2D.SHADOW_FILTER_PCF5
+	_glow.height = 20.0
+	add_child(_glow)
+	blocked.connect(func() -> void: _glow_flicker = 0.3)
+	thrown.connect(func() -> void: _glow_flare = maxf(_glow_flare, 0.5))
+	splashed.connect(func(_at: Vector2, _killed: int) -> void: _glow_flare = 1.0)
+
+
+func _update_glow(delta: float) -> void:
+	_glow_flicker = maxf(0.0, _glow_flicker - delta)
+	_glow_flare = maxf(0.0, _glow_flare - delta * 2.5)
+	var honey := clampf(float(hp) / max_hp, 0.0, 1.0)
+	var energy := lerpf(GLOW_EMPTY, GLOW_FULL, honey)
+	if _glow_flicker > 0.0:
+		energy *= randf_range(0.1, 1.2)
+	energy += 1.6 * _glow_flare
+	_glow.energy = energy
+	# The light is a child: undo the pot's own scale so the reach stays the same.
+	var reach := GLOW_REACH * (1.0 + 0.8 * _glow_flare)
+	_glow.texture_scale = reach * 2.0 / 64.0 / maxf(0.1, absf(scale.x))
 
 
 ## A quick squash and wobble back, harder for a harder hit (0..1).
