@@ -88,7 +88,7 @@ position = Vector2(144, 192)
 position = Vector2(208, 0)
 
 [node name="Player" parent="." unique_id=1830762025 instance=ExtResource("3_m2sqd")]
-move_speed = 200.0
+move_speed = 100.0
 
 [node name="TwoWorlds" type="Node" parent="." unique_id=1242238042]
 script = ExtResource("6_ivjb3")

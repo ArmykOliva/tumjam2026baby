@@ -6,15 +6,10 @@
 
 [node name="Pistol" type="Node2D" unique_id=56505605]
 script = ExtResource("1_n8kc8")
-damage = null
-fire_cooldown = null
-magazine_size = null
-reload_time = null
 bullet_scene = ExtResource("2_awtjx")
 
 [node name="Sprite2D" type="Sprite2D" parent="." unique_id=1446898974]
-scale = Vector2(0.2, 0.2)
 texture = ExtResource("1_1e1q2")
 
 [node name="Muzzle" type="Marker2D" parent="." unique_id=2124988223]
-position = Vector2(13, 0)
+position = Vector2(64, 0)
