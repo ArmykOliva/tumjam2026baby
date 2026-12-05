@@ -88,6 +88,11 @@ func set_hp(hp: int, max_hp: int) -> void:
 		_hp += 1
 
 
+## The next set_hp() shows the health as it is, no animation (a level loading, a checkpoint).
+func snap() -> void:
+	_hp = -1
+
+
 func _lose(i: int) -> void:
 	var chunk := _chunks[i]
 	var flash := _flashes[i]
