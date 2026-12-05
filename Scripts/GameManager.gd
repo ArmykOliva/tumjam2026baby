@@ -6,6 +6,8 @@ signal game_over_started
 var is_combat_active: bool = false
 ## True once the player has died, until the level restarts.
 var is_game_over: bool = false
+## Why the run ended: "shot", or "captured" (caught holding the pot up).
+var game_over_reason: String = ""
 
 
 func _ready() -> void:
@@ -22,11 +24,12 @@ func start_combat() -> void:
 
 
 ## The player died. Enter restarts the level from here.
-func game_over() -> void:
+func game_over(reason: String = "shot") -> void:
 	if is_game_over:
 		return
 
 	is_game_over = true
+	game_over_reason = reason
 	game_over_started.emit()
 
 
@@ -35,6 +38,7 @@ func game_over() -> void:
 func restart() -> void:
 	is_combat_active = false
 	is_game_over = false
+	game_over_reason = ""
 	get_tree().paused = false
 	get_tree().reload_current_scene()
 
