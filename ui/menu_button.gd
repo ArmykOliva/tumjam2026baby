@@ -1,4 +1,4 @@
-class_name MenuButton
+class_name PixelMenuButton
 extends Control
 
 ## A menu button assembled from ui/button_corner.png + ui/button_wall.png,
