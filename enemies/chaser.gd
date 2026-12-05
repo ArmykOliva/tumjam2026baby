@@ -48,7 +48,10 @@ func _physics_process(delta: float) -> void:
 	else:
 		sees_player = can_see(player.global_position)
 		seen_for = seen_for + delta if sees_player else 0.0
-		if state == State.PEACEFUL:
+		var pot := Honeypot.find(get_tree())
+		if pot and pot.is_raised:
+			_surround(delta, pot)
+		elif state == State.PEACEFUL:
 			_peaceful(delta)
 		else:
 			_hostile(delta)
@@ -56,11 +59,25 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 
 
-## Before the fight: stand still and keep an eye on the player.
+## Before the fight: stand still and keep an eye on the player. Once the player has the pot,
+## aim at them and wait for the first shot.
 func _peaceful(delta: float) -> void:
 	velocity = Vector2.ZERO
 	if sees_player:
-		turn_toward(player.global_position, delta, turn_speed * 0.3)
+		var speed := turn_speed if player.carried_pot else turn_speed * 0.3
+		turn_toward(player.global_position, delta, speed)
+
+
+## The player raised the pot: hold fire and take a spot around them, blocking the way out.
+func _surround(delta: float, pot: Honeypot) -> void:
+	_on_hold_fire()
+	var spot := pot.surround_point(self)
+	if global_position.distance_to(spot) > 6.0:
+		move_to(spot)
+		velocity *= 1.3
+	else:
+		hold_still()
+	turn_toward(player.global_position, delta)
 
 
 ## Override in each enemy type.
@@ -70,6 +87,11 @@ func _hostile(_delta: float) -> void:
 
 ## Override to clean up (for example hide the sniper laser) when there is nobody to fight.
 func _on_no_target() -> void:
+	pass
+
+
+## Override to stop an attack in progress (for example the sniper's aim) when told to hold fire.
+func _on_hold_fire() -> void:
 	pass
 
 
@@ -108,9 +130,24 @@ func die() -> void:
 	if _flash_tween and _flash_tween.is_valid():
 		_flash_tween.kill()
 	sprite.modulate = Color(0.25, 0.25, 0.25)
+	sprite.self_modulate = Color.WHITE
 	weapon.queue_free()
 	_on_died()
 	died.emit(self)
+
+
+## The pot is raised for too long: jump onto the player.
+func jump_at(target: Vector2) -> void:
+	set_physics_process(false)
+	_on_hold_fire()
+	var stop := target - global_position.direction_to(target) * 9.0
+	var tween := create_tween()
+	tween.tween_property(self, "global_position", stop, 0.2).set_ease(Tween.EASE_OUT)
+
+
+## Tints the Chaser while the pot's splash would hit it.
+func set_targeted(targeted: bool) -> void:
+	sprite.self_modulate = Color(1.0, 0.8, 0.3) if targeted else Color.WHITE
 
 
 ## True if no wall is between this Chaser and the target, and the target is in sight range.

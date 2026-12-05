@@ -118,5 +118,11 @@ func _on_no_target() -> void:
 	phase = Phase.SEEK
 
 
+func _on_hold_fire() -> void:
+	laser.visible = false
+	if phase == Phase.AIM:
+		phase = Phase.SEEK
+
+
 func _on_died() -> void:
 	laser.visible = false

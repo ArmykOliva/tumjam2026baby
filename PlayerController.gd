@@ -16,6 +16,10 @@ signal died
 
 var hp: int
 var is_dead: bool = false
+## "shot" or "captured" once the player is dead.
+var death_reason: String = ""
+## The honeypot while the player carries it, otherwise null. Set by the Honeypot.
+var carried_pot: Honeypot = null
 var recovery_left: float = 0.0
 var _flash_tween: Tween
 
@@ -31,6 +35,7 @@ func _physics_process(delta: float) -> void:
 	handle_movement()
 	handle_rotation()
 	move_and_slide()
+	handle_pot()
 	handle_attack()
 
 
@@ -49,11 +54,25 @@ func handle_rotation() -> void:
 	look_at(get_global_mouse_position())
 
 
+## Hold RMB to raise the pot. While it is raised the gun is put away.
+func handle_pot() -> void:
+	if carried_pot:
+		carried_pot.set_raised(Input.is_action_pressed("RaisePot"))
+	pistol.visible = not is_pot_raised()
+
+
+func is_pot_raised() -> bool:
+	return carried_pot != null and carried_pot.is_raised
+
+
 func handle_attack() -> void:
 	if Input.is_action_just_pressed("Shoot"):
-		pistol.shoot()
+		if is_pot_raised():
+			carried_pot.throw_to(get_global_mouse_position())
+		else:
+			pistol.shoot()
 
-	if Input.is_action_just_pressed("Reload"):
+	if Input.is_action_just_pressed("Reload") and not is_pot_raised():
 		pistol.reload()
 
 
@@ -68,7 +87,7 @@ func take_damage(amount: int) -> void:
 	_flash(Color(1.0, 0.3, 0.3))
 
 	if hp == 0:
-		die()
+		die("shot")
 
 
 ## Called by the medkit.
@@ -81,8 +100,11 @@ func heal(amount: int) -> void:
 	_flash(Color(0.4, 1.0, 0.4))
 
 
-func die() -> void:
+func die(reason: String = "shot") -> void:
+	if is_dead:
+		return
 	is_dead = true
+	death_reason = reason
 	velocity = Vector2.ZERO
 	set_physics_process(false)
 	if _flash_tween and _flash_tween.is_valid():

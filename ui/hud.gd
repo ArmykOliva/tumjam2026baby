@@ -1,6 +1,7 @@
 extends CanvasLayer
 ## Placeholder HUD: HP, ammo, how many Chasers are left, and a message in the middle.
-## Reads the player every frame, so it needs no wiring. Drop hud.tscn into any level.
+## Reads the player and the pot every frame, so it needs no wiring. Drop hud.tscn into any level.
+## The pot's HP is hidden on purpose (design doc), so it is not shown.
 
 @onready var stats: Label = $Stats
 @onready var message: Label = $Message
@@ -12,6 +13,7 @@ func _process(_delta: float) -> void:
 	var player := get_tree().get_first_node_in_group("player") as PlayerController
 	if player == null:
 		return
+	var pot := Honeypot.find(get_tree())
 
 	var chasers := get_tree().get_nodes_in_group("chasers")
 	if _chasers_at_start < 0:
@@ -21,11 +23,23 @@ func _process(_delta: float) -> void:
 	var ammo := "reloading..." if pistol.is_reloading else "%d / %d" % [pistol.ammo, pistol.magazine_size]
 	stats.text = "HP  %d / %d\nAmmo  %s\nChasers  %d" % [player.hp, player.max_hp, ammo, chasers.size()]
 
+	message.text = _message(player, pot, chasers)
+
+
+func _message(player: PlayerController, pot: Honeypot, chasers: Array[Node]) -> String:
 	if player.is_dead:
-		message.text = "You died"
-	elif _chasers_at_start > 0 and chasers.is_empty():
-		message.text = "Room cleared\nEnter to restart"
-	elif chasers.size() > 0 and chasers.all(func(c: Chaser) -> bool: return c.state == Chaser.State.PEACEFUL):
-		message.text = "They wait until you shoot"
-	else:
-		message.text = ""
+		return "Captured" if player.death_reason == "captured" else "You died"
+	if pot and pot.is_warning():
+		return "They're about to jump you. Lower the pot!  %.1f" % pot.time_to_capture()
+	if _chasers_at_start > 0 and chasers.is_empty():
+		return "Room cleared\nEnter to restart"
+	if pot and pot.pot_state == Honeypot.PotState.GROUND and pot.throws == 0 and player.carried_pot == null:
+		return "Pick up the pot"
+	var peaceful := chasers.size() > 0 and chasers.all(
+		func(c: Chaser) -> bool: return c.state == Chaser.State.PEACEFUL)
+	if peaceful:
+		return "They wait until you shoot"
+	# The hold-and-throw hint comes after the first shot (design doc, Basic run).
+	if player.carried_pot and not pot.was_raised_once:
+		return "Hold RMB to raise the pot, LMB to throw it"
+	return ""
