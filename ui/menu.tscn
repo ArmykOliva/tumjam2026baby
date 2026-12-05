@@ -3,16 +3,7 @@
 [ext_resource type="Script" uid="uid://b7menuscne01c" path="res://ui/menu.gd" id="1_menu"]
 [ext_resource type="Texture2D" uid="uid://b2f0buf000ehs" path="res://ui/GameLogo.png" id="2_4c782"]
 [ext_resource type="Script" uid="uid://b7pxllbl001a" path="res://ui/pixel_label.gd" id="2_pxl"]
-
-[sub_resource type="Gradient" id="Gradient_bg"]
-offsets = PackedFloat32Array(0, 0.55, 1)
-colors = PackedColorArray(0.05, 0.025, 0.09, 1, 0.19, 0.055, 0.17, 1, 0.5, 0.2, 0.09, 1)
-
-[sub_resource type="GradientTexture2D" id="GradientTexture2D_bg"]
-gradient = SubResource("Gradient_bg")
-width = 16
-height = 256
-fill_to = Vector2(0, 1)
+[ext_resource type="Script" path="res://ui/menu_backdrop.gd" id="3_void"]
 
 [node name="Menu" type="CanvasLayer" unique_id=808831406]
 script = ExtResource("1_menu")
@@ -26,7 +17,7 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="Background" type="TextureRect" parent="MenuRoot" unique_id=1403085041]
+[node name="Background" type="ColorRect" parent="MenuRoot" unique_id=1403085041]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -34,9 +25,8 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-texture = SubResource("GradientTexture2D_bg")
-expand_mode = 1
-stretch_mode = 0
+color = Color(0.09, 0.04, 0.1, 1)
+script = ExtResource("3_void")
 
 [node name="Logo" type="TextureRect" parent="MenuRoot" unique_id=425708657]
 custom_minimum_size = Vector2(320, 160)
