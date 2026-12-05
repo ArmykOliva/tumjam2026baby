@@ -4,9 +4,9 @@ extends Node2D
 ## Pauses the game, hides the live player, enemies, pot and bullets, and draws stand-ins that
 ## follow the recording instead.
 ##
-## Placeholder real-world look until there is art for it: the level switches to its real
-## textures (TwoWorlds, if the level has one), the pot is shown as what it really is, and the
-## enemies are tinted as guards.
+## The level switches to its real textures (TwoWorlds, if the level has one), the pot is shown
+## as what it really is, a baby, hurt step by step as it was used (the harm recorded with each
+## frame, ui/ending/ending_reveal.gd), and the enemies are tinted as guards.
 
 signal finished
 
@@ -84,9 +84,8 @@ func _build_stand_ins() -> void:
 	for look in recorder.enemy_looks:
 		_enemies.append(_stand_in(look, GUARD_TINT))
 
-	var pot := Honeypot.find(get_tree())
 	_baby = Sprite2D.new()
-	_baby.texture = pot.real_texture if pot and pot.real_texture else null
+	_baby.texture = EndingReveal.baby_texture(GameManager.harm)
 	_baby.z_index = 2
 	add_child(_baby)
 
@@ -209,6 +208,12 @@ func _show(t: float) -> void:
 		_baby.global_position = (pot_a[0] as Vector2).lerp(pot_b[0], w)
 		_baby.global_rotation = lerp_angle(pot_a[1], pot_b[1], w)
 		_baby.scale = Vector2.ONE * (CARRIED_SCALE if carried else lerpf(pot_a[2], pot_b[2], w))
+		# She gets hurt as the run goes on; from the escape on she is as the reveal showed her.
+		var escaped: bool = GameManager.game_over_reason == "escaped"
+		var harm: int = pot_a[4] if pot_a.size() > 4 else GameManager.harm
+		if escaped and recorder.escape_time >= 0.0 and t >= recorder.escape_time:
+			harm = GameManager.harm
+		_baby.texture = EndingReveal.baby_texture(mini(harm, GameManager.harm) if escaped else harm)
 
 	for k in _enemies.size():
 		var sprite := _enemies[k]
