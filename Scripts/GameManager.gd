@@ -3,6 +3,8 @@ extends Node
 signal combat_started
 signal game_over_started
 signal escaped(ending: String)
+## An enemy died (the replay records it before it's freed).
+signal enemy_died(enemy: Enemy)
 
 var is_combat_active: bool = false
 ## True once the player has died, until the level restarts.
@@ -50,8 +52,20 @@ func escape(the_ending: String) -> void:
 	escaped.emit(ending)
 
 
-func enemy_killed() -> void:
+func enemy_killed(enemy: Enemy) -> void:
 	enemies_killed += 1
+	enemy_died.emit(enemy)
+
+
+## Placeholder text for the endings (design doc, Endings). The HUD and the replay show it.
+func ending_text(the_ending: String) -> String:
+	match the_ending:
+		"secret":
+			return "Secret ending\nYou walked out without firing a shot"
+		"bad":
+			return "You escaped\nThe illusion falls away. The baby didn't make it"
+		_:
+			return "You escaped\nThe illusion falls away. The baby is alive"
 
 
 ## Reloads the current level from the start. This node lives on between scenes, so its own

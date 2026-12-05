@@ -161,7 +161,7 @@ func take_damage(damage: int) -> void:
 
 func die() -> void:
 	current_state = State.DEAD
-	GameManager.enemy_killed()  # the secret ending needs nobody dead
+	GameManager.enemy_killed(self)  # the secret ending needs nobody dead; the replay records it
 	velocity = Vector2.ZERO
 	queue_free()
 	
