@@ -52,13 +52,13 @@ func _ready() -> void:
 
 func _load_textures() -> void:
 	# Real art wins; otherwise a generated placeholder keeps the UI visible.
-	decor.texture = _load_tex("res://dialogue/Dialogue_decor.png", _placeholder_tex(Vector2i(64, 16), "bar"))
-	tile_left.texture = _load_tex("res://dialogue/Dialogue_tile.png", _placeholder_tex(Vector2i(16, 16), "tile"))
-	tile_right.texture = _load_tex("res://dialogue/Dialogue_tile.png", _placeholder_tex(Vector2i(16, 16), "tile"))
+	decor.texture = _load_tex("res://ui/Dialogue_decor.png", _placeholder_tex(Vector2i(64, 16), "bar"))
+	tile_left.texture = _load_tex("res://ui/Dialogue_tile.png", _placeholder_tex(Vector2i(16, 16), "tile"))
+	tile_right.texture = _load_tex("res://ui/Dialogue_tile.png", _placeholder_tex(Vector2i(16, 16), "tile"))
 	tile_left.stretch_mode = TextureRect.STRETCH_TILE
 	tile_right.stretch_mode = TextureRect.STRETCH_TILE
-	continue_icon.texture = _load_tex("res://dialogue/dialogue_continue.png", _placeholder_tex(Vector2i(16, 16), "down"))
-	start_icon.texture = _load_tex("res://dialogue/dialogue_start.png", _placeholder_tex(Vector2i(16, 16), "right"))
+	continue_icon.texture = _load_tex("res://ui/dialogue_continue.png", _placeholder_tex(Vector2i(16, 16), "down"))
+	start_icon.texture = _load_tex("res://ui/dialogue_start.png", _placeholder_tex(Vector2i(16, 16), "right"))
 
 func _load_tex(path: String, placeholder: Texture2D) -> Texture2D:
 	if ResourceLoader.exists(path):
