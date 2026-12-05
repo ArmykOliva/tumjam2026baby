@@ -1,69 +1,100 @@
 class_name ReplayPlayer
 extends Node2D
-## Plays the best moments of the run as they happened in the real world (design doc, Endings).
-## Pauses the game, hides the live player, enemies, pot and bullets, and draws stand-ins that
-## follow the recording instead.
+## Plays the worst of the run as it really happened (design doc, Endings): the moments
+## RunRecorder.best_moments() picks (patients killed, the dead beaten, the baby thrown or held up as
+## a shield, multi-kills...), in the order they happened, always ending with the escape.
 ##
-## The level switches to its real textures (TwoWorlds, if the level has one), the pot is shown
-## as what it really is, a baby, hurt step by step as it was used (the harm recorded with each
-## frame, ui/ending/ending_reveal.gd), and the enemies are tinted as guards.
+## Everything as it really was: the level in the real world (TwoWorlds) under the cold real-world
+## light (RealGrade); the police, SWAT, the marksman, the doctors and the mothers as the people they
+## were, walking and running with their own legs; the baby as hurt as she was by then. When someone
+## dies, blood sprays out along the shot, a pool grows under them, and they drop as their human dead
+## drawing where they fell, with a small tag saying who they were. Punched bodies burst (Gore). The
+## replay has its own blood (a second BloodSystem) and its own bodies, set to how things were when
+## each moment starts. The worst moment plays in slow motion. A short cold caption says what it was.
+## Music plays the ending theme while it runs (it starts when a ReplayPlayer enters the tree).
 
 signal finished
 
-## Playback speed. A bit slower than the game, so the player can follow.
-const SPEED := 0.8
-const GUARD_TINT := Color(0.55, 0.7, 1.0)
-## The dead in the replay: the person they were, darkened and bloodied.
-const DEAD_TINT := Color(0.55, 0.3, 0.3)
-const KILL_COLOR := Color(1.0, 0.25, 0.25)
-const SPLASH_COLOR := Color(1.0, 0.95, 0.85)
-## The pot's size while carried (it is drawn at this size on the player's shoulder).
+## Playback speed: a bit slower than the game.
+const SPEED := 0.85
+## The worst moment slows down to this around what he did.
+const SLOW := 0.3
+const SLOW_BEFORE := 0.5
+const SLOW_AFTER := 1.2
+## The baby's size while he carries her.
 const CARRIED_SCALE := 0.6
+const ZOOM := Vector2(1.3, 1.3)
+const ZOOM_WORST := Vector2(1.9, 1.9)
+const TEXT_COLOR := Color(0.93, 0.94, 0.96)
+const TAG_COLOR := Color(0.8, 0.82, 0.86)
+const BAR := 26.0
+const BLOOD_SCENE := preload("res://effects/blood_system.tscn")
+## Legs sheets are grids of 64 px frames.
+const LEG_FRAME := 64
 
-var recorder: RunRecorder
-var moments: Array[Vector2] = []
+var moments: Array = []
 
 var _moment: int = -1
+var _m: Dictionary = {}
+var _life: RunRecorder.Life
 var _t: float = 0.0
-var _player: Sprite2D
+var _player: Node2D
+var _player_body: Sprite2D
+var _player_legs: Sprite2D
 var _baby: Sprite2D
-var _enemies: Array[Sprite2D] = []
+var _actors: Dictionary = {}  # actor index -> [root, legs, body]
+var _flash: Dictionary = {}  # actor index -> seconds of white left (-1: the baby)
+var _corpses: Dictionary = {}  # "life:actor" -> Sprite2D
+var _floor: Node2D
+var _blood: BloodSystem
+var _live_blood: BloodSystem
 var _camera: Camera2D
-var _title: Label
-var _counter: Label
-var _hint: Label
+var _layer: CanvasLayer
 var _fade: ColorRect
+var _title: PixelLabel
+var _caption: PixelLabel
+var _clock: PixelLabel
+var _hint: PixelLabel
+var _tags: Array = []  # [PixelLabel, world position]
 var _bullets: Array = []
-var _rings: Array[Dictionary] = []  # {pos, age, color, radius}
+var _next_event: int = 0
+var _caption_shown: bool = false
 var _done: bool = false
 
 
-func start(run_recorder: RunRecorder) -> void:
-	recorder = run_recorder
-	moments = recorder.best_moments()
+func start(_recorder: RunRecorder = null) -> void:
+	moments = RunRecorder.best_moments()
+	print("Replay: %d moments" % moments.size())
+	for m in moments:
+		print("  life %d  %.1f-%.1f s  score %.1f%s%s  \"%s\"" % [(m.life as RunRecorder.Life).index,
+			m.start, m.end, m.score, "  WORST (slow)" if m.worst else "", "  ESCAPE" if m.escape else "",
+			String(m.caption).replace("\n", " ")])
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	z_index = 5
 	get_tree().paused = true
 
 	_hide_live_world()
 	_switch_to_real_world()
-	_build_stand_ins()
+	_build_world()
 	_build_overlay()
 	_next_moment()
 
 
 ## Shows text over the replay once it has finished (the ending text, for example).
 func show_text(text: String) -> void:
-	_title.text = text
-	_counter.text = ""
+	_caption.text = text
+	_caption.modulate.a = 1.0
+	_place_caption()
+	_title.text = ""
 	_hint.text = ""
 
 
 func _hide_live_world() -> void:
 	var tree := get_tree()
-	for group in ["player", "honeypot", "bullets", "enemies"]:
+	for group in ["player", "honeypot", "bullets", "enemies", Patient.GROUP, "bodies", "gibs"]:
 		for node in tree.get_nodes_in_group(group):
-			(node as CanvasItem).visible = false
+			if node is CanvasItem:
+				(node as CanvasItem).visible = false
 	var level := tree.current_scene
 	for node in level.find_children("PlayerBody", "Node2D", true, false):
 		(node as CanvasItem).visible = false
@@ -71,6 +102,11 @@ func _hide_live_world() -> void:
 		node.queue_free()
 	for node in level.find_children("*", "CanvasLayer", true, false):
 		(node as CanvasLayer).visible = false
+	# The level's blood is the end of the run; the replay paints its own as it goes.
+	_live_blood = BloodSystem.find(self)
+	if _live_blood:
+		_live_blood.visible = false
+		_live_blood.remove_from_group(BloodSystem.GROUP)
 
 
 func _switch_to_real_world() -> void:
@@ -78,109 +114,281 @@ func _switch_to_real_world() -> void:
 		(node as TwoWorlds).set_state(1.0)
 
 
-func _build_stand_ins() -> void:
-	_player = Sprite2D.new()
+func _build_world() -> void:
+	var parent: Node = _live_blood.get_parent() if _live_blood else get_tree().current_scene
+	_blood = BLOOD_SCENE.instantiate() as BloodSystem
+	_blood.name = "ReplayBlood"
+	_blood.debug_keys = false
+	_blood.process_mode = Node.PROCESS_MODE_ALWAYS
+	parent.add_child(_blood)
+	if _live_blood:
+		parent.move_child(_blood, _live_blood.get_index() + 1)
+	# the bodies lie on the floor: above the blood, under the walls
+	_floor = Node2D.new()
+	_floor.name = "ReplayBodies"
+	_floor.process_mode = Node.PROCESS_MODE_ALWAYS
+	parent.add_child(_floor)
+	parent.move_child(_floor, _blood.get_index() + 1)
+
+	_player = Node2D.new()
 	_player.z_index = 1
-	_player.visible = false
 	add_child(_player)
-	for look in recorder.enemy_looks:
-		_enemies.append(_stand_in(look, Color.WHITE))  # people, not tinted guards
+	_player_legs = _sprite(_player)
+	_player_body = _sprite(_player)
 
 	_baby = Sprite2D.new()
-	_baby.texture = EndingReveal.baby_texture(GameManager.harm)
 	_baby.z_index = 2
 	add_child(_baby)
 
 	_camera = Camera2D.new()
 	_camera.process_callback = Camera2D.CAMERA2D_PROCESS_IDLE
+	_camera.zoom = ZOOM
 	add_child(_camera)
 	_camera.make_current()
 
 
-func _stand_in(look: Dictionary, tint: Color) -> Sprite2D:
+func _sprite(parent: Node) -> Sprite2D:
 	var sprite := Sprite2D.new()
-	# the real world: the human each one really was (CharacterLook.real_world_swaps)
-	sprite.texture = CharacterLook.to_real(look.get("texture"))
-	sprite.scale = look.get("scale", Vector2.ONE)
-	sprite.hframes = look.get("hframes", 1)
-	sprite.vframes = look.get("vframes", 1)
-	sprite.modulate = tint
-	sprite.visible = false
-	add_child(sprite)
+	parent.add_child(sprite)
 	return sprite
 
 
 func _build_overlay() -> void:
-	var layer := CanvasLayer.new()
-	layer.layer = 10
-	add_child(layer)
+	RealGrade.make(self)
+	_layer = CanvasLayer.new()
+	_layer.layer = 10
+	add_child(_layer)
+	var view := get_viewport().get_visible_rect().size
 
+	# letterbox: it's footage
+	for y in [0.0, view.y - BAR]:
+		var bar := ColorRect.new()
+		bar.color = Color.BLACK
+		bar.position = Vector2(0.0, y)
+		bar.size = Vector2(view.x, BAR)
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_layer.add_child(bar)
 	_fade = ColorRect.new()
 	_fade.color = Color.BLACK
-	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_fade.size = view
 	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(_fade)
+	_layer.add_child(_fade)
 
-	_title = _label(layer, 16, Control.PRESET_CENTER_TOP, 14)
-	_title.text = "What really happened"
-	_counter = _label(layer, 12, Control.PRESET_CENTER_TOP, 36)
-	_hint = _label(layer, 10, Control.PRESET_CENTER_BOTTOM, -22)
-	_hint.text = "Click or Space to skip"
+	_title = _label(1, TAG_COLOR)
+	_title.text = "WHAT REALLY HAPPENED"
+	_title.position = Vector2(8.0, 9.0)
+	_clock = _label(1, TAG_COLOR)
+	_hint = _label(1, Color(0.6, 0.6, 0.62))
+	_hint.text = "CLICK OR SPACE TO SKIP"
+	_hint.position = Vector2(view.x - _hint.size.x - 8.0, view.y - BAR + 9.0)
+	_caption = _label(2, TEXT_COLOR)
 
 
-func _label(layer: CanvasLayer, size: int, preset: Control.LayoutPreset, y: float) -> Label:
-	var label := Label.new()
-	label.set_anchors_preset(preset)
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	label.position.y = y
-	label.add_theme_font_size_override("font_size", size)
-	label.add_theme_color_override("font_outline_color", Color.BLACK)
-	label.add_theme_constant_override("outline_size", 4)
-	layer.add_child(label)
+func _label(scale: int, color: Color) -> PixelLabel:
+	var label := PixelLabel.new()
+	label.pixel_scale = scale
+	label.color = color
+	_layer.add_child(label)
 	return label
 
 
+func _place_caption() -> void:
+	var view := get_viewport().get_visible_rect().size
+	_caption.position = Vector2(roundf((view.x - _caption.size.x) * 0.5), view.y - BAR - _caption.size.y - 10.0)
+
+
+# --- the moments ------------------------------------------------------------------------------
+
 func _next_moment() -> void:
 	_moment += 1
-	_rings.clear()
 	if _moment >= moments.size():
 		_done = true
 		_bullets = []
 		queue_redraw()
-		_title.text = ""
-		_counter.text = ""
+		_caption.text = ""
+		_clock.text = ""
 		_hint.text = ""
 		finished.emit()
 		return
-	_t = moments[_moment].x
-	_counter.text = "%d / %d" % [_moment + 1, moments.size()]
+	var skipped := _t < float(_m.get("end", 0.0)) - 0.05  # skipped by a click: not a straight cut on
+	_m = moments[_moment]
+	if _m.get("follows", false) and _m.life == _life and not skipped:
+		# straight on from the moment before: the same scene, a new caption
+		_t = _m.start
+		_caption.text = _m.caption
+		_caption.modulate.a = 0.0
+		_place_caption()
+		_caption_shown = false
+		return
+	_clear_tags()
+	if _m.life != _life:
+		_life = _m.life
+		for index in _actors:
+			(_actors[index][0] as Node).queue_free()
+		_actors.clear()
+	_t = _m.start
+	_set_the_scene()
+	_next_event = 0
+	while _next_event < _life.events.size() and _life.events[_next_event].t <= _t:
+		_next_event += 1
+	_caption.text = _m.caption
+	_caption.modulate.a = 0.0
+	_place_caption()
+	_caption_shown = false
+	_camera.zoom = ZOOM
 	_fade.modulate.a = 1.0
-	create_tween().tween_property(_fade, "modulate:a", 0.0, 0.3)
+	create_tween().tween_property(_fade, "modulate:a", 0.0, 0.35)
 	_show(_t)
+	_camera.global_position = _player.global_position
+	_camera.reset_smoothing()
+
+
+## The bodies and the blood as they were when the moment starts: everyone he had killed by then
+## (the dead of the lives before, as far as their checkpoints kept them) and what he did to them.
+func _set_the_scene() -> void:
+	for child in _floor.get_children():
+		child.free()
+	_corpses.clear()
+	_blood._drops.clear()
+	_blood._pools.clear()
+	_blood._drips.clear()
+	_blood._img.fill(Color(0, 0, 0, 0))
+	for l in RunRecorder.lives:
+		var life := l as RunRecorder.Life
+		if life.index > _life.index:
+			break
+		for index in life.deaths:
+			var death: Dictionary = life.deaths[index]
+			if life.is_canon(death.t) and (life != _life or death.t <= _t):
+				_lay_body(life, index, false)
+		for event in life.events:
+			if event.type == "punch" and life.is_canon(event.t) and (life != _life or event.t <= _t):
+				_punch(life, event)
+	# let the spray land, and the pools spread all the way, at once
+	for _i in 24:
+		_blood._update_drops(1.0 / 30.0)
+	for pool in _blood._pools:
+		_blood._stamp_ring(pool.pos, 0.0, pool.max, pool.phase)
+	_blood._pools.clear()
+	_blood._drips.clear()
+	_blood._tex.update(_blood._img)
+	_blood._shake = 0.0
+	Engine.time_scale = 1.0
+
+
+## Someone's body on the floor: the human dead drawing, along the shot. `fresh`: they die now
+## (the spray, the pool, a tag saying who they were).
+func _lay_body(life: RunRecorder.Life, index: int, fresh: bool) -> void:
+	var key := "%d:%d" % [life.index, index]
+	var death: Dictionary = life.deaths.get(index, {})
+	if death.is_empty() or _corpses.has(key):
+		return
+	var actor: Dictionary = life.actors[index]
+	var dir: Vector2 = death.dir
+	if fresh:
+		var patient: bool = actor.kind == "patient"
+		_blood.death(death.pos, dir, 1.4 if patient else 1.2)
+	else:
+		_blood.death(death.pos, dir)
+	_blood.body_pool(death.pos)
+	var sheet: Texture2D = actor.get("dead")
+	if sheet == null:
+		return
+	var corpse := Sprite2D.new()
+	corpse.name = "Body"
+	corpse.texture = CharacterLook._lit_texture(CharacterLook.to_real(sheet), null)
+	corpse.set_meta(CharacterLook.SHEET_META, sheet)
+	_floor.add_child(corpse)
+	corpse.global_position = death.pos
+	corpse.global_rotation = dir.angle() if dir != Vector2.ZERO else 0.0
+	_corpses[key] = corpse
+	if fresh:
+		corpse.modulate = Color(3, 3, 3)
+		corpse.create_tween().tween_property(corpse, "modulate", Color.WHITE, 0.25)
+		_tag(RunRecorder.tag_of(actor.type, actor.kind), death.pos)
+
+
+func _punch(life: RunRecorder.Life, event: Dictionary) -> void:
+	var corpse: Sprite2D = _corpses.get("%d:%d" % [life.index, event.actor])
+	if corpse == null:
+		var best := 32.0
+		for key in _corpses:
+			var d := (_corpses[key] as Sprite2D).global_position.distance_to(event.pos)
+			if d < best:
+				best = d
+				corpse = _corpses[key]
+	if corpse:
+		Gore.punch_body(corpse, event.dir)
+	else:
+		_blood.splatter(event.pos, event.dir, 1.4)
 
 
 func _process(delta: float) -> void:
+	_update_tags(delta)
 	if _done or _moment < 0:
 		return
+	var key: Dictionary = _m.key
+	var slow: bool = _m.worst and not key.is_empty() \
+		and _t > key.t - SLOW_BEFORE and _t < key.t + SLOW_AFTER
 	var before := _t
-	_t += delta * SPEED
-	if _t >= moments[_moment].y:
+	_t += delta * (SLOW if slow else SPEED)
+	var zoom := ZOOM_WORST if slow else ZOOM
+	_camera.zoom = _camera.zoom.lerp(zoom, 1.0 - exp(-(3.0 if slow else 1.5) * delta))
+	if _t >= _m.end:
 		_next_moment()
 		return
-	_spawn_rings(before, _t)
-	for ring in _rings:
-		ring.age += delta * SPEED
-	_rings = _rings.filter(func(ring: Dictionary) -> bool: return ring.age < 0.6)
+	_fire_events(before, _t)
+	if not _caption_shown and ((key.is_empty() and _t > _m.start + 0.6) or (not key.is_empty() and _t >= key.t)):
+		_caption_shown = true
+		create_tween().tween_property(_caption, "modulate:a", 1.0, 0.25)
 	_show(_t)
+	_camera.global_position = _camera.global_position.lerp(_player.global_position, 1.0 - exp(-6.0 * delta))
+	for index in _flash.keys():
+		_flash[index] -= delta
+		if _flash[index] <= 0.0:
+			_flash.erase(index)
+	var seconds := _t
+	_clock.text = "%d  %02d:%05.2f" % [_moment + 1, int(seconds / 60.0), fmod(seconds, 60.0)]
+	_clock.position = Vector2(get_viewport().get_visible_rect().size.x - _clock.size.x - 8.0, 9.0)
 
 
-## Moves every stand-in to where the recording says it was at time t.
+func _fire_events(from: float, to: float) -> void:
+	var events := _life.events
+	while _next_event < events.size() and events[_next_event].t <= to:
+		var event: Dictionary = events[_next_event]
+		_next_event += 1
+		if event.t <= from - 0.001 or not _life.is_canon(event.t):
+			continue
+		match event.type:
+			"hit":
+				_blood.splatter(event.pos, event.dir, 1.4)
+				_blood.shake(3.0)
+				_flash[event.actor] = 0.1
+			"kill":
+				_lay_body(_life, event.actor, true)
+				if _actors.has(event.actor):
+					(_actors[event.actor][0] as Node2D).visible = false
+			"punch":
+				_punch(_life, event)
+			"block":
+				_blood.splatter(event.pos, Vector2.from_angle(randf() * TAU), 0.7)
+				_blood.shake(2.5)
+				_flash[-1] = 0.12
+			"wall":
+				_blood.splatter(event.pos, Vector2.ZERO, 0.8)
+				_blood.shake(3.0)
+				_flash[-1] = 0.1
+			"splash":
+				_blood.death(event.pos, Vector2.ZERO, 2.0)
+				_blood.pool(event.pos, 18.0, 1.5)
+
+
+## Moves everyone to where the recording says they were at time t.
 func _show(t: float) -> void:
-	var frames := recorder.frames
+	var frames := _life.frames
 	if frames.is_empty():
 		return
-	var i := recorder.frame_index_at(t)
+	var i := RunRecorder.frame_index_at(_life, t)
 	var a: Dictionary = frames[i]
 	var b: Dictionary = frames[mini(i + 1, frames.size() - 1)]
 	var w := 0.0 if b.t <= a.t else clampf((t - a.t) / (b.t - a.t), 0.0, 1.0)
@@ -188,21 +396,26 @@ func _show(t: float) -> void:
 	var player_shown := false
 	if a.has("player"):
 		var p: Array = a.player
-		var to: Array = b.get("player", p)
-		player_shown = p[3]
+		player_shown = p[9] and p[10]
 		_player.visible = player_shown
-		_player.frame = 0
-		_player.texture = CharacterLook.to_real(p[4])  # him, with her in his arms
-		_player.hframes = p[5]
-		_player.vframes = p[6]
-		_player.frame = p[7]
-		_player.global_position = (p[0] as Vector2).lerp(to[0], w)
-		_player.global_rotation = lerp_angle(p[1], to[1], w)
-		_player.modulate = Color.WHITE if p[2] else Color(0.75, 0.5, 0.5)
-		_camera.global_position = _player.global_position
+		_pose(_player, _player_body, _player_legs, p, b.get("player", p), w)
 
-	# The pot is what it really is. While carried it rides on his shoulder, and it is gone with
-	# him once he has walked out.
+	var seen := {}
+	var actors: Dictionary = a.get("actors", {})
+	var next: Dictionary = b.get("actors", {})
+	for index in actors:
+		var parts: Array = _actor(index)
+		var root := parts[0] as Node2D
+		root.visible = not _corpses.has("%d:%d" % [_life.index, index])
+		_pose(root, parts[2], parts[1], actors[index], next.get(index, actors[index]), w)
+		root.modulate = Color(4, 4, 4) if _flash.has(index) else Color.WHITE
+		seen[index] = true
+	for index in _actors:
+		if not seen.has(index):
+			(_actors[index][0] as Node2D).visible = false
+
+	# The pot is what it really is. While carried it rides in his arms; it is gone with him once he
+	# has walked out.
 	var pot_a: Array = a.get("pot", [])
 	var carried: bool = not pot_a.is_empty() and pot_a[3] == Honeypot.PotState.CARRIED
 	_baby.visible = not pot_a.is_empty() and (player_shown or not carried)
@@ -210,46 +423,73 @@ func _show(t: float) -> void:
 		var pot_b: Array = b.get("pot", pot_a)
 		_baby.global_position = (pot_a[0] as Vector2).lerp(pot_b[0], w)
 		_baby.global_rotation = lerp_angle(pot_a[1], pot_b[1], w)
-		_baby.scale = Vector2.ONE * (CARRIED_SCALE if carried else lerpf(pot_a[2], pot_b[2], w))
-		# She gets hurt as the run goes on; from the escape on she is as the reveal showed her.
+		_baby.scale = Vector2.ONE * (CARRIED_SCALE if carried and not pot_a[5] else lerpf(pot_a[2], pot_b[2], w))
 		var escaped: bool = GameManager.game_over_reason == "escaped"
-		var harm: int = pot_a[4] if pot_a.size() > 4 else GameManager.harm
-		if escaped and recorder.escape_time >= 0.0 and t >= recorder.escape_time:
+		var harm: int = pot_a[4]
+		if escaped and _m.get("escape", false) and _life.escape_time >= 0.0 and t >= _life.escape_time:
 			harm = GameManager.harm
 		_baby.texture = EndingReveal.baby_texture(mini(harm, GameManager.harm) if escaped else harm)
+		_baby.modulate = Color(4, 4, 4) if _flash.has(-1) else Color.WHITE
 
-	for k in _enemies.size():
-		var sprite := _enemies[k]
-		var from: Variant = a.enemies[k] if k < a.enemies.size() else null
-		if from == null:
-			# Gone: if it died by now, its body stays where it fell.
-			var death: Dictionary = recorder.deaths.get(k, {})
-			sprite.visible = not death.is_empty() and death.t <= t
-			if sprite.visible:
-				sprite.global_position = death.pos
-				sprite.global_rotation = death.rot
-				sprite.z_index = -1
-				sprite.modulate = DEAD_TINT
-			continue
-		var to: Variant = b.enemies[k] if k < b.enemies.size() and b.enemies[k] != null else from
-		sprite.visible = true
-		sprite.frame = clampi(from[2], 0, sprite.hframes * sprite.vframes - 1)
-		sprite.global_position = (from[0] as Vector2).lerp(to[0], w)
-		sprite.global_rotation = lerp_angle(from[1], to[1], w)
-		sprite.z_index = 0
-		sprite.modulate = Color.WHITE
-
-	_bullets = a.bullets
+	_bullets = a.get("bullets", [])
 	queue_redraw()
 
 
-func _spawn_rings(from: float, to: float) -> void:
-	for kill in recorder.kills:
-		if kill.t > from and kill.t <= to:
-			_rings.append({"pos": kill.pos, "age": 0.0, "color": KILL_COLOR, "radius": 14.0})
-	for splash in recorder.splashes:
-		if splash.t > from and splash.t <= to:
-			_rings.append({"pos": splash.pos, "age": 0.0, "color": SPLASH_COLOR, "radius": 48.0})
+func _actor(index: int) -> Array:
+	if not _actors.has(index):
+		var root := Node2D.new()
+		add_child(root)
+		_actors[index] = [root, _sprite(root), _sprite(root)]
+	return _actors[index]
+
+
+## One character as recorded: [pos, rot, body texture, hframes, vframes, frame, legs texture,
+## legs frame, legs rot, visible, ...], drawn as the person they really were.
+func _pose(root: Node2D, body: Sprite2D, legs: Sprite2D, p: Array, q: Array, w: float) -> void:
+	root.global_position = (p[0] as Vector2).lerp(q[0], w)
+	var texture := CharacterLook.to_real(p[2])
+	if body.texture != texture or body.hframes != p[3] or body.vframes != p[4]:
+		body.frame = 0
+		body.texture = texture
+		body.hframes = maxi(1, p[3])
+		body.vframes = maxi(1, p[4])
+	body.frame = clampi(p[5], 0, body.hframes * body.vframes - 1)
+	body.global_rotation = lerp_angle(p[1], q[1], w)
+	var legs_texture: Texture2D = CharacterLook.to_real(p[6]) if p[6] else null
+	legs.visible = legs_texture != null
+	if legs_texture:
+		if legs.texture != legs_texture:
+			legs.frame = 0
+			legs.texture = legs_texture
+			legs.hframes = maxi(1, legs_texture.get_width() / LEG_FRAME)
+			legs.vframes = maxi(1, legs_texture.get_height() / LEG_FRAME)
+		legs.frame = clampi(p[7], 0, legs.hframes * legs.vframes - 1)
+		legs.global_rotation = p[8]
+
+
+# --- tags: who they really were ---------------------------------------------------------------
+
+func _tag(text: String, at: Vector2) -> void:
+	var label := _label(1, TAG_COLOR)
+	label.text = text.to_upper()
+	label.modulate.a = 0.0
+	label.create_tween().tween_property(label, "modulate:a", 1.0, 0.3).set_delay(0.15)
+	_tags.append([label, at])
+	_update_tags(0.0)
+
+
+func _update_tags(_delta: float) -> void:
+	var to_screen := get_viewport().get_canvas_transform()
+	for tag in _tags:
+		var label := tag[0] as PixelLabel
+		var at: Vector2 = to_screen * (tag[1] as Vector2)
+		label.position = (at + Vector2(-label.size.x * 0.5, 14.0 * _camera.zoom.y)).round()
+
+
+func _clear_tags() -> void:
+	for tag in _tags:
+		(tag[0] as Node).queue_free()
+	_tags.clear()
 
 
 func _draw() -> void:
@@ -262,10 +502,6 @@ func _draw() -> void:
 		draw_polyline_colors(tail, PackedColorArray([Color(BulletTracer.PLAYER_GLOW, 0.0), BulletTracer.PLAYER_GLOW]), 2.0)
 		draw_line(pos - dir * BulletTracer.CORE_LENGTH, pos, BulletTracer.PLAYER_CORE, 2.0)
 		draw_rect(Rect2(pos - Vector2.ONE, Vector2(2.0, 2.0)), Color.WHITE)
-	for ring in _rings:
-		var t: float = ring.age / 0.6
-		draw_arc(to_local(ring.pos), ring.radius * (0.4 + 0.6 * t), 0.0, TAU, 32,
-			Color(ring.color, 1.0 - t), 2.0)
 
 
 func _unhandled_input(event: InputEvent) -> void:

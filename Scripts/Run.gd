@@ -1,7 +1,9 @@
 class_name Run
 extends Node
 ## One attempt at a level. Put one in every level that has an exit.
-##   - Records the run (RunRecorder).
+##   - Records the run (RunRecorder), across checkpoint respawns: a respawn (the Checkpoint
+##     autoload has a checkpoint for this level) goes on recording the same run, anything else
+##     (a new game, a restart without a checkpoint, the restart after the ending) starts a new one.
 ##   - After the escape (LevelExit -> GameManager.escape): the recording stops where he reached
 ##     the door, the ending reveal plays (ui/ending/ending_reveal.gd: the pot was a baby, the
 ##     close-up and the ending text), then the real-world replay: the best moments, always
@@ -23,17 +25,31 @@ var is_over: bool = false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	if not _is_respawn():
+		RunRecorder.clear_run()
 	recorder = RunRecorder.new()
 	recorder.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(recorder)
 	GameManager.escaped.connect(_on_escaped)
 
 
+## A checkpoint respawn of this level (Checkpoint restores it after the reload).
+func _is_respawn() -> bool:
+	var checkpoint := get_node_or_null("/root/Checkpoint")
+	var saved = checkpoint.get("saved") if checkpoint else null
+	if not (saved is Dictionary) or (saved as Dictionary).is_empty():
+		return false
+	var level: Node = self
+	while level.get_parent() != null and level.get_parent() != get_tree().root:
+		level = level.get_parent()
+	return saved.get("scene", "") == level.scene_file_path and not RunRecorder.lives.is_empty()
+
+
 func _on_escaped(ending: String) -> void:
 	if is_over:
 		return
 	is_over = true
-	recorder.escape_time = recorder.time
+	recorder.mark_escape()
 	recorder.stop()  # he stops in the doorway: the recording ends there
 	var text: String = GameManager.ending_text(ending)
 	var reveal := EndingReveal.find(get_tree())
