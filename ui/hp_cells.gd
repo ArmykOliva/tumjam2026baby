@@ -80,6 +80,10 @@ func set_hp(hp: int, max_hp: int) -> void:
 			_chunks[i].modulate.a = 1.0 if i < hp else 0.0
 		_hp = hp
 		return
+	if _hp > hp:
+		Sfx.play("ui_hp_lost")
+	elif _hp < hp:
+		Sfx.play("ui_hp_heal")
 	while _hp > hp:
 		_hp -= 1
 		_lose(_hp)

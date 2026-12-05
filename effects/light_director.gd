@@ -86,6 +86,12 @@ var _trail_ready := false
 var _clock := 0.0
 var _alarm_clock := 0.0
 var _alarms: Array[Node] = []
+## Sounds: each tube clacks once as it comes on (only those near the player, quietly), and the lit
+## rooms hum faintly.
+const CLACK_REACH := 320.0
+const HUM_DB := -4.0
+var _clacked: Array[bool] = []
+var _hum: AudioStreamPlayer
 # Untyped: read dynamically, so the level works without these.
 var _two_worlds = null
 var _music = null
@@ -109,6 +115,7 @@ func _ready() -> void:
 				_base_energy.append(light.energy)
 				_base_color.append(light.color)
 				_on_at.append(INF)
+				_clacked.append(false)
 				_blinks.append(PackedVector2Array())
 				_is_trail.append(false)
 	_pot = get_node_or_null(pot_path) as Node2D
@@ -120,6 +127,17 @@ func _ready() -> void:
 		for node in level.find_children("*", "TwoWorlds", true, false):
 			_two_worlds = node
 			break
+
+	if ResourceLoader.exists("res://audio/sfx/light_hum_loop.ogg"):
+		var hum := load("res://audio/sfx/light_hum_loop.ogg") as AudioStreamOggVorbis
+		hum.loop = true
+		_hum = AudioStreamPlayer.new()
+		_hum.name = "Hum"
+		_hum.stream = hum
+		_hum.bus = "SFX"
+		_hum.volume_db = -80.0
+		add_child(_hum)
+		_hum.play()
 
 	if dark_start and _pot != null and not _pot_taken():
 		phase = Phase.DARK
@@ -320,6 +338,16 @@ static func _tube_level(t: float, blinks: PackedVector2Array) -> float:
 	return 1.0
 
 
+## A tube clacking on, if it's near enough to the player to hear.
+func _clack(at: Vector2) -> void:
+	var player := get_tree().get_first_node_in_group("player") as Node2D
+	if player and player.global_position.distance_to(at) > CLACK_REACH:
+		return
+	var sfx := get_node_or_null("/root/Sfx")
+	if sfx:
+		sfx.play("light_clack", at, randf_range(-4.0, 0.0))
+
+
 # --- Every frame -------------------------------------------------------------------------------
 
 func _alarm_on() -> bool:
@@ -361,10 +389,17 @@ func _apply() -> void:
 				# The trail intro runs on the level clock, the wave on the wave clock.
 				level = _tube_level(clock - _on_at[i], _blinks[i])
 		var light := _lights[i]
+		if level > 0.0 and not _clacked[i]:
+			_clacked[i] = true
+			if not real and phase != Phase.LIT:
+				_clack(light.global_position)
 		var energy := _base_energy[i] * level * (1.0 if real else boost * throb)
 		light.enabled = energy > 0.001
 		light.energy = energy
 		light.color = _base_color[i] if real else _base_color[i].lerp(alarm_light_color, alarm_light_tint * alarm)
+
+	if _hum:
+		_hum.volume_db = HUM_DB + linear_to_db(maxf(0.0005, lit))
 
 	if _spot:
 		var spot := 0.0

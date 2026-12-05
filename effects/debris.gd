@@ -183,6 +183,29 @@ static func spinner(from: Node, mat: Material, texture: Texture2D, region: Rect2
 	return s
 
 
+## A looping sound (audio/sfx/<sound>.ogg) on `parent`, heard up to `distance` px, on the SFX bus.
+## Starts playing unless `autoplay` is false. Null if there's no such sound.
+static func loop_sound(parent: Node, sound: String, volume_db: float, distance: float, autoplay := true) -> AudioStreamPlayer2D:
+	var path := "res://audio/sfx/%s.ogg" % sound
+	if not ResourceLoader.exists(path):
+		return null
+	var stream := load(path) as AudioStreamOggVorbis
+	if stream == null:
+		return null
+	stream.loop = true
+	var p := AudioStreamPlayer2D.new()
+	p.name = "LoopSound"
+	p.stream = stream
+	p.bus = "SFX"
+	p.volume_db = volume_db
+	p.max_distance = distance
+	p.attenuation = 1.4
+	parent.add_child(p)
+	if autoplay:
+		p.play()
+	return p
+
+
 # ------------------------------------------------------------------ simulation
 func _piece(pos: Vector2, vel: Vector2, h: float, vh: float) -> Dictionary:
 	return {"pos": pos - global_position, "vel": vel, "h": h, "vh": vh,
@@ -454,6 +477,11 @@ class Spinner extends Node2D:
 	var _age := 0.0
 	var _time := 1.6
 	var _puff_t := 0.0
+	var _hiss: AudioStreamPlayer2D
+
+	func _ready() -> void:
+		# the jet hisses while it pushes, fading out with it
+		_hiss = Debris.loop_sound(self, "obj_extinguisher_hiss_loop", 0.0, 500.0)
 
 	func setup(texture: Texture2D, region: Rect2, direction: Vector2, time: float) -> void:
 		_texture = texture
@@ -466,8 +494,13 @@ class Spinner extends Node2D:
 		_age += delta
 		if _age > _time + 0.6:
 			set_physics_process(false)
+			if _hiss:
+				_hiss.stop()
 			return
 		var thrust := clampf(1.0 - _age / _time, 0.0, 1.0)
+		if _hiss:
+			_hiss.volume_db = linear_to_db(maxf(0.001, sqrt(thrust)))
+			_hiss.pitch_scale = 0.85 + 0.25 * thrust
 		# the jet keeps pushing it the way it's pointing, so it zigzags about
 		_vel += Vector2.RIGHT.rotated(rotation) * 260.0 * thrust * delta
 		_vel *= pow(0.25 if thrust > 0.0 else 0.02, delta)
@@ -476,6 +509,10 @@ class Spinner extends Node2D:
 		var space := get_world_2d().direct_space_state
 		var hit := space.intersect_ray(PhysicsRayQueryParameters2D.create(global_position, global_position + step * 1.5, WALL_MASK))
 		if not hit.is_empty():
+			if _vel.length() > 30.0:
+				var sfx := get_node_or_null("/root/Sfx")
+				if sfx:
+					sfx.play("obj_hit_metal", global_position, linear_to_db(clampf(_vel.length() / 200.0, 0.25, 1.0)))
 			_vel = (_vel.bounce(hit.normal) if (hit.normal as Vector2).is_normalized() else -_vel) * 0.6
 			_spin = -_spin
 			step = Vector2.ZERO

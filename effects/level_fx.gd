@@ -28,6 +28,9 @@ var _zoom_tween: Tween
 var _zoom_base := Vector2.ONE
 var _crosshair: Crosshair
 var _shot_frame := -1
+## The void's drone: a low hum under everything, very quiet, gone in the real world.
+const DRONE_DB := -9.0
+var _drone: AudioStreamPlayer
 
 
 func _ready() -> void:
@@ -48,6 +51,16 @@ func _ready() -> void:
 	_crosshair = Crosshair.new()
 	top.add_child(_crosshair)
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+	if ResourceLoader.exists("res://audio/sfx/amb_void_loop.ogg"):
+		var drone := load("res://audio/sfx/amb_void_loop.ogg") as AudioStreamOggVorbis
+		drone.loop = true
+		_drone = AudioStreamPlayer.new()
+		_drone.name = "VoidDrone"
+		_drone.stream = drone
+		_drone.bus = "SFX"
+		_drone.volume_db = DRONE_DB
+		add_child(_drone)
+		_drone.play()
 	get_tree().node_added.connect(_on_node_added)
 	for node in get_tree().current_scene.find_children("*", "Node", true, false):
 		if node is TwoWorlds:
@@ -81,6 +94,9 @@ func _process(delta: float) -> void:
 			_ripples[i] = r
 		packed.append(r)
 	_backdrop.set_shader_parameter("ripples", packed)
+	if _drone:
+		var real := _two_worlds.real_amount if _two_worlds else 0.0
+		_drone.volume_db = DRONE_DB + linear_to_db(maxf(0.001, (1.0 - real) * (0.75 + 0.25 * intensity)))
 	var kicking := _vignette > 0.01 or _screen_flash > 0.01
 	_kick_rect.visible = kicking
 	if kicking:

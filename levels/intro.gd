@@ -105,6 +105,7 @@ func _run() -> void:
 	await _wait(1.6)
 	if skipping: return
 	# up to his mouth
+	Sfx.play("intro_pill")
 	var lift := create_tween().set_parallel()
 	lift.tween_property(pill, "position", _pill_home + Vector2(-4, -150), 0.55) \
 		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -123,6 +124,7 @@ func _run() -> void:
 
 	# the warp: back in the room, everything bends, the colour drains, the other is gone
 	_set_step("warp")
+	Sfx.play("intro_warp")
 	close_up.visible = false
 	warp_rect.visible = true
 	var mat := warp_rect.material as ShaderMaterial
@@ -198,6 +200,7 @@ func _whisper(line: String, where: String, big: bool = false) -> void:
 
 ## He swallows: the close-up jolts.
 func _gulp() -> void:
+	Sfx.play("intro_gulp")
 	var tween := create_tween()
 	for offset in [Vector2(0, 3), Vector2(0, -2), Vector2(1, 1), Vector2.ZERO]:
 		tween.tween_property(close_up, "offset", offset, 0.06)

@@ -45,6 +45,7 @@ func _ready() -> void:
 	var text_w := maxf(_key_label.size.x, _action_label.size.x)
 	size = Vector2(text_x + text_w + PAD + 3.0, PAD * 2.0 + (_key_label.size.y + 3.0 + _action_label.size.y if icon == "key" else FRAME.y))
 	# in: from a little lower, fading up
+	Sfx.play("ui_prompt")
 	modulate.a = 0.0
 	var tween := create_tween().set_parallel()
 	tween.tween_property(self, "modulate:a", 1.0, 0.25)

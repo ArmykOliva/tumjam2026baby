@@ -235,6 +235,8 @@ func _white_frame() -> void:
 
 func _cut_to_real() -> void:
 	_cut = true
+	# the hard cut lands like a blow (the quiet ending: a dull, far-off one)
+	Sfx.play("ending_impact", null, -12.0 if _secret else 0.0)
 	if _secret:
 		var wash := create_tween()
 		wash.tween_property(_white, "color:a", 0.0, 0.7)

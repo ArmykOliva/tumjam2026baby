@@ -162,6 +162,7 @@ func save(id: String) -> void:
 		if is_instance_valid(body):
 			body.free()
 	saved = data
+	Sfx.play("ui_checkpoint")
 
 
 func _blood(scene: Node) -> BloodSystem:
