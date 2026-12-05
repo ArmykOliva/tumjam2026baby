@@ -17,8 +17,8 @@ const LOGO_TWEEN_TIME := 0.5
 const BUTTON_WIDTH := 128.0  # must match PixelMenuButton.FINAL_SIZE.x
 
 # Echo layers behind the logo, shifted to the bottom-right.
-const LOGO_MID_OFFSET := Vector2(16, 16)
-const LOGO_BACK_OFFSET := Vector2(32, 32)
+const LOGO_MID_OFFSET := Vector2(8,8)
+const LOGO_BACK_OFFSET := Vector2(16, 16)
 const LOGO_MID_DARKEN := 0.75  # second layer 25% darker
 const LOGO_BACK_DARKEN := 0.5  # third layer 50% darker
 
@@ -32,7 +32,7 @@ const SKEW_LERP_SPEED := 8.0
 const LOGO_PAD := 0.25
 # Per-layer skew multipliers (front, mid, back): the echo layers skew a bit
 # more than the front so they fan out instead of overlapping when sheared.
-const LOGO_SKEW_FACTORS := [1.0, 1.2, 1.4]
+const LOGO_SKEW_FACTORS := [1.0, 1.08, 1.16]
 
 enum State { IDLE, ACTIVE }
 
