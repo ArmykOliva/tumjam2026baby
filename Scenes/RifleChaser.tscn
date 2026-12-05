@@ -12,6 +12,10 @@
 [ext_resource type="Texture2D" path="res://aseprite/animals/pig_police_legs_45_n.png" id="l45n"]
 [ext_resource type="Texture2D" path="res://aseprite/animals/pig_police_dead.png" id="d"]
 [ext_resource type="Texture2D" path="res://aseprite/animals/pig_police_dead_n.png" id="dn"]
+[ext_resource type="Texture2D" path="res://aseprite/humans/police.png" id="rw_1"]
+[ext_resource type="Texture2D" path="res://aseprite/humans/police_dead.png" id="rw_2"]
+[ext_resource type="Texture2D" path="res://aseprite/humans/police_legs.png" id="rw_3"]
+[ext_resource type="Texture2D" path="res://aseprite/humans/police_legs_45.png" id="rw_4"]
 
 [node name="RifleChaser" instance=ExtResource("1_base")]
 script = ExtResource("2_script")
@@ -33,6 +37,7 @@ reload_time = 1.6
 
 [node name="Look" type="Node2D" parent="."]
 script = ExtResource("look_script")
+real_world_swaps = {ExtResource("b"): ExtResource("rw_1"), ExtResource("d"): ExtResource("rw_2"), ExtResource("l"): ExtResource("rw_3"), ExtResource("l45"): ExtResource("rw_4")}
 body_sheet = ExtResource("b")
 body_normal = ExtResource("bn")
 body_frames = 2
