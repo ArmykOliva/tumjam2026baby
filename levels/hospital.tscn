@@ -1327,17 +1327,20 @@ rotation = -1.5707964
 position = Vector2(888, 232)
 rotation = 1.5707964
 enemies = Array[PackedScene]([ExtResource("15_lm4b1"), ExtResource("14_p60vd")])
+wake_radius = 200.0
 start_delay = 0.6
 
 [node name="DoorPharmacy" parent="EnemyDoors" unique_id=2105012538 instance=ExtResource("13_3afjs")]
 position = Vector2(968, 8)
 rotation = 1.5707964
 enemies = Array[PackedScene]([ExtResource("17_ch0j7")])
+wake_radius = 150.0
 
 [node name="DoorDischarge" parent="EnemyDoors" unique_id=790686798 instance=ExtResource("13_3afjs")]
 position = Vector2(1352, 8)
 rotation = 1.5707964
 enemies = Array[PackedScene]([ExtResource("15_lm4b1"), ExtResource("14_p60vd")])
+wake_radius = 125.0
 spawn_interval = 1.2
 
 [node name="Markers" type="Node2D" parent="." unique_id=170673296]
@@ -1446,15 +1449,12 @@ position = Vector2(808, 328)
 
 [node name="Medkit2" parent="Pickups" unique_id=1598163971 instance=ExtResource("20_qtp4k")]
 position = Vector2(72, 200)
-amount = 2
 
 [node name="Medkit3" parent="Pickups" unique_id=2095156097 instance=ExtResource("20_qtp4k")]
 position = Vector2(1160, 152)
-amount = 2
 
 [node name="Medkit4" parent="Pickups" unique_id=845667463 instance=ExtResource("20_qtp4k")]
 position = Vector2(728, 200)
-amount = 2
 
 [node name="Smg" parent="Pickups" unique_id=1147997625 instance=ExtResource("21_wtuaq")]
 position = Vector2(688, 440)
@@ -1496,7 +1496,7 @@ position = Vector2(440, 168)
 position = Vector2(1096, 200)
 
 [node name="P2" type="Marker2D" parent="PatrolRoutes/ShieldChaser1Route" unique_id=1805808122]
-position = Vector2(840, 200)
+position = Vector2(904, 200)
 
 [node name="Enemies" type="Node2D" parent="." unique_id=131521780]
 
@@ -1504,42 +1504,21 @@ position = Vector2(840, 200)
 position = Vector2(1048, 680)
 rotation = 1.5707964
 scale = Vector2(0.1, 0.1)
-slap_damage = 1
-slap_reach = 22.0
-slap_arc_degrees = 110.0
-slap_cooldown = 0.8
-slap_turn_speed = 10.0
-reaction_time = 0.3
 
 [node name="Penguin2" parent="Enemies" unique_id=1933440574 groups=["story_penguins"] instance=ExtResource("17_ch0j7")]
 position = Vector2(1034, 604)
 rotation = 3.1415927
 scale = Vector2(0.1, 0.1)
-slap_damage = 1
-slap_reach = 22.0
-slap_arc_degrees = 110.0
-slap_cooldown = 0.8
-slap_turn_speed = 10.0
-reaction_time = 0.3
 
 [node name="Penguin3" parent="Enemies" unique_id=1532668586 groups=["story_penguins"] instance=ExtResource("17_ch0j7")]
 position = Vector2(1030, 566)
 rotation = 1.5707964
 scale = Vector2(0.1, 0.1)
-slap_damage = 1
-slap_reach = 22.0
-slap_arc_degrees = 110.0
-slap_cooldown = 0.8
-slap_turn_speed = 10.0
-reaction_time = 0.3
 
 [node name="RifleChaser1" parent="Enemies" unique_id=1213908460 groups=["story_pigs"] instance=ExtResource("14_p60vd")]
 position = Vector2(1132, 302)
 rotation = 3.1415927
 scale = Vector2(0.1, 0.1)
-min_range = 90.0
-turn_speed = 5.0
-reaction_time = 0.3
 
 [node name="Pig1" parent="Enemies" unique_id=1907364775 groups=["story_pigs"] instance=ExtResource("15_lm4b1")]
 position = Vector2(1090, 300)
@@ -1549,12 +1528,6 @@ scale = Vector2(0.1, 0.1)
 position = Vector2(472, 312)
 rotation = 1.5707964
 scale = Vector2(0.1, 0.1)
-slap_damage = 1
-slap_reach = 22.0
-slap_arc_degrees = 110.0
-slap_cooldown = 0.8
-slap_turn_speed = 10.0
-reaction_time = 0.3
 patrol_route = NodePath("../../PatrolRoutes/Penguin4Route")
 patrol_speed = 40.0
 patrol_wait_time = 1.6
@@ -1562,43 +1535,20 @@ patrol_wait_time = 1.6
 [node name="Penguin5" parent="Enemies" unique_id=1667998052 instance=ExtResource("17_ch0j7")]
 position = Vector2(56, 296)
 scale = Vector2(0.1, 0.1)
-slap_damage = 1
-slap_reach = 22.0
-slap_arc_degrees = 110.0
-slap_cooldown = 0.8
-slap_turn_speed = 10.0
-reaction_time = 0.3
 
 [node name="SniperChaser1" parent="Enemies" unique_id=2126063455 instance=ExtResource("18_fdh8k")]
 position = Vector2(696, 104)
 rotation = 3.1415927
 scale = Vector2(0.1, 0.1)
-min_range = 110.0
-max_range = 300.0
-aim_time = 1.0
-reload_time = 2.0
-aim_turn_speed = 2.0
-laser_length = 900.0
-reaction_time = 0.3
 
 [node name="SniperChaser2" parent="Enemies" unique_id=306338580 instance=ExtResource("18_fdh8k")]
 position = Vector2(696, 200)
 rotation = 3.1415927
 scale = Vector2(0.1, 0.1)
-min_range = 110.0
-max_range = 300.0
-aim_time = 1.0
-reload_time = 2.0
-aim_turn_speed = 2.0
-laser_length = 900.0
-reaction_time = 0.3
 
 [node name="RifleChaser2" parent="Enemies" unique_id=25544646 node_paths=PackedStringArray("patrol_route") instance=ExtResource("14_p60vd")]
 position = Vector2(168, 168)
 scale = Vector2(0.1, 0.1)
-min_range = 90.0
-turn_speed = 5.0
-reaction_time = 0.3
 patrol_route = NodePath("../../PatrolRoutes/RifleChaser2Route")
 patrol_speed = 45.0
 patrol_wait_time = 1.4
@@ -1607,8 +1557,6 @@ patrol_wait_time = 1.4
 position = Vector2(1096, 200)
 rotation = 3.1415927
 scale = Vector2(0.1, 0.1)
-close_range = 55.0
-reaction_time = 0.3
 patrol_route = NodePath("../../PatrolRoutes/ShieldChaser1Route")
 patrol_speed = 45.0
 patrol_wait_time = 1.4
@@ -1617,8 +1565,6 @@ patrol_wait_time = 1.4
 position = Vector2(1032, 120)
 rotation = 3.1415927
 scale = Vector2(0.1, 0.1)
-close_range = 55.0
-reaction_time = 0.3
 
 [node name="Pig2" parent="Enemies" unique_id=1428291676 instance=ExtResource("15_lm4b1")]
 position = Vector2(1110, 50)
@@ -1628,23 +1574,14 @@ patrol_speed = 45.0
 patrol_wait_time = 1.4
 
 [node name="SniperChaser3" parent="Enemies" unique_id=1221443259 instance=ExtResource("18_fdh8k")]
-position = Vector2(1464, 40)
+position = Vector2(1464, 72)
 rotation = 2.5132742
 scale = Vector2(0.1, 0.1)
-min_range = 110.0
-max_range = 300.0
-aim_time = 1.0
-reload_time = 2.0
-aim_turn_speed = 2.0
-laser_length = 900.0
-reaction_time = 0.3
 
 [node name="ShieldChaser3" parent="Enemies" unique_id=327486942 instance=ExtResource("16_a3u1c")]
 position = Vector2(1462, 150)
 rotation = 3.1415927
 scale = Vector2(0.1, 0.1)
-close_range = 55.0
-reaction_time = 0.3
 
 [node name="Patients" type="Node2D" parent="." unique_id=1463635264]
 
