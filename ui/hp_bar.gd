@@ -7,7 +7,7 @@ extends Control
 
 const EDGE_PATH := "res://ui/hp_bar_edges.png"
 const TILE_PATH := "res://ui/hp_bar_tile.png"
-const INNER_WIDTH := 116.0
+const INNER_WIDTH := 232.0  # tile stretch between the two edges
 const FILL_COLOR := Color(1.0, 0.85, 0.1)
 
 @export var max_hp: int = 3:
@@ -33,12 +33,13 @@ func _ready() -> void:
 	custom_minimum_size = Vector2(edge_size.x * 2.0 + INNER_WIDTH, bar_h)
 	size = custom_minimum_size
 
-	# Yellow HP fill beneath the frame.
+	# Yellow HP fill beneath the frame, spanning the full width so it also
+	# fills behind the edges (the frame draws on top of it).
 	_fill = ColorRect.new()
 	_fill.color = FILL_COLOR
 	_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_fill.position = Vector2(edge_size.x, 0)
-	_fill.size = Vector2(INNER_WIDTH, bar_h)
+	_fill.position = Vector2.ZERO
+	_fill.size = Vector2(edge_size.x * 2.0 + INNER_WIDTH, bar_h)
 	add_child(_fill)
 
 	# Frame: left edge flipped, tile stretched to 116px, right edge as-is.
@@ -60,6 +61,7 @@ func _ready() -> void:
 
 	_edge_right = TextureRect.new()
 	_edge_right.texture = edge
+	_edge_right.flip_h = true  # both edges flipped horizontally
 	_edge_right.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_edge_right.position = Vector2(edge_size.x + INNER_WIDTH, 0)
 	_edge_right.size = edge_size
@@ -70,7 +72,7 @@ func _ready() -> void:
 func _update_fill() -> void:
 	if _fill == null:
 		return
-	_fill.size.x = INNER_WIDTH * clampf(float(hp) / float(max_hp), 0.0, 1.0)
+	_fill.size.x = size.x * clampf(float(hp) / float(max_hp), 0.0, 1.0)
 
 func _load_tex(path: String, placeholder: Texture2D) -> Texture2D:
 	if ResourceLoader.exists(path):
