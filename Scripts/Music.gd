@@ -8,7 +8,6 @@ extends Node
 ##   - The player dies: the music gets muffled. A restart goes back to quiet.
 ##   - After an escape the music fades out under the ending text; the real-world replay plays
 ##     the ending theme.
-##   - Hover and click sounds for the menu buttons (PixelMenuButton).
 ## It also adds LevelFx (the pulsing void outside the building, kill flashes) to every level.
 ##
 ## Kills count from GameManager.enemies_killed (+ patients_killed, if it exists).
@@ -26,8 +25,6 @@ const THEME_LAYERS: Array[AudioStream] = [
 	preload("res://audio/music/theme/4.wav"),
 ]
 const ENDING_THEME := preload("res://audio/music/ending.wav")
-const BUTTON_HOVER := preload("res://audio/sfx/btn_hover.wav")
-const BUTTON_PRESS := preload("res://audio/sfx/btn_start.wav")
 const LEVEL_FX := preload("res://effects/level_fx.gd")
 
 ## Scenes that play the menu theme.
@@ -60,7 +57,6 @@ var _menu: AudioStreamPlayer
 var _theme: AudioStreamPlayer
 var _theme_stream: AudioStreamSynchronized
 var _ending: AudioStreamPlayer
-var _sfx: AudioStreamPlayer
 var _loop_seconds: float = 1.0
 var _scene: Node
 var _kills_seen: int = 0
@@ -76,10 +72,6 @@ func _ready() -> void:
 	_menu = _player("Menu", MENU_THEME)
 	_ending = _player("Ending", ENDING_THEME)
 	_build_theme()
-	_sfx = AudioStreamPlayer.new()
-	_sfx.name = "ButtonSounds"
-	_sfx.max_polyphony = 4
-	add_child(_sfx)
 	var menu_stream: AudioStream = MENU_THEME
 	if menu_stream is AudioStreamMP3:
 		(menu_stream as AudioStreamMP3).loop = true
@@ -203,13 +195,7 @@ func _player_position() -> Vector2:
 # --- events -----------------------------------------------------------------------------------
 
 func _on_node_added(node: Node) -> void:
-	if node is PixelMenuButton:
-		var button := node as PixelMenuButton
-		button.mouse_entered.connect(func() -> void:
-			if button.is_built():
-				_play_sfx(BUTTON_HOVER))
-		button.pressed.connect(_play_sfx.bind(BUTTON_PRESS))
-	elif node is ReplayPlayer:
+	if node is ReplayPlayer:
 		_play_ending()
 	elif node is Sprite2D and node.is_in_group("bodies") and mode == Mode.LEVEL:
 		_recent_bodies.append((node as Sprite2D).global_position)
@@ -233,11 +219,6 @@ func _play_ending() -> void:
 	_fade_out(_menu, 0.4, true)
 	_ending.play()
 	_set_volume(_ending, ENDING_DB, 0.0)
-
-
-func _play_sfx(stream: AudioStream) -> void:
-	_sfx.stream = stream
-	_sfx.play()
 
 
 # --- the beat ---------------------------------------------------------------------------------

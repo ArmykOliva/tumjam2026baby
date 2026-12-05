@@ -13,6 +13,11 @@ const HELP := "WASD move  LMB shoot  Wheel / 1 2 3 guns  R reload  Space dash  E
 var _enemies_at_start: int = -1
 var _player_seen: bool = false
 var _gun_panel: GunPanel
+## Fiah's HP bar (top left) and revolver cylinder (bottom left, while the pistol is in hand), drawn
+## for 1280x720, so at half size here.
+var _hp_bar: HPBar
+var _revolver: Revolver
+var _revolver_rounds: int = -1
 
 
 func _ready() -> void:
@@ -29,6 +34,21 @@ func _ready() -> void:
 	_gun_panel.offset_bottom = -30.0
 	_gun_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_gun_panel)
+	_hp_bar = HPBar.new()
+	_hp_bar.name = "HPBar"
+	_hp_bar.position = Vector2(8, 6)
+	_hp_bar.scale = Vector2(0.5, 0.5)
+	_hp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_hp_bar)
+	stats.offset_top += 34.0
+	stats.offset_bottom += 34.0
+	_revolver = Revolver.new()
+	_revolver.name = "Revolver"
+	_revolver.handles_input = false
+	_revolver.scale = Vector2(0.5, 0.5)
+	_revolver.position = Vector2(10, get_viewport().get_visible_rect().size.y - 70.0 - 64.0)
+	_revolver.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_revolver)
 
 
 func _process(_delta: float) -> void:
@@ -39,12 +59,15 @@ func _process(_delta: float) -> void:
 		_enemies_at_start = enemies.size() + waiting
 
 	var player := get_tree().get_first_node_in_group("player") as PlayerController
-	_gun_panel.player = player if player and not player.is_dead else null
+	# No gun on show until he has had the pot: he walks in unarmed.
+	_gun_panel.player = player if player and not player.is_dead and player.has_had_pot else null
 	if GameManager.game_over_reason == "escaped":
 		stats.text = ""
 		message.text = GameManager.ending_text(GameManager.ending) + "\n\nEnter to restart"
 		input_debug.text = ""
 		_gun_panel.player = null
+		_hp_bar.visible = false
+		_revolver.visible = false
 		return
 	if player == null or player.is_dead:
 		# The player is removed from the level when it dies.
@@ -52,17 +75,48 @@ func _process(_delta: float) -> void:
 		var ending := "Captured" if GameManager.game_over_reason == "captured" else "You died"
 		message.text = ending + "\nEnter to restart" if _player_seen else ""
 		input_debug.text = ""
+		_hp_bar.visible = false
+		_revolver.visible = false
 		return
 	_player_seen = true
 
 	var gun := player.gun
 	var ammo := "reloading..." if gun.is_reloading else "%d / %d" % [gun.ammo, gun.magazine_size]
 	var dash := "ready" if player.dash_cooldown_left <= 0.0 else "%.1f s" % player.dash_cooldown_left
-	stats.text = "HP  %d / %d\n%s  %s\nDash  %s\nEnemies  %d" % [
-		player.health, player.max_health, gun.display_name, ammo, dash, enemies.size() + waiting]
+	stats.text = "%s  %s\nDash  %s\nEnemies  %d" % [
+		gun.display_name, ammo, dash, enemies.size() + waiting]
+	_hp_bar.visible = true
+	_hp_bar.max_hp = player.max_health
+	_hp_bar.hp = player.health
+	if player.has_had_pot:
+		_update_revolver(gun)
+	else:
+		_revolver.visible = false
+		stats.text = "Dash  %s\nEnemies  %d" % [dash, enemies.size() + waiting]
 
 	message.text = _message(player, enemies, waiting)
 	input_debug.text = _input_state() if OS.is_debug_build() else ""
+
+
+## The revolver follows the pistol's magazine: a shot turns it one chamber, a finished reload
+## spins it back full. Anything else (switching back to the pistol) snaps it.
+func _update_revolver(gun: Pistol) -> void:
+	_revolver.visible = gun.kind == "pistol"
+	if not _revolver.visible:
+		_revolver_rounds = -1
+		return
+	if gun.is_reloading:
+		return
+	var rounds := mini(gun.ammo, Revolver.SLOTS)
+	if rounds == _revolver_rounds:
+		return
+	if rounds == _revolver_rounds - 1:
+		_revolver.shoot()
+	elif rounds == Revolver.SLOTS and _revolver_rounds >= 0:
+		_revolver.reload()
+	else:
+		_revolver.set_rounds(rounds)
+	_revolver_rounds = rounds
 
 
 func _living_enemies() -> Array[Enemy]:
@@ -171,7 +225,7 @@ class GunPanel extends Control:
 		var pip := Vector2(3, 6) if shell else Vector2(2, 5)
 		var step := pip.x + 1.0
 		var per_row := maxi(1, int((size.x - x) / step))
-		for i in gun.magazine_size:
+		for i in (0 if gun.kind == "pistol" else gun.magazine_size):
 			var row := floori(float(i) / per_row)
 			var col := i % per_row
 			var at := Vector2(x + col * step, 22 + row * (pip.y + 2))
