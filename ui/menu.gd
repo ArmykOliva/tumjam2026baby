@@ -12,6 +12,7 @@ const BUTTON_START_Y_RATIO := 0.42
 const BUTTON_SPACING := 80.0
 const BUTTON_STAGGER := 0.18
 const LOGO_TWEEN_TIME := 0.5
+const BUTTON_WIDTH := 128.0  # must match MenuButton.FINAL_SIZE.x
 
 enum State { IDLE, ACTIVE }
 
@@ -132,7 +133,7 @@ func _reposition() -> void:
 	var start_y := root.size.y * BUTTON_START_Y_RATIO
 	for i in range(buttons.size()):
 		buttons[i].position = Vector2(
-			(root.size.x - MenuButton.FINAL_SIZE.x) / 2.0,
+			(root.size.x - BUTTON_WIDTH) / 2.0,
 			start_y + i * BUTTON_SPACING
 		)
 
