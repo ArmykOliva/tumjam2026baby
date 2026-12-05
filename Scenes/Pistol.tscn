@@ -1,8 +1,8 @@
 [gd_scene format=3 uid="uid://cqahfqfwtwx22"]
 
 [ext_resource type="Texture2D" uid="uid://dm6qkf55ssmwt" path="res://icon.svg" id="1_1e1q2"]
-[ext_resource type="Script" uid="uid://bq1gsp06h68el" path="res://Pistol.gd" id="1_n8kc8"]
-[ext_resource type="PackedScene" uid="uid://cd14v3hvk2abx" path="res://Bullet.tscn" id="2_awtjx"]
+[ext_resource type="Script" uid="uid://bq1gsp06h68el" path="res://Scripts/Pistol.gd" id="1_n8kc8"]
+[ext_resource type="PackedScene" uid="uid://cd14v3hvk2abx" path="res://Scenes/Bullet.tscn" id="2_awtjx"]
 
 [node name="Pistol" type="Node2D" unique_id=56505605]
 script = ExtResource("1_n8kc8")

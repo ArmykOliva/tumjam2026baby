@@ -1,8 +1,8 @@
 [gd_scene format=3 uid="uid://cjo6q1furnc2k"]
 
-[ext_resource type="Script" uid="uid://kd3a3w2ndur0" path="res://PlayerController.gd" id="1_kpjcp"]
+[ext_resource type="Script" uid="uid://kd3a3w2ndur0" path="res://Scripts/PlayerController.gd" id="1_kpjcp"]
 [ext_resource type="Texture2D" uid="uid://dm6qkf55ssmwt" path="res://icon.svg" id="1_xhfnw"]
-[ext_resource type="PackedScene" uid="uid://cqahfqfwtwx22" path="res://Pistol.tscn" id="3_kne1u"]
+[ext_resource type="PackedScene" uid="uid://cqahfqfwtwx22" path="res://Scenes/Pistol.tscn" id="3_kne1u"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_ob4pf"]
 radius = 70.0

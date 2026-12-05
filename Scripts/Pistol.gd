@@ -43,6 +43,9 @@ func shoot() -> void:
 
 	spawn_bullet()
 	
+	if not is_enemy_weapon:
+		GameManager.start_combat()
+	
 	if ammo == 0:
 		reload()
 

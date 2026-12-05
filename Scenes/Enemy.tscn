@@ -1,0 +1,36 @@
+[gd_scene format=3 uid="uid://cmhvrbkv01l7c"]
+
+[ext_resource type="Texture2D" uid="uid://dm6qkf55ssmwt" path="res://icon.svg" id="1_2rape"]
+[ext_resource type="Script" uid="uid://bvr1b3gleu07f" path="res://Scripts/Enemy.gd" id="1_q773n"]
+[ext_resource type="PackedScene" uid="uid://cqahfqfwtwx22" path="res://Scenes/Pistol.tscn" id="2_hcyyc"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_ob4pf"]
+radius = 71.00704
+
+[node name="Enemy" type="CharacterBody2D" unique_id=1698670177]
+collision_layer = 4
+collision_mask = 31
+motion_mode = 1
+script = ExtResource("1_q773n")
+move_speed = 100.0
+detection_range = 150.0
+attack_range = 100.0
+
+[node name="Sprite2D" type="Sprite2D" parent="." unique_id=1239076227]
+texture = ExtResource("1_2rape")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=605550404]
+shape = SubResource("CircleShape2D_ob4pf")
+
+[node name="Pistol" parent="." unique_id=56505605 instance=ExtResource("2_hcyyc")]
+position = Vector2(100, 0)
+scale = Vector2(0.4, 0.4)
+is_enemy_weapon = true
+fire_cooldown = 0.5
+
+[node name="RayCast2D" type="RayCast2D" parent="." unique_id=279925831]
+collision_mask = 3
+
+[node name="NavigationAgent2D" type="NavigationAgent2D" parent="." unique_id=394395976]
+path_desired_distance = 5.0
+target_desired_distance = 5.0

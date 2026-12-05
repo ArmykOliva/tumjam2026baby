@@ -1,0 +1,174 @@
+class_name Enemy
+extends CharacterBody2D
+
+enum State {
+	PEACEFUL,
+	IDLE,
+	CHASE,
+	ATTACK,
+	DEAD
+}
+
+@onready var navigation_agent: NavigationAgent2D = $NavigationAgent2D
+
+@export_group("Navigation")
+@export var path_update_interval: float = 0.2
+
+var path_update_remaining: float = 0.0
+var has_navigation_target: bool = false
+
+@export var move_speed: float = 180.0
+@export var detection_range: float = 400.0
+@export var attack_range: float = 250.0
+@export var max_health: int = 3
+
+@onready var pistol: Pistol = $Pistol
+@onready var raycast: RayCast2D = $RayCast2D
+
+var current_state: State = State.PEACEFUL
+var player: Node2D
+var health: int
+
+
+func _ready() -> void:
+	health = max_health
+
+	player = get_tree().get_first_node_in_group("player") as Node2D
+
+	GameManager.combat_started.connect(_on_combat_started)
+
+	if GameManager.is_combat_active:
+		_on_combat_started()
+
+
+func _physics_process(delta: float) -> void:
+	if current_state == State.DEAD:
+		return
+
+	if not is_instance_valid(player):
+		return
+
+	match current_state:
+		State.PEACEFUL:
+			handle_peaceful()
+
+		State.IDLE:
+			handle_idle()
+
+		State.CHASE:
+			handle_chase(delta)
+
+		State.ATTACK:
+			handle_attack()
+
+	move_and_slide()
+
+
+func handle_idle() -> void:
+	velocity = Vector2.ZERO
+
+	if can_see_player():
+		current_state = State.CHASE
+		
+		
+func handle_peaceful() -> void:
+	velocity = Vector2.ZERO
+
+
+func handle_chase(delta: float) -> void:
+	var distance = global_position.distance_to(
+		player.global_position
+	)
+
+	if distance <= attack_range and can_see_player():
+		velocity = Vector2.ZERO
+		has_navigation_target = false
+		current_state = State.ATTACK
+		return
+
+	navigate_to(player.global_position, move_speed, delta)
+
+
+func handle_attack() -> void:
+	velocity = Vector2.ZERO
+
+	look_at(player.global_position)
+
+	var distance = global_position.distance_to(
+		player.global_position
+	)
+
+	if distance > attack_range or not can_see_player():
+		current_state = State.CHASE
+		return
+
+	pistol.shoot()
+
+
+func can_see_player() -> bool:
+	var distance = global_position.distance_to(
+		player.global_position
+	)
+
+	if distance > detection_range:
+		return false
+
+	raycast.target_position = raycast.to_local(
+		player.global_position
+	)
+
+	raycast.force_raycast_update()
+
+	return raycast.get_collider() == player
+
+
+func take_damage(damage: int) -> void:
+	if current_state == State.DEAD:
+		return
+
+	health -= damage
+
+	if health <= 0:
+		die()
+
+
+func die() -> void:
+	current_state = State.DEAD
+	velocity = Vector2.ZERO
+	queue_free()
+	
+func _on_combat_started() -> void:
+	if current_state == State.PEACEFUL:
+		current_state = State.IDLE
+		
+		
+func navigate_to(
+	target: Vector2,
+	speed: float,
+	delta: float
+) -> void:
+
+	if NavigationServer2D.map_get_iteration_id(
+		navigation_agent.get_navigation_map()
+	) == 0:
+		velocity = Vector2.ZERO
+		return
+
+	path_update_remaining -= delta
+
+	if not has_navigation_target or path_update_remaining <= 0.0:
+		navigation_agent.target_position = target
+		path_update_remaining = path_update_interval
+		has_navigation_target = true
+
+	if navigation_agent.is_navigation_finished():
+		velocity = Vector2.ZERO
+		return
+
+	var next_position = navigation_agent.get_next_path_position()
+	var direction = global_position.direction_to(next_position)
+
+	velocity = direction * speed
+
+	if direction != Vector2.ZERO:
+		look_at(next_position)

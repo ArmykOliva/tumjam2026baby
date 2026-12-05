@@ -19,6 +19,14 @@ run/main_scene="uid://c1ngyb235gdaw"
 config/features=PackedStringArray("4.7", "Forward Plus")
 config/icon="res://icon.svg"
 
+[autoload]
+
+GameManager="*uid://dvmfmmvc5ghnn"
+
+[global_group]
+
+player=""
+
 [input]
 
 MoveUp={

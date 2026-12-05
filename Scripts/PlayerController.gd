@@ -5,7 +5,18 @@ extends CharacterBody2D
 
 @onready var pistol: Pistol = $Pistol
 
+@export var max_health: int = 5
+
+var health: int
+var is_dead: bool = false
+
+func _ready() -> void:
+	health = max_health
+
 func _physics_process(_delta: float) -> void:
+	if is_dead:
+		return
+		
 	handle_movement()
 	handle_rotation()
 	move_and_slide()
@@ -33,3 +44,21 @@ func handle_attack() -> void:
 
 	if Input.is_action_just_pressed("Reload"):
 		pistol.reload()
+		
+func take_damage(damage: int) -> void:
+	if is_dead:
+		return
+
+	health -= damage
+
+	if health <= 0:
+		die()
+
+
+func die() -> void:
+	is_dead = true
+	velocity = Vector2.ZERO
+
+	print("Player died!")
+
+	queue_free()
