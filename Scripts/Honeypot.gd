@@ -7,7 +7,9 @@ extends Node2D
 ##     (block_cost). The enemies near him (within surround_radius) stop shooting and close in,
 ##     spreading around him (one always from the exit side). If any of them touches him (a Shield
 ##     Chaser's shield counts), he's captured: game over. The enemies further off keep shooting.
-##   - LMB while raised: throw it at the cursor. It flies in a straight line, fast and spinning,
+##     All of this only once the enemies are hostile (after the first shot or throw); before
+##     that they leave him alone.
+##   - LMB while raised: throw it at the cursor. Like a shot, it makes everyone hostile. It flies in a straight line, fast and spinning,
 ##     bounces off walls, furniture and doors, and slows down until it stops. While it is fast,
 ##     any enemy it hits dies, and it bounces off the body and goes on slower. Where it first
 ##     hits something (or where it stops, if it hits nothing) it bursts: every enemy within
@@ -196,7 +198,7 @@ func _follow_carrier() -> void:
 		return
 	if is_raised:
 		global_position = carrier.global_position + HELD_UP.rotated(carrier.rotation)
-		if carrier.is_touching_enemy() and _capture():
+		if GameManager.is_combat_active and carrier.is_touching_enemy() and _capture():
 			return
 	else:
 		global_position = carrier.global_position + ON_SHOULDER.rotated(carrier.rotation)
@@ -256,6 +258,8 @@ func enemies_in_splash(point: Vector2) -> Array[Enemy]:
 func throw_to(target: Vector2) -> void:
 	if pot_state != PotState.CARRIED or not is_raised or not is_instance_valid(carrier):
 		return
+	# A throw gives him away like a shot does.
+	GameManager.start_combat()
 	var player := carrier
 	var facing := Vector2.from_angle(player.rotation)
 	_done_with.clear()
