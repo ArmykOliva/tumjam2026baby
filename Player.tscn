@@ -1,5 +1,6 @@
 [gd_scene format=3 uid="uid://cjo6q1furnc2k"]
 
+[ext_resource type="Script" uid="uid://kd3a3w2ndur0" path="res://PlayerController.gd" id="1_kpjcp"]
 [ext_resource type="Texture2D" uid="uid://dm6qkf55ssmwt" path="res://icon.svg" id="1_xhfnw"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_ob4pf"]
@@ -7,6 +8,7 @@ radius = 70.0
 
 [node name="Player" type="CharacterBody2D" unique_id=1830762025]
 motion_mode = 1
+script = ExtResource("1_kpjcp")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1865255658]
 shape = SubResource("CircleShape2D_ob4pf")
