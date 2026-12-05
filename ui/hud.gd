@@ -5,6 +5,7 @@ extends CanvasLayer
 
 @onready var stats: Label = $Stats
 @onready var message: Label = $Message
+@onready var input_debug: Label = $InputDebug
 
 var _chasers_at_start: int = -1
 
@@ -24,6 +25,16 @@ func _process(_delta: float) -> void:
 	stats.text = "HP  %d / %d\nAmmo  %s\nChasers  %d" % [player.hp, player.max_hp, ammo, chasers.size()]
 
 	message.text = _message(player, pot, chasers)
+	input_debug.text = _input_state() if OS.is_debug_build() else ""
+
+
+## Shows which game keys the game receives right now, to check that input reaches the window.
+func _input_state() -> String:
+	var held: PackedStringArray = []
+	for action in ["MoveUp", "MoveLeft", "MoveDown", "MoveRight", "Shoot", "RaisePot", "Reload"]:
+		if Input.is_action_pressed(action):
+			held.append(action)
+	return "input: " + (", ".join(held) if held.size() > 0 else "-")
 
 
 func _message(player: PlayerController, pot: Honeypot, chasers: Array[Node]) -> String:
