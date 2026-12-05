@@ -14,6 +14,10 @@
 [ext_resource type="Texture2D" path="res://aseprite/playerDead_n.png" id="14_dead_n"]
 [ext_resource type="PackedScene" path="res://Scenes/SMG.tscn" id="15_smg"]
 [ext_resource type="PackedScene" path="res://Scenes/Shotgun.tscn" id="16_shotgun"]
+[ext_resource type="Texture2D" path="res://aseprite/playerReloadPistol.png" id="40_reload_pistol"]
+[ext_resource type="Texture2D" path="res://aseprite/playerReloadSMG.png" id="41_reload_smg"]
+[ext_resource type="Texture2D" path="res://aseprite/playerReloadShotgun.png" id="42_reload_shotgun"]
+[ext_resource type="Texture2D" path="res://aseprite/playerGunLowered.png" id="43_lowered"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_ob4pf"]
 radius = 70.0
@@ -27,6 +31,7 @@ script = ExtResource("1_kpjcp")
 body_plain = ExtResource("4_plain")
 body_gun = ExtResource("4_plain")
 body_pot = ExtResource("6_pot")
+body_lowered = ExtResource("43_lowered")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1865255658]
 shape = SubResource("CircleShape2D_ob4pf")
@@ -40,6 +45,7 @@ scale = Vector2(10, 10)
 texture = ExtResource("4_plain")
 
 [node name="Pistol" parent="." unique_id=56505605 instance=ExtResource("3_kne1u")]
+player_reload_body = ExtResource("40_reload_pistol")
 position = Vector2(274.4, 100)
 scale = Vector2(0.4, 0.4)
 
@@ -47,10 +53,12 @@ scale = Vector2(0.4, 0.4)
 visible = false
 
 [node name="SMG" parent="." instance=ExtResource("15_smg")]
+player_reload_body = ExtResource("41_reload_smg")
 position = Vector2(284.4, 100)
 scale = Vector2(0.4, 0.4)
 
 [node name="Shotgun" parent="." instance=ExtResource("16_shotgun")]
+player_reload_body = ExtResource("42_reload_shotgun")
 position = Vector2(284.4, 70)
 scale = Vector2(0.4, 0.4)
 

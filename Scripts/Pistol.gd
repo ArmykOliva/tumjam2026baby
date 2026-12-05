@@ -38,6 +38,10 @@ extends Node2D
 @export var recoil_push: float = 0.0
 ## The player's body drawn holding this gun (CharacterLook.show_body). Empty: the player's default.
 @export var player_body: Texture2D
+## The player's body while reloading this gun: 64 px frames side by side, played along the reload
+## (reload_frame()). Pistol / SMG: tilt in, mag out, new mag, slam, rack, back. Shotgun: tilt in,
+## shell, push (these two again for every shell missing), pump back, pump forward.
+@export var player_reload_body: Texture2D
 
 @onready var muzzle: Marker2D = $Muzzle
 
@@ -46,6 +50,10 @@ var cooldown_remaining: float = 0.0
 var is_reloading: bool = false
 ## Seconds left until the reload is done.
 var reload_left: float = 0.0
+## The frames of reload_body this reload goes through, in order (the shotgun's depend on the shells
+## missing), and how far it has got (fires the clicks, sparks and pump as it goes).
+var _reload_steps: Array[int] = []
+var _reload_step: int = -1
 
 
 func _ready() -> void:
@@ -58,6 +66,7 @@ func _process(delta: float) -> void:
 	cooldown_remaining = maxf(-1.0 / 60.0 if automatic else 0.0, cooldown_remaining - delta)
 	if is_reloading:
 		reload_left -= delta
+		_advance_reload()
 		if reload_left <= 0.0:
 			ammo = magazine_size
 			is_reloading = false
@@ -107,12 +116,61 @@ func reload() -> void:
 		return
 	is_reloading = true
 	reload_left = reload_time
+	_reload_steps = reload_steps(magazine_size - ammo)
+	_reload_step = -1
+	# the empty mag drops out and stays on the floor (the shotgun has none)
+	if kind != "shotgun" and is_inside_tree():
+		GunFx.drop_mag(self)
+
+
+## The reload_body frames for a reload with `missing` rounds to load.
+func reload_steps(missing: int) -> Array[int]:
+	var steps: Array[int] = [0]
+	if kind == "shotgun":
+		for i in maxi(missing, 1):
+			steps.append_array([1, 2])  # hand brings a shell, pushes it in
+		steps.append_array([3, 4])  # pump
+	else:
+		steps.append_array([1, 2, 3, 4, 5])
+	return steps
+
+
+## The frame of player_reload_body to show now, -1 when not reloading.
+func reload_frame() -> int:
+	if not is_reloading or _reload_steps.is_empty():
+		return -1
+	var i := mini(int(reload_progress() * _reload_steps.size()), _reload_steps.size() - 1)
+	return _reload_steps[i]
+
+
+## Steps the reload on with its progress: the click as the new mag goes in, a spark per shell, the
+## pump's kick. Only the player's guns; an enemy's reload is just the dropped mag.
+func _advance_reload() -> void:
+	if _reload_steps.is_empty():
+		return
+	var now := mini(int(reload_progress() * _reload_steps.size()), _reload_steps.size() - 1)
+	while _reload_step < now:
+		_reload_step += 1
+		if is_enemy_weapon or not is_inside_tree():
+			continue
+		var f := _reload_steps[_reload_step]
+		if kind == "shotgun":
+			if f == 2:
+				GunFx.shell_in(self)
+			elif f == 3:
+				GunFx.pump(self)
+		elif f == 3:
+			GunFx.mag_in(self)
+		elif f == 4:
+			GunFx.rack(self)
 
 
 ## Stops a reload that is under way (the gun was put away). The magazine stays as it was.
 func cancel_reload() -> void:
 	is_reloading = false
 	reload_left = 0.0
+	_reload_steps.clear()
+	_reload_step = -1
 
 
 ## How far the reload is (0..1), 1 when not reloading.
