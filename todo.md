@@ -1,14 +1,16 @@
 main todos
 [] player
    [] animation system
-   [] camera focus / smoothing / zoom  / screen shake
+   [] camera focus / smoothing / zoom  / screen shake / camera looks a bit at cursor
    [] player size scale
    [] collisions
+   [] -
    
 [] zbrane (colt, uzi, winchester, sawed off pump shotgun)
    [] - reloading
    [] - gun swapping
    [] - gun inventory
+   [] - zpetny raz
    [] - honeypot/baby (shield and throwable) - honey pot getting more fucked up (more sprites) - honeypot doom 1 like sprite for health of it
 [] enemies - how many types of enemies?
    [] - state machine (state for peaceful)
