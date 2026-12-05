@@ -28,7 +28,7 @@ const BOUNCE_SPEED := 4.0
 const BOUNCE_AMOUNT := 4.0
 const POKE_AMOUNT := 6.0
 const MARGIN := 16.0
-const DECOR_LIFT := 32.0  # how far the top decoration floats above the bar
+const DECOR_LIFT := 16.0  # how far the top decoration floats above the bar
 const FOCUS_SCALE := 1.15
 const FOCUS_SHIFT := 8.0  # px the focused sprite nudges toward the center
 const FADE_TIME := 0.5
@@ -133,7 +133,9 @@ func _make_segment(raw: String, ends_conversation: bool) -> Dictionary:
 	var m := name_re.search(raw)
 	if m != null:
 		name = m.get_string(1).strip_edges()
-		text = raw.substr(m.get_end())
+		# Remove only the name tag itself; other tags (<define_L>, <person>...)
+		# may appear before or after it and must survive.
+		text = raw.substr(0, m.get_start()) + raw.substr(m.get_end())
 	return {
 		"name": name,
 		"parts": _tokenize(text),
