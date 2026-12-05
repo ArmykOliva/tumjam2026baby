@@ -15,7 +15,7 @@ extends CanvasLayer
 signal dialogue_finished
 
 const BAR_HEIGHT_RATIO := 0.2
-const CHAR_TIME := 0.03
+const CHAR_TIME := 0.04
 const COMMA_WAIT := 0.25
 const DOT_WAIT := 0.5
 const BOUNCE_SPEED := 4.0
@@ -51,18 +51,41 @@ func _ready() -> void:
 	_run_conversation()
 
 func _load_textures() -> void:
-	decor.texture = _load_tex("res://dialogue/Dialogue_decor.png")
-	tile_left.texture = _load_tex("res://dialogue/Dialogue_tile.png")
-	tile_right.texture = _load_tex("res://dialogue/Dialogue_tile.png")
+	# Real art wins; otherwise a generated placeholder keeps the UI visible.
+	decor.texture = _load_tex("res://dialogue/Dialogue_decor.png", _placeholder_tex(Vector2i(64, 16), "bar"))
+	tile_left.texture = _load_tex("res://dialogue/Dialogue_tile.png", _placeholder_tex(Vector2i(16, 16), "tile"))
+	tile_right.texture = _load_tex("res://dialogue/Dialogue_tile.png", _placeholder_tex(Vector2i(16, 16), "tile"))
 	tile_left.stretch_mode = TextureRect.STRETCH_TILE
 	tile_right.stretch_mode = TextureRect.STRETCH_TILE
-	continue_icon.texture = _load_tex("res://dialogue/dialogue_continue.png")
-	start_icon.texture = _load_tex("res://dialogue/dialogue_start.png")
+	continue_icon.texture = _load_tex("res://dialogue/dialogue_continue.png", _placeholder_tex(Vector2i(16, 16), "down"))
+	start_icon.texture = _load_tex("res://dialogue/dialogue_start.png", _placeholder_tex(Vector2i(16, 16), "right"))
 
-func _load_tex(path: String) -> Texture2D:
+func _load_tex(path: String, placeholder: Texture2D) -> Texture2D:
 	if ResourceLoader.exists(path):
 		return load(path)
-	return null
+	return placeholder
+
+## Generates a simple placeholder texture so the UI is visible before the
+## real PNGs are added. shape: "bar", "tile", "down" (continue), "right" (start).
+func _placeholder_tex(size: Vector2i, shape: String) -> Texture2D:
+	var img := Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)
+	img.fill(Color.TRANSPARENT)
+	match shape:
+		"bar":
+			img.fill(Color(0.9, 0.7, 0.2))
+		"tile":
+			img.fill(Color(0.9, 0.7, 0.2, 0.6))
+		"down":  # down-pointing triangle (continue)
+			for y in range(size.y):
+				for x in range(size.x):
+					if y <= size.y * (1.0 - abs(2.0 * x / float(size.x) - 1.0)):
+						img.set_pixel(x, y, Color.WHITE)
+		"right":  # right-pointing arrow (start)
+			for y in range(size.y):
+				for x in range(size.x):
+					if x <= size.x * (1.0 - abs(2.0 * y / float(size.y) - 1.0)):
+						img.set_pixel(x, y, Color.WHITE)
+	return ImageTexture.create_from_image(img)
 
 func _read_dialogue_file() -> String:
 	if not FileAccess.file_exists(DIALOGUE_FILE):
