@@ -69,7 +69,7 @@ func _build_nodes() -> void:
 	for i in 4:
 		var wall := TextureRect.new()
 		wall.texture = WALL
-		wall.stretch_mode = TextureRect.STRETCH_MODE_TILE
+		wall.stretch_mode = TextureRect.STRETCH_TILE
 		wall.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(wall)
 		_walls.append(wall)
@@ -150,7 +150,7 @@ func _layout(v: float, h: float) -> void:
 	# Diamonds straddle each corner along the horizontal edge.
 	var idx := 0
 	for corner_i in 4:
-		var corner_center := corner_pos[corner_i] + CORNER_SIZE / 2.0
+		var corner_center: Vector2 = corner_pos[corner_i] + CORNER_SIZE / 2.0
 		for d in DIAMONDS_PER_CORNER:
 			var offset := (d - (DIAMONDS_PER_CORNER - 1) / 2.0) * DIAMOND_SPACING
 			_diamonds[idx].position = corner_center + Vector2(offset, 0.0) - DIAMOND_SIZE / 2.0
