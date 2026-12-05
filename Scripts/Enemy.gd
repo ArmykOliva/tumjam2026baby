@@ -34,7 +34,7 @@ func _ready() -> void:
 	health = max_health
 
 	player = get_tree().get_first_node_in_group("player") as Node2D
-
+	
 	GameManager.combat_started.connect(_on_combat_started)
 
 	if GameManager.is_combat_active:
@@ -61,7 +61,10 @@ func _physics_process(delta: float) -> void:
 		State.ATTACK:
 			handle_attack()
 
+	var intended_velocity = velocity
+
 	move_and_slide()
+	handle_door_collisions(intended_velocity, delta)
 
 
 func handle_idle() -> void:
@@ -172,3 +175,27 @@ func navigate_to(
 
 	if direction != Vector2.ZERO:
 		look_at(next_position)
+		
+func handle_door_collisions(
+	intended_velocity: Vector2,
+	delta: float
+) -> void:
+
+	if intended_velocity.is_zero_approx():
+		return
+
+	for i in range(get_slide_collision_count()):
+		var collision = get_slide_collision(i)
+		var collider = collision.get_collider()
+
+		if collider is AnimatableBody2D:
+			var door = collider.get_parent()
+
+			if door is Door:
+				if intended_velocity.dot(collision.get_normal()) < 0:
+					door.push_open(
+						collision.get_position(),
+						intended_velocity,
+						delta
+					)
+					

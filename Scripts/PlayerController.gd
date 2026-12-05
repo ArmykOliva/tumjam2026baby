@@ -53,6 +53,7 @@ func _physics_process(delta: float) -> void:
 		handle_movement()
 	handle_rotation()
 	move_and_slide()
+	handle_door_collisions(velocity, delta)
 	handle_attack()
 
 
@@ -164,3 +165,26 @@ func _spawn_trail_ghost() -> void:
 	var tween := ghost.create_tween()
 	tween.tween_property(ghost, "modulate:a", 0.0, 0.2)
 	tween.tween_callback(ghost.queue_free)
+	
+func handle_door_collisions(
+	intended_velocity: Vector2,
+	delta: float
+) -> void:
+
+	if intended_velocity.is_zero_approx():
+		return
+
+	for i in range(get_slide_collision_count()):
+		var collision = get_slide_collision(i)
+		var collider = collision.get_collider()
+
+		if collider is AnimatableBody2D:
+			var door = collider.get_parent()
+
+			if door is Door:
+				if intended_velocity.dot(collision.get_normal()) < 0:
+					door.push_open(
+						collision.get_position(),
+						intended_velocity,
+						delta
+					)
