@@ -38,6 +38,8 @@ func kill() -> void:
 	_combo_left = 0.8
 	_kill = 1.0
 	_hit = 0.0
+	# a tiny crunchy tick, a little higher with every kill in a row
+	Sfx.play("ui_kill_tick", null, -2.0, 1.0 + 0.07 * minf(_combo - 1, 5))
 
 
 func _process(delta: float) -> void:

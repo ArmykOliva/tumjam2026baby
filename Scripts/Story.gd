@@ -745,6 +745,7 @@ func _pickup_moment() -> void:
 	if _player == null or not is_instance_valid(_player):
 		return
 	var scene := get_tree().current_scene
+	Sfx.play("honey_moment")
 	var cam := get_viewport().get_camera_2d()
 	if cam:
 		var base := cam.zoom

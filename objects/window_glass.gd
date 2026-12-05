@@ -200,6 +200,9 @@ static func _glass_burst(from: Node2D, at: Vector2, direction: Vector2, pane_rot
 		debris.bits(colours, 6, spot, dir, Vector2(40, 170), Vector2(1, 3), 0.0, false, 0.7, 8.0, Vector2(20, 90))
 	debris.bits(colours, 5, at, -dir, Vector2(20, 70), Vector2(1, 2), 0.0, false, 0.8, 8.0, Vector2(20, 60))
 	GunFx.flash(from.get_tree().current_scene, at, Color(0.8, 0.92, 1.0), 0.7, 0.2, 0.1)
+	var sfx := from.get_node_or_null("/root/Sfx")
+	if sfx:
+		sfx.play("window_shatter", at)
 	var blood := BloodSystem.find(from)
 	if blood:
 		blood.shake(1.6)

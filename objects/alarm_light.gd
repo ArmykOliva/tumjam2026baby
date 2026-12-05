@@ -29,6 +29,14 @@ const OFF_WALL := 7.0
 @export var beacon_turn := 3.4
 
 static var _beam_texture: ImageTexture
+## The siren: one shared loop for every alarm that's on (not one per light), in the level's scene
+## (a restart frees it), louder the nearer the closest lit alarm is to the camera.
+const SIREN_SOUND := "res://audio/sfx/alarm_loop.ogg"
+const SIREN_NEAR_DB := -5.0
+const SIREN_FAR_DB := -15.0
+const SIREN_FAR := 500.0
+static var _siren: AudioStreamPlayer
+static var _siren_frame := -1
 
 var _lit := false
 var _t := 0.0
@@ -58,6 +66,44 @@ func _ready() -> void:
 
 func set_on(value: bool) -> void:
 	on = value
+	if not Engine.is_editor_hint() and is_inside_tree():
+		_update_siren(true)
+
+
+## Plays the shared siren while any alarm in the level is on, stops it when none is.
+func _update_siren(now := false) -> void:
+	if not now and _siren_frame == Engine.get_process_frames() and is_instance_valid(_siren):
+		return
+	_siren_frame = Engine.get_process_frames()
+	var nearest := INF
+	var view := get_viewport().get_camera_2d()
+	var from := view.get_screen_center_position() if view else global_position
+	for node in get_tree().get_nodes_in_group("alarm"):
+		if node is AlarmLight and (node as AlarmLight).on:
+			nearest = minf(nearest, (node as AlarmLight).global_position.distance_to(from))
+	if nearest == INF:
+		if is_instance_valid(_siren):
+			_siren.stop()
+		return
+	if not is_instance_valid(_siren):
+		var scene := get_tree().current_scene
+		if scene == null or not ResourceLoader.exists(SIREN_SOUND):
+			return
+		var stream := load(SIREN_SOUND) as AudioStreamOggVorbis
+		stream.loop = true
+		_siren = AudioStreamPlayer.new()
+		_siren.name = "AlarmSiren"
+		_siren.stream = stream
+		_siren.bus = "SFX"
+		scene.add_child(_siren)
+	_siren.volume_db = lerpf(SIREN_NEAR_DB, SIREN_FAR_DB, clampf(nearest / SIREN_FAR, 0.0, 1.0))
+	if not _siren.playing:
+		_siren.play()
+
+
+## The siren is the level's: a light leaving with the level doesn't leave it running elsewhere.
+static func siren() -> AudioStreamPlayer:
+	return _siren if is_instance_valid(_siren) else null
 
 
 func _process(delta: float) -> void:
@@ -71,6 +117,7 @@ func _process(delta: float) -> void:
 			_beacon.rotation = wrapf(_beacon.rotation + beacon_turn * delta, -PI, PI)
 	if not on:
 		return
+	_update_siren()
 	_t += delta
 	if _t >= blink_time:
 		_t = 0.0

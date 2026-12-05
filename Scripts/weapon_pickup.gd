@@ -153,6 +153,7 @@ func _on_body_entered(body: Node2D) -> void:
 func _juice(player: PlayerController) -> void:
 	var level := get_tree().current_scene
 	var at := global_position
+	Sfx.play("pickup_weapon", at)
 	if level:
 		GunFx.flash(level, at, Color(1.0, 0.92, 0.7), 0.9, 0.3, 0.18)
 		for direction in [Vector2.UP, Vector2.DOWN]:
