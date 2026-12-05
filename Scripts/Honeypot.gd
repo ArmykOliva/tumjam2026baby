@@ -22,8 +22,12 @@ enum PotState { GROUND, CARRIED, FLYING }
 ## While the pot is raised, each enemy heads for a point this much closer to the player than
 ## it is now, on its own side of him, so they come straight in from all sides.
 const APPROACH_STEP := 40.0
-## Walls block the throw.
-const WALL_MASK := 1
+## What stops the pot in flight and shields enemies from the splash: walls (layer 1) and closed
+## swing doors (layer 9, "doors"). Low furniture doesn't: the pot flies over it. Breakables
+## (bottles, crates, plants) share the walls layer, so they're left out by hand (_not_walls).
+const WALL_MASK := 1 | 256
+## The pot's size in flight, for checking that it fits past walls (no slipping through a corner).
+const FLIGHT_RADIUS := 4.0
 ## Where the pot is in the player's sprites (pixels from his centre, facing right): on his
 ## shoulder, and held up to throw. The player's sprites draw it there, so its own sprite hides.
 const ON_SHOULDER := Vector2(10, -10)
@@ -139,19 +143,30 @@ func landing_point(target: Vector2) -> Vector2:
 	var offset := target - from
 	if offset.length() > throw_range:
 		offset = offset.normalized() * throw_range
-	var to := from + offset
-	var hit := get_world_2d().direct_space_state.intersect_ray(
-		PhysicsRayQueryParameters2D.create(from, to, WALL_MASK))
-	if not hit.is_empty():
-		to = hit.position - offset.normalized() * 6.0
-	return to
+	# Sweep a pot-sized circle along the throw: it stops where it would touch a wall or door.
+	var circle := CircleShape2D.new()
+	circle.radius = FLIGHT_RADIUS
+	var query := PhysicsShapeQueryParameters2D.new()
+	query.shape = circle
+	query.transform = Transform2D(0.0, from)
+	query.motion = offset
+	query.collision_mask = WALL_MASK
+	query.exclude = _not_walls()
+	var safe: float = get_world_2d().direct_space_state.cast_motion(query)[0]
+	return from + offset * safe
 
 
-## Enemies the splash would hit if the pot landed at the point.
+## Enemies the splash would hit if the pot landed at the point: in range, and with no wall or
+## closed door between them and the point.
 func enemies_in_splash(point: Vector2) -> Array[Enemy]:
 	var hit: Array[Enemy] = []
+	var space := get_world_2d().direct_space_state
+	var skip := _not_walls()
 	for enemy in _alive_enemies():
-		if enemy.global_position.distance_to(point) <= splash_radius:
+		if enemy.global_position.distance_to(point) > splash_radius:
+			continue
+		var ray := PhysicsRayQueryParameters2D.create(point, enemy.global_position, WALL_MASK, skip)
+		if space.intersect_ray(ray).is_empty():
 			hit.append(enemy)
 	return hit
 
@@ -162,6 +177,13 @@ func throw_to(target: Vector2) -> void:
 	# A throw gives him away like a shot does.
 	GameManager.start_combat()
 	var land := landing_point(target)
+	# Held up against a wall, the pot is drawn past it. Then it leaves from his hands instead, so it
+	# never starts its flight on the other side.
+	var hands := carrier.global_position
+	var through := get_world_2d().direct_space_state.intersect_ray(
+		PhysicsRayQueryParameters2D.create(hands, global_position, WALL_MASK, _not_walls()))
+	if not through.is_empty():
+		global_position = hands
 	var flight := clampf(global_position.distance_to(land) / throw_speed, 0.12, 0.5)
 
 	_set_targets([])
@@ -195,6 +217,16 @@ func _land() -> void:
 	splashed.emit(global_position, killed.size())
 	# Low honey: glitch soon after the hit.
 	_glitch_wait = minf(_glitch_wait, 0.6)
+
+
+## Bodies on the walls layer that aren't walls: the breakables. The pot flies over them.
+func _not_walls() -> Array[RID]:
+	var out: Array[RID] = []
+	var level := get_tree().current_scene
+	if level:
+		for node in level.find_children("*", "Breakable", true, false):
+			out.append((node as CollisionObject2D).get_rid())
+	return out
 
 
 func _capture() -> bool:
