@@ -222,8 +222,22 @@ func _on_game_over() -> void:
 		_set_muffle(true, 0.6)
 
 
+## He reached the door: the music stops dead (the ending reveal, ui/ending/ending_reveal.gd).
 func _on_escaped(_ending_name: String) -> void:
-	_fade_out(_theme, 2.5, true)
+	cut()
+
+
+## Stops all the music at once, no fade.
+func cut() -> void:
+	for player in [_menu, _theme, _ending]:
+		_kill_tween(player.name)
+		player.stop()
+	for i in THEME_LAYERS.size():
+		_kill_tween("layer%d" % i)
+	layer = -1
+	_last_hit = -1
+	pulse = 0.0
+	_set_muffle(false, 0.0)
 
 
 func _play_ending() -> void:
