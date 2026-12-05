@@ -23,6 +23,7 @@ const BUTTON_WIDTH := 256.0  # must match PixelMenuButton.FINAL_SIZE.x
 const ECHO_DARKEN := 0.5
 const ECHO_AMOUNT := 24.0  # max horizontal offset of the echo, px
 const ECHO_SPEED := 2.0
+const ECHO_VERTICAL_OFFSET := 6.0  # fixed vertical offset of the echo, px
 
 enum State { IDLE, ACTIVE }
 
@@ -104,7 +105,7 @@ func _process(delta: float) -> void:
 func _update_logo_echo() -> void:
 	# Echo slides right -> left -> right, always (idle or active).
 	_echo_offset = sin(pulse_t * ECHO_SPEED) * ECHO_AMOUNT
-	_logo_echo.position = logo.position + Vector2(_echo_offset, 0)
+	_logo_echo.position = logo.position + Vector2(_echo_offset, ECHO_VERTICAL_OFFSET)
 
 func _on_cursor_activity() -> void:
 	if state == State.IDLE:
@@ -168,7 +169,7 @@ func _logo_target_pos() -> Vector2:
 ## p is the visual top-left of the logo texture.
 func _set_logo_pos(p: Vector2) -> void:
 	logo.position = p
-	_logo_echo.position = p + Vector2(_echo_offset, 0)
+	_logo_echo.position = p + Vector2(_echo_offset, ECHO_VERTICAL_OFFSET)
 
 func _tween_logo(target: Vector2) -> void:
 	var from := logo.position
