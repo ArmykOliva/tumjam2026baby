@@ -138,6 +138,10 @@ func _spin_case() -> void:
 	tw.tween_property(_case, "rotation", deg_to_rad(_case_angle), SPIN_TIME) \
 		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
+## Fired empty (the HUD calls it): the jam twitch.
+func jam() -> void:
+	_jam()
+
 ## Empty gun: rotate left by JAM_DEG, then return to the current angle.
 func _jam() -> void:
 	var tw := create_tween()
