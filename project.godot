@@ -24,6 +24,7 @@ config/icon="res://icon.svg"
 GameManager="*uid://dvmfmmvc5ghnn"
 Music="*res://Scripts/Music.gd"
 Story="*res://Scripts/Story.gd"
+Checkpoint="*res://Scripts/Checkpoint.gd"
 
 [display]
 
