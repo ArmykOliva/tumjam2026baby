@@ -45,6 +45,10 @@ const ECHO3_HORIZONTAL_OFFSET := 0.0
 const ECHO3_SPEED := 2.0
 const ECHO3_PHASE := 3*PI/2
 
+## The menu is laid out for a window this big. The game draws at 640x360 and scales up, so while
+## the menu shows, the window draws at this size instead (put back when the menu goes).
+const DESIGN_SIZE := Vector2i(1280, 720)
+
 enum State { IDLE, ACTIVE }
 
 @onready var root: Control = $MenuRoot
@@ -66,6 +70,17 @@ var _logo_echo: TextureRect
 var _logo_echo2: TextureRect
 var _logo_echo3: TextureRect
 var _stagger_running := false
+var _game_size := Vector2i.ZERO
+
+func _enter_tree() -> void:
+	var win := get_window()
+	_game_size = win.content_scale_size
+	if _game_size != Vector2i.ZERO and _game_size.x < DESIGN_SIZE.x:
+		win.content_scale_size = DESIGN_SIZE
+
+func _exit_tree() -> void:
+	if _game_size != Vector2i.ZERO:
+		get_window().content_scale_size = _game_size
 
 func _ready() -> void:
 	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -263,8 +278,8 @@ func _layout_static() -> void:
 func _on_button_pressed(label: String) -> void:
 	match label:
 		"Play":
-			# TODO: hand control to the game. For now go to the dialogue scene.
-			get_tree().change_scene_to_file("res://dialogue/dialogue.tscn")
+			# The intro (the pill), which then loads the hospital.
+			get_tree().change_scene_to_file("res://levels/intro.tscn")
 		"Options":
 			# TODO: open the options screen.
 			print("Options pressed")

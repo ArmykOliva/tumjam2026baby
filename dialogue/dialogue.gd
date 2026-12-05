@@ -16,9 +16,20 @@ extends CanvasLayer
 ## focus that side (slightly larger, nudged toward center) and unfocus the
 ## other.
 ##
-## Dialogue source: res://dialogue/Sample.txt
+## <event NAME> emits the event signal when the text reaches it, so the scene
+## running the dialogue can react (a whisper, a flicker of the light).
+##
+## Dialogue source: res://dialogue/Sample.txt, or set dialogue_file /
+## dialogue_text before adding the scene to the tree (the intro and the
+## in-game dialogues do, see Scripts/Story.gd). After <end> it loads
+## next_scene; with next_scene empty it only emits dialogue_finished and the
+## owner takes it away.
 
 signal dialogue_finished
+## The text reached an <event NAME> tag.
+signal event(name: String)
+## <person L> / <person R> moved the focus to that side.
+signal focus_changed(side: String)
 
 const BAR_HEIGHT_RATIO := 0.2
 const CHAR_TIME := 0.02
@@ -37,6 +48,13 @@ const FOCUS_SHIFT := 8.0  # px the focused sprite nudges toward the center
 const UNFOCUSED_DARKEN := 0.55  # unfocused sprites are darkened to this
 const FADE_TIME := 0.5
 const DIALOGUE_FILE := "res://dialogue/Sample.txt"
+
+## Where the conversation is read from.
+@export_file("*.txt") var dialogue_file := DIALOGUE_FILE
+## The conversation itself, in the same format; wins over dialogue_file when set.
+@export_multiline var dialogue_text := ""
+## Loaded after <end>. Empty: stay here, only emit dialogue_finished.
+@export_file("*.tscn") var next_scene := "res://scene1.tscn"
 
 @onready var root: Control = $Root
 @onready var left_person: TextureRect = $Root/LeftPerson
@@ -113,10 +131,12 @@ func _placeholder_tex(size: Vector2i, shape: String) -> Texture2D:
 	return ImageTexture.create_from_image(img)
 
 func _read_dialogue_file() -> String:
-	if not FileAccess.file_exists(DIALOGUE_FILE):
-		push_warning("Dialogue file missing: " + DIALOGUE_FILE)
+	if dialogue_text != "":
+		return dialogue_text
+	if not FileAccess.file_exists(dialogue_file):
+		push_warning("Dialogue file missing: " + dialogue_file)
 		return ""
-	return FileAccess.open(DIALOGUE_FILE, FileAccess.READ).get_as_text()
+	return FileAccess.open(dialogue_file, FileAccess.READ).get_as_text()
 
 func _parse_dialogue(content: String) -> void:
 	content = content.replace("\r\n", "\n").replace("\r", "\n")
@@ -132,6 +152,8 @@ func _parse_dialogue(content: String) -> void:
 		_segments.append(_make_segment(content.substr(start), false))
 
 func _make_segment(raw: String, ends_conversation: bool) -> Dictionary:
+	# A line break right after <next> only keeps the file readable; it's not part of the text.
+	raw = raw.strip_edges()
 	var name := ""
 	var text := raw
 	var name_re := RegEx.new()
@@ -149,10 +171,10 @@ func _make_segment(raw: String, ends_conversation: bool) -> Dictionary:
 	}
 
 ## Splits segment text into text runs and control tags
-## (<define_L IMG>, <define_R IMG>, <person L>, <person R>).
+## (<define_L IMG>, <define_R IMG>, <person L>, <person R>, <event NAME>).
 func _tokenize(text: String) -> Array[Dictionary]:
 	var tag_re := RegEx.new()
-	tag_re.compile("<(define_L|define_R|person)\\s+([^>]*)>")
+	tag_re.compile("<(define_L|define_R|person|event)\\s+([^>]*)>")
 	var parts: Array[Dictionary] = []
 	var start := 0
 	for m in tag_re.search_all(text):
@@ -185,6 +207,8 @@ func _run_conversation() -> void:
 					_define_person("R", part["value"])
 				"person":
 					_set_focus(part["value"])
+				"event":
+					event.emit(part["value"])
 		if seg["ends_conversation"]:
 			# Whole conversation written: show the start arrow (+ go icon
 			# above it), wait for click.
@@ -192,7 +216,8 @@ func _run_conversation() -> void:
 			go_icon.visible = true
 			await clicked
 			dialogue_finished.emit()
-			get_tree().change_scene_to_file("res://scene1.tscn")
+			if next_scene != "":
+				get_tree().change_scene_to_file(next_scene)
 			return
 		else:
 			# Current text finished: show the continue indicator, wait.
@@ -237,6 +262,7 @@ func _define_person(side: String, img_path: String) -> void:
 func _set_focus(side: String) -> void:
 	_focus = side
 	_apply_focus()
+	focus_changed.emit(side)
 
 func _apply_focus() -> void:
 	# Focused side: slightly larger, nudged toward the center, full color.
