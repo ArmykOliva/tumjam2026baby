@@ -21,9 +21,9 @@ extends CanvasLayer
 signal dialogue_finished
 
 const BAR_HEIGHT_RATIO := 0.2
-const CHAR_TIME := 0.04
-const COMMA_WAIT := 0.25
-const DOT_WAIT := 0.5
+const CHAR_TIME := 0.02
+const COMMA_WAIT := 0.125
+const DOT_WAIT := 0.25
 const BOUNCE_SPEED := 4.0
 const BOUNCE_AMOUNT := 4.0
 const POKE_AMOUNT := 6.0
@@ -61,6 +61,8 @@ var _go_home := Vector2.ZERO
 var _left_home := Vector2.ZERO
 var _right_home := Vector2.ZERO
 var _focus := ""  # "L", "R" or ""
+var _typing := false
+var _skip_typing := false
 
 func _ready() -> void:
 	_load_textures()
@@ -173,7 +175,10 @@ func _run_conversation() -> void:
 		for part in seg["parts"]:
 			match part["kind"]:
 				"text":
+					_typing = true
+					_skip_typing = false
 					await _type_text(part["value"])
+					_typing = false
 				"define_L":
 					_define_person("L", part["value"])
 				"define_R":
@@ -196,6 +201,10 @@ func _run_conversation() -> void:
 
 func _type_text(value: String) -> void:
 	for i in range(value.length()):
+		if _skip_typing:
+			# Left click while typing: write the rest instantly.
+			text_label.text = value
+			return
 		var ch: String = value.substr(i, 1)
 		text_label.text += ch
 		if ch == ",":
@@ -246,7 +255,10 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventMouseButton \
 			and event.pressed \
 			and event.button_index == MOUSE_BUTTON_LEFT:
-		clicked.emit()
+		if _typing:
+			_skip_typing = true  # skip to the end of the current text
+		else:
+			clicked.emit()  # proceed past <next> / <end>
 
 func _process(delta: float) -> void:
 	_bounce_t += delta
