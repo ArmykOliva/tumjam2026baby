@@ -4,7 +4,8 @@ extends CharacterBody2D
 @export var move_speed: float = 300.0
 
 @onready var pistol: Pistol = $Pistol
-@onready var sprite: Sprite2D = $Sprite2D
+## The drawn body (Look/Body) if the player has a CharacterLook, otherwise the placeholder sprite.
+@onready var sprite: Sprite2D = (get_node("Look").body if has_node("Look") else $Sprite2D) as Sprite2D
 
 @export var max_health: int = 5
 
@@ -94,7 +95,13 @@ func is_dashing() -> bool:
 
 
 func handle_rotation() -> void:
-	look_at(get_global_mouse_position())
+	var target := get_global_mouse_position()
+	look_at(target)
+	# the gun is in the hand, off to the side of the body: aim it at the cursor from there
+	if pistol.global_position.distance_to(target) > 24.0:
+		pistol.look_at(target)
+	else:
+		pistol.rotation = 0.0
 
 
 func handle_attack() -> void:
@@ -153,6 +160,10 @@ func _spawn_trail_ghost() -> void:
 	var level := get_tree().current_scene if get_tree().current_scene else get_parent()
 	var ghost := Sprite2D.new()
 	ghost.texture = sprite.texture
+	ghost.hframes = sprite.hframes
+	ghost.vframes = sprite.vframes
+	ghost.frame = sprite.frame
+	ghost.material = sprite.material
 	ghost.modulate = Color(0.55, 0.8, 1.0, 0.45)
 	# right under the player, so it draws above the floor and the blood
 	if get_parent():
