@@ -107,8 +107,9 @@ func handle_dash(delta: float) -> void:
 
 	# See-through while invulnerable.
 	sprite.self_modulate.a = 0.5 if invulnerable_left > 0.0 else 1.0
-	if look and look.legs:
-		look.legs.self_modulate.a = sprite.self_modulate.a
+	if look:
+		for foot in look.feet:
+			foot.self_modulate.a = sprite.self_modulate.a
 
 
 func is_dashing() -> bool:
