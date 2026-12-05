@@ -1,6 +1,8 @@
 class_name Pistol
 extends Node2D
 
+@export var is_enemy_weapon: bool = false
+
 @export var damage: int = 1
 @export var fire_cooldown: float = 0.2
 @export var magazine_size: int = 6
@@ -40,6 +42,9 @@ func shoot() -> void:
 	cooldown_remaining = fire_cooldown
 
 	spawn_bullet()
+	
+	if ammo == 0:
+		reload()
 
 
 func reload() -> void:
@@ -62,6 +67,21 @@ func spawn_bullet() -> void:
 
 	bullet.damage = damage
 	bullet.direction = muzzle.global_transform.x.normalized()
+
+	bullet.collision_layer = 0
+	bullet.collision_mask = 0
+
+	# Oba projektily naráží do stěn
+	bullet.set_collision_mask_value(1, true)
+	bullet.set_collision_mask_value(3, true)
+
+	if is_enemy_weapon:
+		bullet.set_collision_layer_value(6, true)
+		bullet.set_collision_mask_value(2, true)
+		bullet.set_collision_mask_value(8, true)
+	else:
+		bullet.set_collision_layer_value(5, true)
+		bullet.set_collision_mask_value(4, true)
 
 	get_tree().current_scene.add_child(bullet)
 

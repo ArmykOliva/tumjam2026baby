@@ -23,4 +23,4 @@ tile_map_data = PackedByteArray("AAABAAEAAgADAAEAAAADAAIAAgACAAAAAAAGAAEAAgAFAAA
 tile_set = ExtResource("2_p20re")
 
 [node name="Player" parent="." unique_id=1830762025 instance=ExtResource("3_m2sqd")]
-move_speed = 200.0
+move_speed = 100.0
