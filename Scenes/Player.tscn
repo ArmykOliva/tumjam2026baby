@@ -6,6 +6,13 @@
 [ext_resource type="Texture2D" path="res://Sprites/player/player_gun.png" id="5_gun"]
 [ext_resource type="Texture2D" path="res://Sprites/player/player_pot.png" id="6_pot"]
 [ext_resource type="Texture2D" path="res://Sprites/player/legs.png" id="7_legs"]
+[ext_resource type="Script" uid="uid://bd45mny3wwc5p" path="res://Scripts/character_look.gd" id="8_look"]
+[ext_resource type="Texture2D" path="res://Sprites/player/player_n.png" id="9_plain_n"]
+[ext_resource type="Texture2D" path="res://Sprites/player/legs_n.png" id="10_legs_n"]
+[ext_resource type="Texture2D" path="res://Sprites/player/legs_45.png" id="11_legs45"]
+[ext_resource type="Texture2D" path="res://Sprites/player/legs_45_n.png" id="12_legs45_n"]
+[ext_resource type="Texture2D" path="res://aseprite/playerDead.png" id="13_dead"]
+[ext_resource type="Texture2D" path="res://aseprite/playerDead_n.png" id="14_dead_n"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_ob4pf"]
 radius = 70.0
@@ -27,20 +34,24 @@ shape = SubResource("CircleShape2D_ob4pf")
 position_smoothing_enabled = true
 rotation_smoothing_enabled = true
 
-[node name="Legs" type="Sprite2D" parent="."]
-scale = Vector2(10, 10)
-texture = ExtResource("7_legs")
-hframes = 5
-vframes = 5
-frame = 10
-
 [node name="Sprite2D" type="Sprite2D" parent="." unique_id=828773118]
 scale = Vector2(10, 10)
 texture = ExtResource("4_plain")
 
 [node name="Pistol" parent="." unique_id=56505605 instance=ExtResource("3_kne1u")]
-position = Vector2(35, 100)
+position = Vector2(274.4, 100)
 scale = Vector2(0.4, 0.4)
 
 [node name="Sprite2D" parent="Pistol" index="0"]
 visible = false
+
+[node name="Look" type="Node2D" parent="."]
+script = ExtResource("8_look")
+body_sheet = ExtResource("4_plain")
+body_normal = ExtResource("9_plain_n")
+legs_sheet = ExtResource("7_legs")
+legs_normal = ExtResource("10_legs_n")
+legs_sheet_45 = ExtResource("11_legs45")
+legs_normal_45 = ExtResource("12_legs45_n")
+dead_sheet = ExtResource("13_dead")
+dead_normal = ExtResource("14_dead_n")

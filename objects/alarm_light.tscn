@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://dgx3x8iye1ga4"]
 
 [ext_resource type="Material" uid="uid://c1djbfxjcpfl" path="res://materials/interactables.tres" id="1_ftqtw"]
-[ext_resource type="Texture2D" uid="uid://du0u4xveuveqe" path="res://tiles/objects.png" id="2_ip0to"]
+[ext_resource type="CanvasTexture" path="res://tiles/objects_lit.tres" id="2_ip0to"]
 [ext_resource type="Script" uid="uid://b3ogdjy8yxl1y" path="res://objects/alarm_light.gd" id="3_ntwx0"]
 
 [node name="AlarmLight" type="Sprite2D" unique_id=2027446168 groups=["alarm", "two_worlds"]]

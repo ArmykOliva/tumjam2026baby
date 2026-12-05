@@ -45,6 +45,9 @@ func _on_body_entered(body: Node2D) -> void:
 	if blood:
 		blood.hit(body, global_position, direction, damage)
 
+	# sparks and dust on walls and furniture (Scripts/gun_fx.gd)
+	GunFx.impact(self, global_position, direction, body)
+
 	if body.has_method("take_damage"):
 		body.take_damage(damage)
 
