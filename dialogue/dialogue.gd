@@ -7,8 +7,14 @@ extends CanvasLayer
 ## writes itself (typewriter). Comma = 250ms pause, dot = 500ms pause.
 ## <name X> sets the speaker, <next> ends the current text and waits for a
 ## click (showing dialogue_continue.png, bouncing), <end> ends the whole
-## conversation and waits for a click (showing dialogue_start.png, a
-## right-facing arrow that pokes right). After <end> we return to the menu.
+## conversation and waits for a click (showing dialogue_start.png plus
+## dialogue_go.png above it, both poking right). After <end> we return to
+## the menu.
+##
+## Two character sprites can stand behind the bar (left/right):
+## <define_L IMG> / <define_R IMG> fade the sprite in, <person L> / <person R>
+## focus that side (slightly larger, nudged toward center) and unfocus the
+## other.
 ##
 ## Dialogue source: res://dialogue/Sample.txt
 
@@ -23,9 +29,14 @@ const BOUNCE_AMOUNT := 4.0
 const POKE_AMOUNT := 6.0
 const MARGIN := 16.0
 const DECOR_LIFT := 32.0  # how far the top decoration floats above the bar
+const FOCUS_SCALE := 1.15
+const FOCUS_SHIFT := 8.0  # px the focused sprite nudges toward the center
+const FADE_TIME := 0.5
 const DIALOGUE_FILE := "res://dialogue/Sample.txt"
 
 @onready var root: Control = $Root
+@onready var left_person: TextureRect = $Root/LeftPerson
+@onready var right_person: TextureRect = $Root/RightPerson
 @onready var bar: ColorRect = $Root/Bar
 @onready var decor: TextureRect = $Root/Bar/Decor
 @onready var tile_left: TextureRect = $Root/Bar/TileLeft
@@ -34,13 +45,18 @@ const DIALOGUE_FILE := "res://dialogue/Sample.txt"
 @onready var text_label: PixelLabel = $Root/Bar/Text
 @onready var continue_icon: TextureRect = $Root/Bar/ContinueIcon
 @onready var start_icon: TextureRect = $Root/Bar/StartIcon
+@onready var go_icon: TextureRect = $Root/Bar/GoIcon
 
 signal clicked
 
-var _segments: Array[Dictionary] = []  # {name, text, ends_conversation}
+var _segments: Array[Dictionary] = []  # {name, parts, ends_conversation}
 var _bounce_t := 0.0
 var _continue_home := Vector2.ZERO
 var _start_home := Vector2.ZERO
+var _go_home := Vector2.ZERO
+var _left_home := Vector2.ZERO
+var _right_home := Vector2.ZERO
+var _focus := ""  # "L", "R" or ""
 
 func _ready() -> void:
 	_load_textures()
@@ -49,6 +65,7 @@ func _ready() -> void:
 	_layout()
 	continue_icon.visible = false
 	start_icon.visible = false
+	go_icon.visible = false
 	_run_conversation()
 
 func _load_textures() -> void:
@@ -60,6 +77,7 @@ func _load_textures() -> void:
 	tile_right.stretch_mode = TextureRect.STRETCH_TILE
 	continue_icon.texture = _load_tex("res://ui/dialogue_continue.png", _placeholder_tex(Vector2i(16, 16), "down"))
 	start_icon.texture = _load_tex("res://ui/dialogue_start.png", _placeholder_tex(Vector2i(16, 16), "right"))
+	go_icon.texture = _load_tex("res://ui/dialogue_go.png", _placeholder_tex(Vector2i(16, 16), "right"))
 
 func _load_tex(path: String, placeholder: Texture2D) -> Texture2D:
 	if ResourceLoader.exists(path):
@@ -98,9 +116,6 @@ func _parse_dialogue(content: String) -> void:
 	content = content.replace("\r\n", "\n").replace("\r", "\n")
 	var split_re := RegEx.new()
 	split_re.compile("<(next|end)>")
-	var name_re := RegEx.new()
-	name_re.compile("<name\\s+([^>]*)>")
-
 	var matches := split_re.search_all(content)
 	var start := 0
 	for m in matches:
@@ -119,8 +134,27 @@ func _make_segment(raw: String, ends_conversation: bool) -> Dictionary:
 	if m != null:
 		name = m.get_string(1).strip_edges()
 		text = raw.substr(m.get_end())
-	text = text.strip_edges()
-	return {"name": name, "text": text, "ends_conversation": ends_conversation}
+	return {
+		"name": name,
+		"parts": _tokenize(text),
+		"ends_conversation": ends_conversation,
+	}
+
+## Splits segment text into text runs and control tags
+## (<define_L IMG>, <define_R IMG>, <person L>, <person R>).
+func _tokenize(text: String) -> Array[Dictionary]:
+	var tag_re := RegEx.new()
+	tag_re.compile("<(define_L|define_R|person)\\s+([^>]*)>")
+	var parts: Array[Dictionary] = []
+	var start := 0
+	for m in tag_re.search_all(text):
+		if m.get_start() > start:
+			parts.append({"kind": "text", "value": text.substr(start, m.get_start() - start)})
+		parts.append({"kind": m.get_string(1), "value": m.get_string(2).strip_edges()})
+		start = m.get_end()
+	if start < text.length():
+		parts.append({"kind": "text", "value": text.substr(start)})
+	return parts
 
 func _run_conversation() -> void:
 	for seg in _segments:
@@ -129,18 +163,22 @@ func _run_conversation() -> void:
 		text_label.text = ""
 		continue_icon.visible = false
 		start_icon.visible = false
-		for i in range(seg["text"].length()):
-			var ch: String = seg["text"].substr(i, 1)
-			text_label.text += ch
-			if ch == ",":
-				await get_tree().create_timer(COMMA_WAIT).timeout
-			elif ch == ".":
-				await get_tree().create_timer(DOT_WAIT).timeout
-			else:
-				await get_tree().create_timer(CHAR_TIME).timeout
+		go_icon.visible = false
+		for part in seg["parts"]:
+			match part["kind"]:
+				"text":
+					await _type_text(part["value"])
+				"define_L":
+					_define_person("L", part["value"])
+				"define_R":
+					_define_person("R", part["value"])
+				"person":
+					_set_focus(part["value"])
 		if seg["ends_conversation"]:
-			# Whole conversation written: show the start arrow, wait for click.
+			# Whole conversation written: show the start arrow (+ go icon
+			# above it), wait for click.
 			start_icon.visible = true
+			go_icon.visible = true
 			await clicked
 			dialogue_finished.emit()
 			get_tree().change_scene_to_file("res://scene1.tscn")
@@ -149,6 +187,47 @@ func _run_conversation() -> void:
 			# Current text finished: show the continue indicator, wait.
 			continue_icon.visible = true
 			await clicked
+
+func _type_text(value: String) -> void:
+	for i in range(value.length()):
+		var ch: String = value.substr(i, 1)
+		text_label.text += ch
+		if ch == ",":
+			await get_tree().create_timer(COMMA_WAIT).timeout
+		elif ch == ".":
+			await get_tree().create_timer(DOT_WAIT).timeout
+		else:
+			await get_tree().create_timer(CHAR_TIME).timeout
+
+func _define_person(side: String, img_path: String) -> void:
+	var spr := left_person if side == "L" else right_person
+	var tex: Texture2D = null
+	if ResourceLoader.exists(img_path):
+		tex = load(img_path)
+	if tex == null:
+		push_warning("Person sprite missing: " + img_path)
+		tex = _placeholder_tex(Vector2i(48, 64), "bar")
+	spr.texture = tex
+	spr.size = tex.get_size()
+	spr.pivot_offset = Vector2(spr.size.x / 2.0, spr.size.y)  # scale from bottom center
+	spr.modulate.a = 0.0
+	_layout_person(side)
+	var tw := create_tween()
+	tw.tween_property(spr, "modulate:a", 1.0, FADE_TIME)  # fade in
+
+func _set_focus(side: String) -> void:
+	_focus = side
+	_apply_focus()
+
+func _apply_focus() -> void:
+	# Focused side: slightly larger, nudged toward the center. The other side
+	# is unfocused. Pivot is bottom-center, so scaling keeps feet planted.
+	var lt := create_tween().set_parallel()
+	lt.tween_property(left_person, "scale", Vector2.ONE * (FOCUS_SCALE if _focus == "L" else 1.0), 0.25)
+	lt.tween_property(left_person, "position:x", _left_home.x + (FOCUS_SHIFT if _focus == "L" else 0.0), 0.25)
+	var rt := create_tween().set_parallel()
+	rt.tween_property(right_person, "scale", Vector2.ONE * (FOCUS_SCALE if _focus == "R" else 1.0), 0.25)
+	rt.tween_property(right_person, "position:x", _right_home.x - (FOCUS_SHIFT if _focus == "R" else 0.0), 0.25)
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouseButton \
@@ -162,8 +241,10 @@ func _process(delta: float) -> void:
 		# Slowly bounding up and down.
 		continue_icon.position = _continue_home + Vector2(0, sin(_bounce_t * BOUNCE_SPEED) * BOUNCE_AMOUNT)
 	if start_icon.visible:
-		# Right-facing arrow poking to its right.
-		start_icon.position = _start_home + Vector2(abs(sin(_bounce_t * BOUNCE_SPEED)) * POKE_AMOUNT, 0)
+		# Right-facing arrow poking to its right; the go icon above moves too.
+		var poke := Vector2(abs(sin(_bounce_t * BOUNCE_SPEED)) * POKE_AMOUNT, 0)
+		start_icon.position = _start_home + poke
+		go_icon.position = _go_home + poke
 
 func _layout() -> void:
 	var s := root.size
@@ -172,6 +253,10 @@ func _layout() -> void:
 	var bar_h := s.y * BAR_HEIGHT_RATIO
 	bar.position = Vector2(0, s.y - bar_h)
 	bar.size = Vector2(s.x, bar_h)
+
+	# Character sprites stand behind the bar, feet on its top edge.
+	_layout_person("L")
+	_layout_person("R")
 
 	# Decoration along the top edge of the bar: decor centered, tiles on sides.
 	var decor_size := _tex_size(decor, decor.custom_minimum_size)
@@ -187,7 +272,7 @@ func _layout() -> void:
 	name_label.position = Vector2(MARGIN, MARGIN * 0.5)
 	text_label.position = Vector2(MARGIN, MARGIN * 0.5 + name_label.size.y + 8.0)
 
-	# Indicators at the bottom right of the bar.
+	# Indicators at the bottom right of the bar; go icon floats above start.
 	var ci := _tex_size(continue_icon, continue_icon.custom_minimum_size)
 	continue_icon.size = ci
 	_continue_home = Vector2(s.x - ci.x - MARGIN, bar_h - ci.y - MARGIN * 0.5)
@@ -196,6 +281,27 @@ func _layout() -> void:
 	start_icon.size = si
 	_start_home = Vector2(s.x - si.x - MARGIN, bar_h - si.y - MARGIN * 0.5)
 	start_icon.position = _start_home
+	var gi := _tex_size(go_icon, go_icon.custom_minimum_size)
+	go_icon.size = gi
+	_go_home = Vector2(_start_home.x, _start_home.y - gi.y - 4.0)
+	go_icon.position = _go_home
+
+func _layout_person(side: String) -> void:
+	var spr := left_person if side == "L" else right_person
+	var s := root.size
+	if s == Vector2.ZERO:
+		s = get_viewport().get_visible_rect().size
+	var bar_top := s.y - s.y * BAR_HEIGHT_RATIO
+	var home := Vector2(MARGIN, bar_top - spr.size.y) \
+		if side == "L" \
+		else Vector2(s.x - MARGIN - spr.size.x, bar_top - spr.size.y)
+	if side == "L":
+		_left_home = home
+	else:
+		_right_home = home
+	# Keep the current focus offset when re-laying out.
+	var shift := FOCUS_SHIFT if _focus == side else 0.0
+	spr.position = home + Vector2(shift if side == "L" else -shift, 0)
 
 func _tex_size(tex_rect: TextureRect, fallback: Vector2) -> Vector2:
 	if tex_rect.texture != null:
