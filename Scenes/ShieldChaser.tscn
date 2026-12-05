@@ -7,8 +7,10 @@
 [ext_resource type="Texture2D" path="res://Sprites/enemies/chaser_shield.svg" id="5_shieldtex"]
 [ext_resource type="Script" uid="uid://bd45mny3wwc5p" path="res://Scripts/character_look.gd" id="look_script"]
 [ext_resource type="Material" uid="uid://7tlgxr1rqbvu" path="res://materials/enemies.tres" id="look_mat"]
-[ext_resource type="Texture2D" path="res://aseprite/animals/bear_shield.png" id="b"]
-[ext_resource type="Texture2D" path="res://aseprite/animals/bear_shield_n.png" id="bn"]
+[ext_resource type="Texture2D" path="res://aseprite/animals/bear.png" id="b"]
+[ext_resource type="Texture2D" path="res://aseprite/animals/bear_n.png" id="bn"]
+[ext_resource type="Texture2D" path="res://aseprite/animals/bearDead.png" id="d"]
+[ext_resource type="Texture2D" path="res://aseprite/animals/bearDead_n.png" id="dn"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_shield"]
 size = Vector2(40, 200)
@@ -50,4 +52,6 @@ script = ExtResource("look_script")
 category_material = ExtResource("look_mat")
 body_sheet = ExtResource("b")
 body_normal = ExtResource("bn")
+dead_sheet = ExtResource("d")
+dead_normal = ExtResource("dn")
 hide_nodes = Array[NodePath]([NodePath("../Sprite2D"), NodePath("../Pistol/Sprite2D"), NodePath("../Shield/Sprite2D")])
