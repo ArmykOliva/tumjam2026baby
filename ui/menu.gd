@@ -12,12 +12,12 @@ extends CanvasLayer
 ## image and skews the whole image as a unit.
 
 const IDLE_TIMEOUT := 60.0
-const LOGO_TOP_MARGIN := 48.0
+const LOGO_TOP_MARGIN := 100.0
 const BUTTON_START_Y_RATIO := 0.42
 const BUTTON_SPACING := 80.0
 const BUTTON_STAGGER := 0.18
 const LOGO_TWEEN_TIME := 0.5
-const BUTTON_WIDTH := 128.0  # must match PixelMenuButton.FINAL_SIZE.x
+const BUTTON_WIDTH := 256.0  # must match PixelMenuButton.FINAL_SIZE.x
 
 # Skew: gentle left-right oscillation when idle, follows cursor when active.
 const IDLE_SKEW_AMOUNT := 0.10
@@ -84,7 +84,7 @@ void fragment() {
 	logo.material = _logo_material
 	_sync_logo()
 
-	for label in ["START", "OPTIONS", "EXIT"]:
+	for label in ["Play", "Options", "Exit"]:
 		var button := PixelMenuButton.new()
 		button.label_text = label
 		button.pressed.connect(_on_button_pressed.bind(label))
@@ -245,11 +245,11 @@ func _layout_static() -> void:
 
 func _on_button_pressed(label: String) -> void:
 	match label:
-		"START":
+		"Play":
 			# TODO: hand control to the game. For now just dismiss the menu.
 			_dismiss()
-		"OPTIONS":
+		"Options":
 			# TODO: open the options screen.
-			print("OPTIONS pressed")
-		"EXIT":
+			print("Options pressed")
+		"Exit":
 			get_tree().quit()

@@ -12,7 +12,7 @@ const CORNER := preload("res://ui/button_corner.png")
 const WALL := preload("res://ui/button_wall.png")
 const DIAMOND := preload("res://ui/button_diamond.png")
 
-const FINAL_SIZE := Vector2(128, 64)
+const FINAL_SIZE := Vector2(256, 64)
 const CORNER_SIZE := Vector2(4, 4)
 const WALL_THICK := 4.0
 const DIAMOND_SIZE := Vector2(7, 16)
@@ -37,6 +37,7 @@ const DIAMOND_SPACING := 10.0
 @export var hover_color := Color(1.0, 0.88, 0.45)
 @export var build_step_time := 0.3
 @export var color_fade_time := 0.45
+@export var typewriter_interval := 0.07
 
 var _corners: Array[TextureRect] = []       # TL, TR, BL, BR
 var _walls: Array[TextureRect] = []         # top, bottom, left, right
@@ -171,6 +172,7 @@ func play_build() -> void:
 	_layout(0.0, 0.0)
 	for diamond in _diamonds:
 		diamond.scale = Vector2.ZERO
+	_label.text = ""  # label is typed in later, character by character
 
 	# 1. Expand vertically with the walls until 64px tall.
 	_active_tween = create_tween()
@@ -197,7 +199,16 @@ func play_build() -> void:
 	if not _building:
 		return
 
-	# 4. Fade from white to the normal color.
+	# 4. Type the label onto the button, one character at a time.
+	_label.text = ""
+	for i in range(label_text.length()):
+		_label.text = label_text.substr(0, i + 1)
+		_center_label()
+		await get_tree().create_timer(typewriter_interval).timeout
+		if not _building:
+			return
+
+	# 5. Fade from white to the normal color.
 	_built = true
 	_building = false
 	_active_tween = create_tween()
@@ -221,6 +232,8 @@ func fade_out() -> void:
 	_layout(0.0, 0.0)
 	for diamond in _diamonds:
 		diamond.scale = Vector2.ZERO
+	_label.text = ""
+	_center_label()
 	modulate = Color.WHITE
 	modulate.a = 0.0
 
