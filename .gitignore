@@ -6,5 +6,5 @@
 .DS_Store
 *.zip
 
-# Claude Code agent worktrees (Godot skips them too: .claude/.gdignore)
-.claude/worktrees/
+# local tool folders
+.claude/

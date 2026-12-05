@@ -38,6 +38,15 @@ func _ready() -> void:
 		var i := AudioServer.bus_count - 1
 		AudioServer.set_bus_name(i, _bus)
 		AudioServer.set_bus_send(i, "Master")
+	# a limiter on the master output: many shots at once don't clip
+	var has_limiter := false
+	for e in AudioServer.get_bus_effect_count(0):
+		if AudioServer.get_bus_effect(0, e) is AudioEffectHardLimiter:
+			has_limiter = true
+	if not has_limiter:
+		var limiter := AudioEffectHardLimiter.new()
+		limiter.ceiling_db = -0.5
+		AudioServer.add_bus_effect(0, limiter)
 	for i in VOICES:
 		var p := AudioStreamPlayer2D.new()
 		p.bus = _bus
