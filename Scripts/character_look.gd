@@ -18,9 +18,21 @@ extends Node2D
 ## - Normal maps make the art catch the level's lights. Set them, or leave them empty and the
 ##   <sheet>_n.png next to each sheet is used if there is one (see tools/normals.py).
 ## All of them use the character's category material, so the delusion draws them in its flat colour.
+## - Real world: real_world_swaps maps each animal sheet to the drawing of the person it really is
+##   (aseprite/humans/). When the level's TwoWorlds shows the real world, everything the look shows
+##   (body poses, attack, legs, and the bodies it left on the floor) is drawn with the swap instead, with
+##   its own normal map; back in the delusion the animals return. CharacterLook.to_real() does the same
+##   mapping for code outside a look (the replay).
 
 signal attack_hit
 signal attack_finished
+
+## Every look in the tree (the real-world watcher swaps their textures).
+const GROUP := "character_looks"
+## On a sprite this look draws (and on the bodies it leaves): the sheet it shows in the delusion.
+const SHEET_META := "look_sheet"
+## On a body left on the floor: the real-world drawing of it (null: none).
+const REAL_META := "look_real_sheet"
 
 @export var body_sheet: Texture2D
 @export var body_normal: Texture2D
@@ -51,6 +63,10 @@ signal attack_finished
 @export var dead_normal: Texture2D
 ## Placeholder visuals to hide (the old icon sprites).
 @export var hide_nodes: Array[NodePath] = [^"../Sprite2D", ^"../Pistol/Sprite2D"]
+## The real world: animal sheet (Texture2D) -> the same sheet drawn as the person it really is
+## (Texture2D, same layout: frame size, count and order). Body, pose, attack, cower, dead and legs
+## sheets. Their normal maps are found next to them (<name>_n.png).
+@export var real_world_swaps: Dictionary = {}
 
 @export_group("Attack")
 ## A move played once by play_attack(), facing right like the body. Frames in reading order.
@@ -70,16 +86,67 @@ var legs: Sprite2D
 var attack: Sprite2D
 var _walk: float = 0.0
 var _body_walk: float = 0.0
-var _legs_straight: Texture2D
+var _legs_straight: Texture2D  # the legs sheets (straight and 45 degrees)
 var _legs_diagonal: Texture2D
-var _poses := {}  # sheet -> its texture with the normal map
+var _legs_straight_normal: Texture2D
+var _legs_diagonal_normal: Texture2D
 var _attack_time: float = -1.0  # seconds into the attack; negative when none is playing
 var _attack_hit_sent: bool = false
 @onready var _mover: CharacterBody2D = get_parent() as CharacterBody2D
 
+static var _lit := {}  # sheet -> its texture with the normal map (shared by every look)
+static var _registry := {}  # animal sheet -> human sheet, from every look that has been in the tree
+static var _registry_paths := {}  # the same by resource path
+static var _real_now := false  # the world the looks show now
+static var _watcher: Node  # the level's RealWorldWatcher
+static var _searched: Node  # the level last searched for a TwoWorlds
+
+
+## The real-world version of a texture: the human sheet some look swaps it for, or the texture itself
+## if none does. A lit texture (CanvasTexture, as a look's sprites have) comes back lit, with the human
+## sheet's normal map. Only looks that have been in the tree are known.
+static func to_real(texture: Texture2D) -> Texture2D:
+	if texture == null:
+		return null
+	if texture is CanvasTexture:
+		var diffuse := (texture as CanvasTexture).diffuse_texture
+		var real := to_real(diffuse)
+		return texture if real == diffuse else _lit_texture(real, null)
+	var human: Texture2D = _registry.get(texture)
+	if human == null and not texture.resource_path.is_empty():
+		human = _registry_paths.get(texture.resource_path)
+	return human if human else texture
+
+
+## The sheet with its normal map (the one given, or <sheet>_n.png next to it), made once.
+static func _lit_texture(sheet: Texture2D, normal: Texture2D) -> Texture2D:
+	if sheet == null:
+		return null
+	var lit: Texture2D = _lit.get(sheet)
+	if lit == null:
+		if normal == null and not sheet.resource_path.is_empty():
+			var path := sheet.resource_path.get_basename() + "_n.png"
+			normal = load(path) as Texture2D if ResourceLoader.exists(path) else null
+		lit = sheet
+		if normal != null:
+			var canvas := CanvasTexture.new()
+			canvas.diffuse_texture = sheet
+			canvas.normal_texture = normal
+			lit = canvas
+		_lit[sheet] = lit
+	return lit
+
 
 func _ready() -> void:
 	global_scale = Vector2.ONE  # 1:1 pixels, even though the character node is scaled down
+	add_to_group(GROUP)
+	for animal in real_world_swaps:
+		var human := real_world_swaps[animal] as Texture2D
+		if animal is Texture2D and human != null:
+			_registry[animal] = human
+			if not (animal as Texture2D).resource_path.is_empty():
+				_registry_paths[(animal as Texture2D).resource_path] = human
+	_watch_worlds()
 	for path in hide_nodes:
 		var node := get_node_or_null(path) as CanvasItem
 		if node:
@@ -92,9 +159,10 @@ func _ready() -> void:
 		attack.visible = false
 	if legs:
 		legs.frame = legs_idle_frame
-		_legs_straight = legs.texture
-		if legs_sheet_45:
-			_legs_diagonal = _texture(legs_sheet_45, _normal_for(legs_sheet_45, legs_normal_45))
+		_legs_straight = legs_sheet
+		_legs_straight_normal = legs_normal
+		_legs_diagonal = legs_sheet_45
+		_legs_diagonal_normal = legs_normal_45
 
 
 func _columns(columns: int, frames: int, rows: int) -> int:
@@ -104,7 +172,7 @@ func _columns(columns: int, frames: int, rows: int) -> int:
 func _sprite(node_name: String, sheet: Texture2D, normal: Texture2D, columns: int, rows: int) -> Sprite2D:
 	if sheet == null:
 		return null
-	var sprite := _make_sprite(sheet, _normal_for(sheet, normal))
+	var sprite := _make_sprite(sheet, normal)
 	sprite.name = node_name
 	sprite.hframes = columns
 	sprite.vframes = rows
@@ -114,7 +182,7 @@ func _sprite(node_name: String, sheet: Texture2D, normal: Texture2D, columns: in
 
 func _make_sprite(sheet: Texture2D, normal: Texture2D) -> Sprite2D:
 	var sprite := Sprite2D.new()
-	sprite.texture = _texture(sheet, normal)
+	_show(sprite, sheet, normal)
 	sprite.material = category_material
 	sprite.add_to_group(TwoWorlds.GROUP)
 	return sprite
@@ -134,42 +202,123 @@ func kick(amount: float = 2.0) -> void:
 func show_body(sheet: Texture2D, frames: int = 1, frame: int = 0) -> void:
 	if body == null or sheet == null:
 		return
-	var texture: Texture2D = _poses.get(sheet)
-	if texture == null:
-		texture = _texture(sheet, _normal_for(sheet, null))
-		_poses[sheet] = texture
 	body.frame = 0  # first, so the frame is never out of range while hframes changes
-	body.texture = texture
+	_show(body, sheet)
 	body.hframes = frames
 	body.vframes = 1
 	body.frame = frame
 
 
-## The normal map for a sheet: the one given, or else <sheet>_n.png next to it if there is one.
-func _normal_for(sheet: Texture2D, normal: Texture2D) -> Texture2D:
-	if normal != null or sheet == null or sheet.resource_path.is_empty():
-		return normal
-	var path := sheet.resource_path.get_basename() + "_n.png"
-	return load(path) as Texture2D if ResourceLoader.exists(path) else null
+## Shows a sheet on one of this look's sprites, as the world shown now has it: the animal, or in the
+## real world its swap (real_world_swaps), each with its normal map.
+func _show(sprite: Sprite2D, sheet: Texture2D, normal: Texture2D = null) -> void:
+	sprite.set_meta(SHEET_META, sheet)
+	var human: Texture2D = real_world_swaps.get(sheet) if _real_now else null
+	sprite.texture = _lit_texture(human, null) if human else _lit_texture(sheet, normal)
 
 
-func _texture(sheet: Texture2D, normal: Texture2D) -> Texture2D:
-	if normal == null:
-		return sheet
-	var lit := CanvasTexture.new()
-	lit.diffuse_texture = sheet
-	lit.normal_texture = normal
-	return lit
+## Shows the real world (true) or the delusion (false) on this look's sprites.
+func _set_real() -> void:
+	for sprite in [body, legs, attack]:
+		if sprite != null and (sprite as Sprite2D).has_meta(SHEET_META):
+			_show(sprite, (sprite as Sprite2D).get_meta(SHEET_META))
+
+
+## Finds the level's TwoWorlds (once per level) and puts a watcher on it that swaps the looks and the
+## bodies on the floor whenever the world flips.
+func _watch_worlds() -> void:
+	var level: Node = self
+	while level.get_parent() != null and level.get_parent() != get_tree().root:
+		level = level.get_parent()
+	if level == _searched and (_watcher == null or is_instance_valid(_watcher)):
+		return
+	_searched = level
+	var worlds: TwoWorlds = null
+	for child in level.get_children():
+		if child is TwoWorlds:
+			worlds = child
+			break
+	if worlds == null:
+		for node in level.find_children("*", "Node", true, false):
+			if node is TwoWorlds:
+				worlds = node
+				break
+	if worlds == null:
+		_watcher = null
+		_real_now = false
+		return
+	var watcher := RealWorldWatcher.new()
+	watcher.name = "RealWorldWatcher"
+	watcher.worlds = worlds
+	_watcher = watcher
+	_real_now = worlds.is_real()
+	worlds.add_child.call_deferred(watcher)
+
+
+## Shows the real world (true) or the delusion (false) on every look and every body on the floor.
+static func apply_world(tree: SceneTree, real: bool) -> void:
+	_real_now = real
+	for node in tree.get_nodes_in_group(GROUP):
+		(node as CharacterLook)._set_real()
+	for node in tree.get_nodes_in_group("bodies"):
+		var corpse := node as Sprite2D
+		if corpse and corpse.has_meta(REAL_META):
+			_show_corpse(corpse, real)
+
+
+static func _show_corpse(corpse: Sprite2D, real: bool) -> void:
+	var human: Texture2D = corpse.get_meta(REAL_META, null)
+	if human == null:
+		return
+	var sheet: Texture2D = human if real else corpse.get_meta(SHEET_META)
+	var lit := _lit_texture(sheet, null)
+	if corpse.has_meta("gore"):  # punched (Gore): it keeps its torn-up drawing once it has one
+		var gore: Dictionary = corpse.get_meta("gore")
+		if gore.get("body_texture") != null:
+			return
+		var img := sheet.get_image()
+		if img != null:
+			img = img.duplicate() as Image
+			if img.is_compressed():
+				img.decompress()
+			img.convert(Image.FORMAT_RGBA8)
+			gore["img"] = img
+		gore["normal"] = (lit as CanvasTexture).normal_texture if lit is CanvasTexture else null
+	corpse.texture = lit
+
+
+## Polls the level's TwoWorlds (it has no signal) and swaps the looks when the world flips. Runs while
+## the game is paused too, for the replay.
+class RealWorldWatcher:
+	extends Node
+	var worlds: TwoWorlds
+	var shown := false
+
+	func _ready() -> void:
+		process_mode = Node.PROCESS_MODE_ALWAYS
+		# the looks made before it got here showed the world as it was then
+		shown = worlds.is_real()
+		CharacterLook.apply_world(get_tree(), shown)
+
+	func _process(_delta: float) -> void:
+		if not is_instance_valid(worlds):
+			return
+		var real := worlds.is_real()
+		if real != shown:
+			shown = real
+			CharacterLook.apply_world(get_tree(), real)
 
 
 ## Face the legs toward one of 8 directions, turning only in 90-degree steps (see legs_sheet_45).
 func _face_legs(angle: float) -> void:
 	var step := posmod(roundi(angle / (PI / 4.0)), 8)
 	if _legs_diagonal and step % 2 == 1:
-		legs.texture = _legs_diagonal
+		if legs.get_meta(SHEET_META) != _legs_diagonal:
+			_show(legs, _legs_diagonal, _legs_diagonal_normal)
 		legs.global_rotation = (step - 1) * PI / 4.0
 	elif _legs_diagonal:
-		legs.texture = _legs_straight
+		if legs.get_meta(SHEET_META) != _legs_straight:
+			_show(legs, _legs_straight, _legs_straight_normal)
 		legs.global_rotation = step * PI / 4.0
 	else:
 		legs.global_rotation = angle
@@ -198,7 +347,8 @@ func _leave_body() -> void:
 	var direction := blood.last_hit_direction(_mover) if blood else Vector2.ZERO
 	if direction == Vector2.ZERO:
 		direction = -Vector2.from_angle(_mover.global_rotation)  # no hit known: falls backward
-	var corpse := _make_sprite(dead_sheet, _normal_for(dead_sheet, dead_normal))
+	var corpse := _make_sprite(dead_sheet, dead_normal)
+	corpse.set_meta(REAL_META, real_world_swaps.get(dead_sheet))  # the swap outlives this look
 	corpse.name = "Body"
 	corpse.add_to_group("bodies")  # every body on the floor, e.g. for the replay or a body count
 	# on the floor: above the blood, under the walls, furniture and everyone still standing

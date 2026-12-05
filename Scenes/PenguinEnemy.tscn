@@ -9,6 +9,9 @@
 [ext_resource type="Texture2D" path="res://aseprite/animals/penguinSlap-Sheet_n.png" id="slap_n"]
 [ext_resource type="Texture2D" path="res://aseprite/animals/penguinDead.png" id="dead"]
 [ext_resource type="Texture2D" path="res://aseprite/animals/penguinDead_n.png" id="dead_n"]
+[ext_resource type="Texture2D" path="res://aseprite/humans/doctor_walk.png" id="rw_1"]
+[ext_resource type="Texture2D" path="res://aseprite/humans/doctor_slap.png" id="rw_2"]
+[ext_resource type="Texture2D" path="res://aseprite/humans/doctor_dead.png" id="rw_3"]
 
 [node name="PenguinEnemy" instance=ExtResource("1_base")]
 script = ExtResource("2_script")
@@ -26,6 +29,7 @@ visible = false
 
 [node name="Look" type="Node2D" parent="."]
 script = ExtResource("look_script")
+real_world_swaps = {ExtResource("walk"): ExtResource("rw_1"), ExtResource("slap"): ExtResource("rw_2"), ExtResource("dead"): ExtResource("rw_3")}
 body_sheet = ExtResource("walk")
 body_normal = ExtResource("walk_n")
 body_frames = 8

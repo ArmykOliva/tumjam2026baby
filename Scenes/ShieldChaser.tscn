@@ -10,6 +10,8 @@
 [ext_resource type="Texture2D" path="res://aseprite/animals/bear_n.png" id="bn"]
 [ext_resource type="Texture2D" path="res://aseprite/animals/bearDead.png" id="d"]
 [ext_resource type="Texture2D" path="res://aseprite/animals/bearDead_n.png" id="dn"]
+[ext_resource type="Texture2D" path="res://aseprite/humans/swat.png" id="rw_1"]
+[ext_resource type="Texture2D" path="res://aseprite/humans/swat_dead.png" id="rw_2"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_shield"]
 size = Vector2(40, 200)
@@ -48,6 +50,7 @@ texture = ExtResource("5_shieldtex")
 
 [node name="Look" type="Node2D" parent="."]
 script = ExtResource("look_script")
+real_world_swaps = {ExtResource("b"): ExtResource("rw_1"), ExtResource("d"): ExtResource("rw_2")}
 body_sheet = ExtResource("b")
 body_normal = ExtResource("bn")
 dead_sheet = ExtResource("d")
