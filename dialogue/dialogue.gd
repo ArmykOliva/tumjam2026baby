@@ -202,8 +202,11 @@ func _type_text(value: String) -> void:
 func _define_person(side: String, img_path: String) -> void:
 	var spr := left_person if side == "L" else right_person
 	var tex: Texture2D = null
-	if ResourceLoader.exists(img_path):
-		tex = load(img_path)
+	# Accept full res:// paths as well as bare names (person_1 -> ui/dialogue png).
+	for candidate in [img_path, "res://ui/" + img_path + ".png", "res://dialogue/" + img_path + ".png"]:
+		if ResourceLoader.exists(candidate):
+			tex = load(candidate)
+			break
 	if tex == null:
 		push_warning("Person sprite missing: " + img_path)
 		tex = _placeholder_tex(Vector2i(48, 64), "bar")
