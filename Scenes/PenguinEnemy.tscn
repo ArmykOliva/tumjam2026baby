@@ -1,0 +1,44 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" uid="uid://cmhvrbkv01l7c" path="res://Scenes/Enemy.tscn" id="1_base"]
+[ext_resource type="Script" path="res://Scripts/PenguinEnemy.gd" id="2_script"]
+[ext_resource type="Script" uid="uid://bd45mny3wwc5p" path="res://Scripts/character_look.gd" id="look_script"]
+[ext_resource type="Material" uid="uid://7tlgxr1rqbvu" path="res://materials/enemies.tres" id="look_mat"]
+[ext_resource type="Texture2D" path="res://aseprite/animals/PenguinWalking-Sheet.png" id="walk"]
+[ext_resource type="Texture2D" path="res://aseprite/animals/PenguinWalking-Sheet_n.png" id="walk_n"]
+[ext_resource type="Texture2D" path="res://aseprite/animals/penguinSlap-Sheet.png" id="slap"]
+[ext_resource type="Texture2D" path="res://aseprite/animals/penguinSlap-Sheet_n.png" id="slap_n"]
+[ext_resource type="Texture2D" path="res://aseprite/animals/penguinDead.png" id="dead"]
+[ext_resource type="Texture2D" path="res://aseprite/animals/penguinDead_n.png" id="dead_n"]
+
+[node name="PenguinEnemy" instance=ExtResource("1_base")]
+script = ExtResource("2_script")
+move_speed = 130.0
+detection_range = 300.0
+attack_range = 16.0
+max_health = 2
+turn_speed = 10.0
+
+[node name="Sprite2D" parent="." index="0"]
+visible = false
+
+[node name="Sprite2D" parent="Pistol" index="0"]
+visible = false
+
+[node name="Look" type="Node2D" parent="."]
+script = ExtResource("look_script")
+category_material = ExtResource("look_mat")
+body_sheet = ExtResource("walk")
+body_normal = ExtResource("walk_n")
+body_frames = 8
+body_columns = 4
+body_rows = 2
+body_walk_frames = 8
+stride_length = 56.0
+dead_sheet = ExtResource("dead")
+dead_normal = ExtResource("dead_n")
+attack_sheet = ExtResource("slap")
+attack_normal = ExtResource("slap_n")
+attack_frames = 7
+attack_fps = 14.0
+attack_hit_frame = 4
