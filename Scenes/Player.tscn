@@ -1,8 +1,11 @@
 [gd_scene format=3 uid="uid://cjo6q1furnc2k"]
 
 [ext_resource type="Script" uid="uid://kd3a3w2ndur0" path="res://Scripts/PlayerController.gd" id="1_kpjcp"]
-[ext_resource type="Texture2D" uid="uid://dm6qkf55ssmwt" path="res://icon.svg" id="1_xhfnw"]
 [ext_resource type="PackedScene" uid="uid://cqahfqfwtwx22" path="res://Scenes/Pistol.tscn" id="3_kne1u"]
+[ext_resource type="Texture2D" path="res://Sprites/player/player.png" id="4_plain"]
+[ext_resource type="Texture2D" path="res://Sprites/player/player_gun.png" id="5_gun"]
+[ext_resource type="Texture2D" path="res://Sprites/player/player_pot.png" id="6_pot"]
+[ext_resource type="Texture2D" path="res://Sprites/player/legs.png" id="7_legs"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_ob4pf"]
 radius = 70.0
@@ -13,6 +16,9 @@ collision_layer = 2
 collision_mask = 239
 motion_mode = 1
 script = ExtResource("1_kpjcp")
+body_plain = ExtResource("4_plain")
+body_gun = ExtResource("5_gun")
+body_pot = ExtResource("6_pot")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1865255658]
 shape = SubResource("CircleShape2D_ob4pf")
@@ -21,9 +27,20 @@ shape = SubResource("CircleShape2D_ob4pf")
 position_smoothing_enabled = true
 rotation_smoothing_enabled = true
 
+[node name="Legs" type="Sprite2D" parent="."]
+scale = Vector2(10, 10)
+texture = ExtResource("7_legs")
+hframes = 5
+vframes = 5
+frame = 10
+
 [node name="Sprite2D" type="Sprite2D" parent="." unique_id=828773118]
-texture = ExtResource("1_xhfnw")
+scale = Vector2(10, 10)
+texture = ExtResource("4_plain")
 
 [node name="Pistol" parent="." unique_id=56505605 instance=ExtResource("3_kne1u")]
-position = Vector2(90, 0)
+position = Vector2(35, 100)
 scale = Vector2(0.4, 0.4)
+
+[node name="Sprite2D" parent="Pistol" index="0"]
+visible = false

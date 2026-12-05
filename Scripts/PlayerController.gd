@@ -6,6 +6,7 @@ extends CharacterBody2D
 @onready var pistol: Pistol = $Pistol
 @onready var sprite: Sprite2D = $Sprite2D
 @onready var body_shape: CollisionShape2D = $CollisionShape2D
+@onready var legs: Sprite2D = $Legs
 
 @export var max_health: int = 5
 
@@ -29,6 +30,20 @@ const TOUCH_MASK := 4 | 8
 @export var melee_arc_degrees: float = 100.0
 @export var melee_cooldown: float = 0.35
 
+@export_group("Sprites")
+## Before the pot is picked up.
+@export var body_plain: Texture2D
+## Carrying the pot on the shoulder, gun in hand.
+@export var body_gun: Texture2D
+## Two frames: the pot on the shoulder with the gun put away (reloading), the pot held up.
+@export var body_pot: Texture2D
+## Walk-cycle frames per second at full speed.
+@export var walk_fps: float = 60.0
+
+## legs.png is a 5x5 grid: 21 walk frames, the 11th has both feet under the body.
+const LEG_FRAMES := 21
+const LEG_IDLE_FRAME := 10
+
 var health: int
 var is_dead: bool = false
 ## The honeypot while the player carries it, otherwise null. Set by the Honeypot.
@@ -40,6 +55,7 @@ var invulnerable_left: float = 0.0
 var dash_direction: Vector2 = Vector2.RIGHT
 var melee_cooldown_left: float = 0.0
 var _trail_wait: float = 0.0
+var _leg_phase: float = 0.0
 
 func _ready() -> void:
 	health = max_health
@@ -61,6 +77,7 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	handle_pot()
 	handle_attack()
+	update_sprites(delta)
 
 
 func handle_movement() -> void:
@@ -94,14 +111,52 @@ func handle_dash(delta: float) -> void:
 
 	# See-through while invulnerable.
 	sprite.self_modulate.a = 0.5 if invulnerable_left > 0.0 else 1.0
+	legs.self_modulate.a = sprite.self_modulate.a
 
 
 func is_dashing() -> bool:
 	return dash_left > 0.0
 
 
+## Faces the cursor. The gun is held in the right hand, beside the centre, so the player turns a
+## little further for the barrel (not his centre) to point at the cursor.
 func handle_rotation() -> void:
-	look_at(get_global_mouse_position())
+	var to_mouse := get_global_mouse_position() - global_position
+	var angle := to_mouse.angle()
+	var barrel := (pistol.muzzle.global_position - global_position).rotated(-global_rotation).y
+	if to_mouse.length() > absf(barrel) + 1.0:
+		angle -= asin(barrel / to_mouse.length())
+	rotation = angle
+
+
+## Picks the body pose for what he holds, and walks the legs the way he moves.
+func update_sprites(delta: float) -> void:
+	if carried_pot == null:
+		_show_body(body_plain)
+	elif is_pot_raised():
+		_show_body(body_pot, 2, 1)
+	elif pistol.is_reloading:
+		_show_body(body_pot, 2, 0)
+	else:
+		_show_body(body_gun)
+
+	var speed := velocity.length()
+	if speed > 1.0:
+		legs.global_rotation = velocity.angle()
+		_leg_phase = fposmod(_leg_phase + walk_fps * minf(speed / move_speed, 1.0) * delta, LEG_FRAMES)
+		legs.frame = int(_leg_phase)
+	else:
+		_leg_phase = 0.0
+		legs.frame = LEG_IDLE_FRAME
+
+
+func _show_body(texture: Texture2D, frames: int = 1, frame: int = 0) -> void:
+	if texture == null:
+		return
+	sprite.frame = 0  # first, so the frame is never out of range while hframes changes
+	sprite.texture = texture
+	sprite.hframes = frames
+	sprite.frame = frame
 
 
 ## Hold RMB (or Shift on a touchpad) to raise the pot. While it is raised the gun is put away.
@@ -197,6 +252,8 @@ func _spawn_trail_ghost() -> void:
 	var level := get_tree().current_scene if get_tree().current_scene else get_parent()
 	var ghost := Sprite2D.new()
 	ghost.texture = sprite.texture
+	ghost.hframes = sprite.hframes
+	ghost.frame = sprite.frame
 	ghost.modulate = Color(0.55, 0.8, 1.0, 0.45)
 	# right under the player, so it draws above the floor and the blood
 	if get_parent():
