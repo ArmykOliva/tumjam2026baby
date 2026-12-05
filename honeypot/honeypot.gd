@@ -209,17 +209,22 @@ func _alive_chasers() -> Array[Chaser]:
 
 
 ## The spot a Chaser should take while the pot is raised: evenly around the player,
-## in the order they already stand, so their paths don't cross.
+## in the order they already stand, so their paths don't cross. If the level has an exit,
+## one spot is always on the way to it, so the ring blocks the escape route.
 func surround_point(chaser: Chaser) -> Vector2:
 	var center := carrier.global_position if is_instance_valid(carrier) else global_position
 	var chasers := _alive_chasers()
-	chasers.sort_custom(func(a: Chaser, b: Chaser) -> bool:
-		return (a.global_position - center).angle() < (b.global_position - center).angle())
+	var count := chasers.size()
+	var to_exit := ChaserSquad.exit_direction(get_tree())
+	var start := to_exit.angle() if to_exit != Vector2.ZERO else (chasers[0].global_position - center).angle()
+	# Counted round from the exit side, so the Chaser nearest that side takes the exit spot.
+	var around := func(c: Chaser) -> float:
+		return fposmod((c.global_position - center).angle() - start + PI / count, TAU)
+	chasers.sort_custom(func(a: Chaser, b: Chaser) -> bool: return around.call(a) < around.call(b))
 	var index := chasers.find(chaser)
 	if index < 0:
 		return chaser.global_position
-	var start := (chasers[0].global_position - center).angle()
-	var angle := start + TAU * index / chasers.size()
+	var angle := start + TAU * index / count
 	# Walk around the ring toward the spot instead of straight through the player.
 	var now := (chaser.global_position - center).angle()
 	var step := now + clampf(angle_difference(now, angle), -0.7, 0.7)

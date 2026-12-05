@@ -8,6 +8,8 @@
 [ext_resource type="PackedScene" path="res://enemies/sniper_chaser.tscn" id="6_sniper"]
 [ext_resource type="PackedScene" path="res://ui/hud.tscn" id="7_hud"]
 [ext_resource type="PackedScene" path="res://honeypot/honeypot.tscn" id="8_pot"]
+[ext_resource type="PackedScene" path="res://objects/exit.tscn" id="9_exit"]
+[ext_resource type="Script" path="res://scripts/run.gd" id="10_run"]
 
 [node name="Sandbox" type="Node2D" unique_id=199780630]
 script = ExtResource("1_level")
@@ -98,3 +100,10 @@ position = Vector2(585, 192)
 rotation = 3.14159
 
 [node name="HUD" parent="." unique_id=1750933250 instance=ExtResource("7_hud")]
+
+[node name="Exit" parent="." instance=ExtResource("9_exit")]
+position = Vector2(618, 336)
+rotation = 1.5707964
+
+[node name="Run" type="Node" parent="."]
+script = ExtResource("10_run")

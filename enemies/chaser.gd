@@ -3,7 +3,8 @@ extends CharacterBody2D
 ## Base for every enemy. A Chaser is peaceful until alert() is called (the player's first shot,
 ## or a Chaser getting hit), then it stays hostile. The enemy types fill in _hostile().
 ##
-## Up close, any hostile Chaser punches instead (see _melee).
+## Up close, any hostile Chaser punches instead (see _melee). Some are sent to block the way to
+## the exit (see ChaserSquad).
 ##
 ## Each Chaser scene needs: Sprite2D, Pistol (with is_enemy_weapon on) and NavigationAgent2D.
 ## The level needs a NavigationRegion2D so they can walk around walls.
@@ -73,7 +74,11 @@ func _physics_process(delta: float) -> void:
 		elif _melee_left > 0.0 or _wants_melee():
 			_melee(delta)
 		else:
-			_hostile(delta)
+			var spot := ChaserSquad.block_spot(self)
+			if spot != Vector2.INF:
+				_block(delta, spot)
+			else:
+				_hostile(delta)
 
 	move_and_slide()
 
@@ -138,6 +143,22 @@ func _cancel_melee() -> void:
 	_melee_left = 0.0
 	if is_instance_valid(_windup_fx):
 		_windup_fx.queue_free()
+
+
+## The squad picked this Chaser to stand between the player and the exit (see ChaserSquad).
+## It holds that spot and shoots from there.
+func _block(delta: float, spot: Vector2) -> void:
+	_on_hold_fire()
+	if global_position.distance_to(spot) > 8.0:
+		move_to(spot)
+	else:
+		hold_still()
+	try_shoot(turn_toward(player.global_position, delta))
+
+
+## Whether the squad may send this Chaser to block the way to the exit.
+func blocks_exit() -> bool:
+	return true
 
 
 ## Override in each enemy type.

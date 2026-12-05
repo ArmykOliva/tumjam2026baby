@@ -1,0 +1,153 @@
+class_name RunRecorder
+extends Node
+## Records the run for the real-world replay (design doc, Endings): where the player, the
+## Chasers, the pot and the bullets were, 30 times a second, plus the kills. At the end,
+## best_moments() picks 1-3 short clips around the kills, multi-kills first.
+
+const SAMPLE_RATE := 30.0
+## Kills less than this far apart count as one moment (a combo).
+const COMBO_GAP := 1.5
+## Seconds shown before the first kill and after the last kill of a moment.
+const LEAD_IN := 1.5
+const FOLLOW_THROUGH := 1.0
+const MAX_MOMENTS := 3
+
+## Each frame: {t, player: [pos, rot, alive], pot: [pos, rot, scale, state] or [],
+## chasers: [[pos, rot, dead], ...] in the order of `chasers`, bullets: [[pos, dir], ...]}.
+var frames: Array[Dictionary] = []
+## Every Chaser seen so far, in order. Each also has a look, see chaser_looks.
+var chasers: Array[Chaser] = []
+## Per Chaser: {texture, scale} of its sprite, so the replay can draw it after it's gone.
+var chaser_looks: Array[Dictionary] = []
+var player_look: Dictionary = {}
+## {t, pos, by_pot} for every kill; {t, pos, count} for every pot splash; {t} for pickup.
+var kills: Array[Dictionary] = []
+var splashes: Array[Dictionary] = []
+var pickup_time: float = -1.0
+var time: float = 0.0
+var recording: bool = true
+
+var _sample_wait: float = 0.0
+
+
+func _physics_process(delta: float) -> void:
+	if not recording:
+		return
+	time += delta
+	_sample_wait -= delta
+	if _sample_wait > 0.0:
+		return
+	_sample_wait = 1.0 / SAMPLE_RATE
+	_sample()
+
+
+func stop() -> void:
+	if recording:
+		_sample()
+	recording = false
+
+
+func _sample() -> void:
+	var tree := get_tree()
+	var player := tree.get_first_node_in_group("player") as PlayerController
+	var pot := Honeypot.find(tree)
+	_register_new_chasers()
+
+	var frame := {"t": time}
+	if player:
+		if player_look.is_empty():
+			player_look = {"texture": player.sprite.texture, "scale": player.sprite.global_scale}
+		frame.player = [player.global_position, player.global_rotation, not player.is_dead]
+	if pot:
+		if not pot.splashed.is_connected(_on_splashed):
+			pot.splashed.connect(_on_splashed)
+		frame.pot = [pot.global_position, pot.global_rotation, pot.scale.x, pot.pot_state]
+		if pickup_time < 0.0 and pot.pot_state == Honeypot.PotState.CARRIED:
+			pickup_time = time
+
+	var chaser_states: Array = []
+	for chaser in chasers:
+		if is_instance_valid(chaser):
+			chaser_states.append([chaser.global_position, chaser.global_rotation,
+				chaser.state == Chaser.State.DEAD])
+		else:
+			chaser_states.append(null)
+	frame.chasers = chaser_states
+
+	var bullets: Array = []
+	for node in tree.get_nodes_in_group("bullets"):
+		var bullet := node as Bullet
+		bullets.append([bullet.global_position, bullet.direction])
+	frame.bullets = bullets
+	frames.append(frame)
+
+
+func _register_new_chasers() -> void:
+	for node in get_tree().get_nodes_in_group("chasers"):
+		var chaser := node as Chaser
+		if chasers.has(chaser):
+			continue
+		chasers.append(chaser)
+		chaser_looks.append({"texture": chaser.sprite.texture, "scale": chaser.sprite.global_scale})
+		chaser.died.connect(_on_chaser_died)
+
+
+func _on_chaser_died(chaser: Chaser) -> void:
+	kills.append({"t": time, "pos": chaser.global_position, "by_pot": false})
+
+
+func _on_splashed(position: Vector2, killed: int) -> void:
+	splashes.append({"t": time, "pos": position, "count": killed})
+	# The pot kills its Chasers just before it sends this signal, in the same frame.
+	for kill in kills:
+		if kill.t == time:
+			kill.by_pot = true
+
+
+## The moments worth replaying as [start, end] times, in the order they happened.
+## Kills close together make one moment; moments with more kills (and pot kills) win.
+## With no kills at all (nobody died), the moment the player picked up the pot.
+func best_moments() -> Array[Vector2]:
+	var groups: Array[Array] = []
+	for kill in kills:
+		if groups.is_empty() or kill.t - groups[-1][-1].t > COMBO_GAP:
+			groups.append([kill])
+		else:
+			groups[-1].append(kill)
+
+	var scored: Array = []
+	for group in groups:
+		var score := float(group.size() * group.size())
+		for kill in group:
+			if kill.by_pot:
+				score += 0.5
+		scored.append({"score": score, "start": group[0].t - LEAD_IN, "end": group[-1].t + FOLLOW_THROUGH})
+	scored.sort_custom(func(a, b) -> bool: return a.score > b.score)
+
+	var moments: Array[Vector2] = []
+	for entry in scored.slice(0, MAX_MOMENTS):
+		moments.append(Vector2(maxf(0.0, entry.start), minf(time, entry.end)))
+	if moments.is_empty() and pickup_time >= 0.0:
+		moments.append(Vector2(maxf(0.0, pickup_time - 1.0), minf(time, pickup_time + 2.0)))
+	moments.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
+	# Clips that overlap play as one.
+	var merged: Array[Vector2] = []
+	for moment in moments:
+		if not merged.is_empty() and moment.x <= merged[-1].y:
+			merged[-1].y = maxf(merged[-1].y, moment.y)
+		else:
+			merged.append(moment)
+	return merged
+
+
+## The recorded frame at or just before time t (index), for the replay to interpolate from.
+func frame_index_at(t: float) -> int:
+	var low := 0
+	var high := frames.size() - 1
+	while low < high:
+		var mid := (low + high + 1) / 2
+		if frames[mid].t <= t:
+			low = mid
+		else:
+			high = mid - 1
+	return low

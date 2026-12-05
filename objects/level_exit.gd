@@ -6,6 +6,7 @@ signal player_exited(player: PlayerController)
 
 
 func _ready() -> void:
+	add_to_group("exit")  # the Chasers block the way here (ChaserSquad)
 	body_entered.connect(_on_body_entered)
 
 

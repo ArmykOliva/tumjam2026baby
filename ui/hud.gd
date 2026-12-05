@@ -46,7 +46,7 @@ func _message(player: PlayerController, pot: Honeypot, chasers: Array[Node]) -> 
 	if pot and pot.is_warning():
 		return "They're about to jump you. Lower the pot!  %.1f" % pot.time_to_capture()
 	if _chasers_at_start > 0 and chasers.is_empty():
-		return "Room cleared\nEnter to restart"
+		return "Room cleared. Take the pot to the exit" if player.carried_pot else "Room cleared. Get the pot to the exit"
 	if pot and pot.pot_state == Honeypot.PotState.GROUND and pot.throws == 0 and player.carried_pot == null:
 		return "Pick up the pot"
 	var peaceful := chasers.size() > 0 and chasers.all(

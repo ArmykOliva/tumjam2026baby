@@ -113,6 +113,11 @@ func _find_cover() -> Vector2:
 	return best
 
 
+## Snipers keep their distance; they never stand in the doorway.
+func blocks_exit() -> bool:
+	return false
+
+
 func _on_no_target() -> void:
 	laser.visible = false
 	phase = Phase.SEEK

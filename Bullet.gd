@@ -11,6 +11,7 @@ var has_hit: bool = false
 
 
 func _ready() -> void:
+	add_to_group("bullets")  # recorded for the replay
 	body_entered.connect(_on_body_entered)
 
 	await get_tree().create_timer(lifetime).timeout

@@ -1,5 +1,5 @@
 extends Node2D
-## Test room: the player and one Chaser of each type. Bakes the navigation mesh at start from
+## Test room: the player, one Chaser of each type and an exit in the bottom-right corner. Bakes the navigation mesh at start from
 ## the blocks under NavigationRegion2D, so you can move blocks around without re-baking by hand.
 ## Enter restarts the room.
 
