@@ -1,0 +1,6 @@
+<define_L person_1><define_R person_2><name Somebody A><person L>This is a dialogue demonstration.
+It goes something like this.<next>I tell you something.
+I wait a little...
+You need to read it.<next>
+<name Somebody B><person R>Someone else is speaking now!
+Isn't that cool?<next><person L><name Somebody A>All done now, are you ready to go?<end>
