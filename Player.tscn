@@ -18,7 +18,6 @@ script = ExtResource("1_kpjcp")
 shape = SubResource("CircleShape2D_ob4pf")
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=1322216787]
-zoom = Vector2(10, 10)
 position_smoothing_enabled = true
 rotation_smoothing_enabled = true
 
