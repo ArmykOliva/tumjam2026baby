@@ -10,12 +10,17 @@ extends RefCounted
 ## Every kind of gun has its own STYLE: the pistol as before, quick small flashes and brass for the
 ## SMG, a big blast, smoke and red shells for the shotgun.
 ## Pistol.shoot() calls shot(), Bullet calls impact(). Hits on people are the blood system's job.
+## Reloads (Pistol.reload()): the empty mag drops and stays on the floor (drop_mag), a click and a
+## small nudge as the new one goes in (mag_in, rack), a spark per shell and the pump's kick (shell_in,
+## pump).
 
 const FLASH := preload("res://fx/muzzle_flash.png")
 const TRACER := preload("res://fx/tracer.png")
 const CASING := preload("res://fx/casing.png")
 const SHELL := preload("res://aseprite/weapons/shell_red.png")
 const SHELL_NORMAL := preload("res://aseprite/weapons/shell_red_n.png")
+const MAG_PISTOL := preload("res://aseprite/weapons/mag_pistol.png")
+const MAG_SMG := preload("res://aseprite/weapons/mag_smg.png")
 const WALLS := 1
 ## Casings stay on the floor; past this many the oldest ones go.
 const MAX_CASINGS := 250
@@ -264,7 +269,94 @@ static func _eject_casing(level: Node, gun: Node2D, at: Vector2, aim: float, tex
 	t.tween_property(casing, "global_position", end, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	t.tween_property(casing, "global_rotation", casing.global_rotation + randf_range(8.0, 16.0) * signf(randf() - 0.5), 0.28).set_ease(Tween.EASE_OUT)
 	t.tween_property(casing, "scale", Vector2.ONE, 0.28).from(Vector2.ONE * 1.6).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
-	_casings.append(casing)
+	_keep_on_floor(casing)
+
+
+# --- Reloads ----------------------------------------------------------------------------------
+
+## The empty mag drops out of the gun's grip, bounces, turns a little and stays on the floor (with the
+## casings, under the same cap).
+static func drop_mag(gun: Node2D) -> void:
+	var level := gun.get_tree().current_scene
+	if level == null:
+		return
+	var kind = gun.get("kind")
+	var mag := Sprite2D.new()
+	mag.texture = MAG_SMG if kind == "smg" else MAG_PISTOL
+	var blood := BloodSystem.find(gun)
+	var parent: Node = blood.get_parent() if blood else level
+	parent.add_child(mag)
+	if blood:
+		parent.move_child(mag, blood.get_index() + 1)
+	var aim := gun.global_rotation
+	# it falls from the grip, a little behind the muzzle, and slides a few pixels off to the side
+	var start := gun.global_position + Vector2.from_angle(aim) * 2.0
+	var end := start + Vector2.from_angle(aim + PI / 2.0 * signf(randf() - 0.3)).rotated(randf_range(-0.4, 0.4)) 		* randf_range(3.0, 7.0) - Vector2.from_angle(aim) * randf_range(1.0, 4.0)
+	var space := gun.get_world_2d().direct_space_state
+	var wall := space.intersect_ray(PhysicsRayQueryParameters2D.create(start, end, WALLS))
+	if not wall.is_empty():
+		end = wall.position - (end - start).normalized() * 2.0
+	mag.global_position = start
+	mag.global_rotation = aim + PI / 2.0
+	var t := mag.create_tween().set_parallel(true)
+	t.tween_property(mag, "global_position", end, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	t.tween_property(mag, "global_rotation", mag.global_rotation + randf_range(0.6, 1.6) * signf(randf() - 0.5), 0.35) 		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	# drops from the hand to the floor: shrinks onto it and bounces once
+	t.tween_property(mag, "scale", Vector2.ONE, 0.35).from(Vector2.ONE * 1.5).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	_keep_on_floor(mag)
+
+
+## The new mag clicks in: a tiny spark at the gun and a very small nudge of the camera.
+static func mag_in(gun: Node2D) -> void:
+	_click(gun, 3, Color(1.0, 0.95, 0.8))
+	var blood := BloodSystem.find(gun)
+	if blood:
+		blood.shake(0.6)
+	var look := gun.get_parent().get_node_or_null("Look") as CharacterLook
+	if look:
+		look.kick(-1.0)
+
+
+## The slide / charging handle racked: a smaller click.
+static func rack(gun: Node2D) -> void:
+	_click(gun, 2, Color(0.9, 0.9, 0.95))
+	var look := gun.get_parent().get_node_or_null("Look") as CharacterLook
+	if look:
+		look.kick(1.0)
+
+
+## A shell pushed into the shotgun: a tiny spark.
+static func shell_in(gun: Node2D) -> void:
+	_click(gun, 2, Color(1.0, 0.75, 0.55))
+
+
+## The shotgun's pump at the end of a reload: a small kick.
+static func pump(gun: Node2D) -> void:
+	_click(gun, 3, Color(1.0, 0.9, 0.7))
+	var look := gun.get_parent().get_node_or_null("Look") as CharacterLook
+	if look:
+		look.kick(2.0)
+	var blood := BloodSystem.find(gun)
+	if blood:
+		blood.shake(1.2)
+
+
+## A few short bright pixels at the gun.
+static func _click(gun: Node2D, count: int, color: Color) -> void:
+	var level := gun.get_tree().current_scene
+	if level == null:
+		return
+	var sparks := Sparks.new()
+	sparks.setup_click(Vector2.from_angle(gun.global_rotation - PI / 2.0), count, color)
+	sparks.z_index = 20
+	sparks.material = glow()
+	level.add_child(sparks)
+	sparks.global_position = gun.global_position + Vector2.from_angle(gun.global_rotation) * 3.0
+
+
+## Casings and mags stay on the floor, up to MAX_CASINGS; then the oldest go.
+static func _keep_on_floor(item: Node2D) -> void:
+	_casings.append(item)
 	while _casings.size() > MAX_CASINGS:
 		var old: Node2D = _casings.pop_front()
 		if is_instance_valid(old):
@@ -278,6 +370,7 @@ class Sparks extends Node2D:
 	var _age: float = 0.0
 	var _life: float = 0.2
 	var _dust: bool = false
+	var _color: Color = Color(1, 1, 1, 0)
 
 	func setup(normal: Vector2, dust: bool) -> void:
 		_dust = dust
@@ -286,6 +379,14 @@ class Sparks extends Node2D:
 			var dir := normal.normalized().rotated(randf_range(-1.2, 1.2))
 			var speed := randf_range(10.0, 30.0) if dust else randf_range(70.0, 160.0)
 			_bits.append({"pos": Vector2.ZERO, "vel": dir * speed, "life": randf_range(0.6, 1.0) * _life})
+
+	## A small click: a few short, slow pixels of one colour.
+	func setup_click(normal: Vector2, count: int, color: Color) -> void:
+		_life = 0.12
+		_color = color
+		for i in count:
+			var dir := normal.normalized().rotated(randf_range(-1.4, 1.4))
+			_bits.append({"pos": Vector2.ZERO, "vel": dir * randf_range(30.0, 60.0), "life": randf_range(0.6, 1.0) * _life})
 
 	func _process(delta: float) -> void:
 		_age += delta
@@ -304,6 +405,8 @@ class Sparks extends Node2D:
 				continue
 			if _dust:
 				draw_rect(Rect2(b.pos.round(), Vector2.ONE * (2.0 if t < 0.5 else 1.0)), Color(0.75, 0.74, 0.7, 0.55 * (1.0 - t)))
+			elif _color.a > 0.0:
+				draw_rect(Rect2(b.pos.round(), Vector2.ONE), Color(_color, 1.0 - t))
 			else:
 				var tail: Vector2 = b.pos - b.vel.normalized() * minf(3.0, b.vel.length() * 0.02)
 				draw_line(tail.round(), b.pos.round(), Color(1.0, 0.9 - 0.4 * t, 0.5 - 0.4 * t, 1.0 - t), 1.0)
