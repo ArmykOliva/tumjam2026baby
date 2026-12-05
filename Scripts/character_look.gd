@@ -27,6 +27,11 @@ extends Node2D
 @export var legs_idle_frame: int = 10
 ## How far the character moves during one full walk cycle (two steps), in pixels. Smaller = faster steps.
 @export var stride_length: float = 60.0
+## The legs turn toward where the character goes, but at most this far from where the body faces
+## (degrees), so the hips stay under the shoulders: the body is narrow front to back, and legs turned
+## fully sideways stuck out in front of and behind it. Moving away from where it faces, the legs face
+## forward and walk backward (backpedal).
+@export_range(0.0, 90.0) var legs_turn_limit: float = 45.0
 @export var category_material: Material
 ## The body left on the floor when the character dies (head toward +X). It stays for the rest of the run,
 ## lying along the killing shot, with a pool spreading under it (blood system). In the "bodies" group.
@@ -38,6 +43,9 @@ extends Node2D
 var body: Sprite2D
 var legs: Sprite2D
 var _walk: float = 0.0
+## Walking backward (backpedaling). Kept until the direction is clearly forward again, so it doesn't
+## flicker when moving at right angles to the aim.
+var _backward: bool = false
 var _legs_straight: Texture2D
 var _legs_diagonal: Texture2D
 var _poses := {}  # sheet -> its texture with the normal map
@@ -186,9 +194,21 @@ func _process(delta: float) -> void:
 	var velocity := _mover.velocity
 	var speed := velocity.length()
 	if speed > 5.0:
-		_walk = fposmod(_walk + delta * speed / stride_length * legs_frame_count, legs_frame_count)
+		var facing := _mover.global_rotation
+		var off := angle_difference(facing, velocity.angle())  # where it goes, from where it faces
+		# backpedal past 90 degrees from the facing, with 15 degrees of slack either way
+		if absf(off) > deg_to_rad(105.0):
+			_backward = true
+		elif absf(off) < deg_to_rad(75.0):
+			_backward = false
+		if _backward:
+			off = angle_difference(facing, velocity.angle() + PI)
+		var limit := deg_to_rad(legs_turn_limit)
+		var step := delta * speed / stride_length * legs_frame_count
+		_walk = fposmod(_walk + (-step if _backward else step), legs_frame_count)
 		legs.frame = int(_walk)
-		_face_legs(velocity.angle())
+		_face_legs(facing + clampf(off, -limit, limit))
 	else:
 		_walk = float(legs_idle_frame)
 		legs.frame = legs_idle_frame
+		_backward = false
