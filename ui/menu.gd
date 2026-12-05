@@ -66,11 +66,13 @@ void fragment() {
 	_logo_skew_material.shader = shader
 	logo.material = _logo_skew_material
 
-	# Two darker echo layers behind the logo.
+	# Two darker echo layers behind the logo. Children render in order, so
+	# add the darkest (furthest) first and keep the front logo on top:
+	# back -> mid -> front.
 	_logo_mid = _make_logo_layer(LOGO_MID_DARKEN)
 	_logo_back = _make_logo_layer(LOGO_BACK_DARKEN)
-	root.add_child(_logo_mid)
 	root.add_child(_logo_back)
+	root.add_child(_logo_mid)
 	root.move_child(logo, root.get_child_count() - 1)  # front layer renders on top
 	_sync_logo_layers()
 
