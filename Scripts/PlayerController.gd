@@ -32,7 +32,7 @@ const GUN_SLOTS: Array[String] = ["pistol", "smg", "shotgun"]
 
 ## What a punch can hit: walls and breakables (layer 1) and enemies (Enemy.tscn uses value 4,
 ## the enemies layer is 8).
-const MELEE_MASK := 1 | 4 | 8
+const MELEE_MASK := 1 | 4 | 8 | 256  # and doors (Daniel): they shatter
 ## Where enemies can touch the player: enemy bodies (layer 3, shared with low furniture) and the
 ## Shield Chaser's shield (layer 4). is_touching_enemy() sorts out the furniture.
 const TOUCH_MASK := 4 | 8
@@ -534,6 +534,8 @@ func land_strike() -> void:
 			blood.splatter(contact + to_target * 4.0, to_target, 1.3)  # a meaty extra burst
 		if target is CharacterBody2D:
 			Melee.knock_back(target as CharacterBody2D, to_target * melee_knockback)
+		if target.has_method("set_impact_direction"):
+			target.set_impact_direction(to_target)  # a door flies apart away from him
 		target.take_damage(melee_damage)
 		# Hitting someone starts the fight (Daniel's fix: punches didn't).
 		if person:
