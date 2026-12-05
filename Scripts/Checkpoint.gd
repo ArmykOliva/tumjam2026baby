@@ -73,8 +73,9 @@ func _characters(scene: Node) -> Array[Node]:
 	return out
 
 
-func _alive(node: Node) -> bool:
-	if not is_instance_valid(node) or not node.is_inside_tree():
+## Untyped on purpose: dead enemies are freed objects, and a typed argument errors on those.
+func _alive(node) -> bool:
+	if node == null or not is_instance_valid(node) or not (node as Node).is_inside_tree():
 		return false
 	if node is Enemy:
 		return (node as Enemy).current_state != Enemy.State.DEAD

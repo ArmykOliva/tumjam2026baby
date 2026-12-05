@@ -23,13 +23,13 @@ extends Node2D
 ## Ceiling lights that are on in the dark start. Empty: the lights near the walkable way from
 ## the player's start to the pot (within trail_reach, not behind a wall).
 @export var trail_lights: Array[NodePath] = []
-@export var trail_reach := 80.0
+@export var trail_reach := 120.0
 ## Lights this close to the pot stay off in the dark: the crib spotlight is the end of the trail.
 @export var spot_clear := 64.0
 ## The ambient colour (CanvasModulate) in the dark.
-@export var dark_ambient := Color(0.045, 0.045, 0.07)
+@export var dark_ambient := Color(0.1, 0.1, 0.14)
 ## The trail lights are this much brighter while the rest is dark.
-@export var trail_boost := 1.35
+@export var trail_boost := 1.6
 ## The trail clicks on light by light as the level starts.
 @export var trail_intro := true
 
@@ -217,6 +217,15 @@ func _find_trail() -> void:
 			if not space.intersect_ray(ray).is_empty():
 				continue  # behind a wall
 			picked.append(i)
+		# The room he starts in is lit too: the nearest light to the start he can see.
+		var nearest := -1
+		for i in _lights.size():
+			var at := _lights[i].global_position
+			var seen := space.intersect_ray(PhysicsRayQueryParameters2D.create(at, from, 1)).is_empty()
+			if seen and (nearest < 0 or at.distance_to(from) < _lights[nearest].global_position.distance_to(from)):
+				nearest = i
+		if nearest >= 0 and not picked.has(nearest):
+			picked.append(nearest)
 		# In order along the way, for the intro.
 		var along := func(i: int) -> float: return _distance_along(way, _lights[i].global_position)
 		picked.sort_custom(func(a: int, b: int) -> bool: return along.call(a) < along.call(b))
