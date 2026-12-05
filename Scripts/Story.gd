@@ -147,7 +147,6 @@ func trigger(id: String) -> bool:
 			whisper("in one piece", "center", true, 3.2)
 			if _pot and _pot.hp <= 0:
 				whisper("you broke this one too", "player", false, 5.2)
-			_glitch(0.09, 0.3)
 		_:
 			push_warning("Story: no beat called '%s'" % id)
 			return false
@@ -163,11 +162,11 @@ func _penguins_door() -> void:
 		dialogues_seen["penguins_door"] = true
 		var text := ""
 		if _player and _player.carried_pot:
-			text = "<name PENGUIN>Sir! Sir, put the ba- <event glitch>SQUAWK! SQUAWK!<next>" \
+			text = "<name PENGUIN>Sir! Sir, put the ba- SQUAWK! SQUAWK!<next>" \
 				+ "<name THE OTHER>They want to take it from you.<next>" \
 				+ "<name YOU>Not this time.<end>"
 		else:
-			text = "<name PENGUIN>Sir! You can't be in- <event glitch>SQUAWK!<next>" \
+			text = "<name PENGUIN>Sir! You can't be in- SQUAWK!<next>" \
 				+ "<name THE OTHER>They're in your way.<next>" \
 				+ "<name YOU>Not for long.<end>"
 		say(text, _show_shoot_prompt)
@@ -329,30 +328,8 @@ func is_in_dialogue() -> bool:
 
 func _on_dialogue_event(event_name: String) -> void:
 	match event_name:
-		"glitch":
-			_glitch(0.12, 0.0)
 		_:
 			whisper(event_name.replace("_", " "), "edge")
-
-
-## Colour flashes back in for a moment (the real world showing through). Works while paused.
-func _glitch(duration: float, delay: float) -> void:
-	var scene := get_tree().current_scene
-	if scene == null:
-		return
-	var worlds := scene.find_children("*", "TwoWorlds", true, false)
-	if worlds.is_empty():
-		return
-	var tw := worlds[0] as TwoWorlds
-	if delay > 0.0:
-		await get_tree().create_timer(delay, true).timeout
-		if not is_instance_valid(tw):
-			return
-	var before := tw.real_amount
-	tw.set_state(1.0 - before)
-	await get_tree().create_timer(duration, true).timeout
-	if is_instance_valid(tw):
-		tw.set_state(before)
 
 
 # --- Tutorial ------------------------------------------------------------------------------

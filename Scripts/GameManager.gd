@@ -29,6 +29,8 @@ func start_combat() -> void:
 
 	is_combat_active = true
 	combat_started.emit()
+	# The alarm lights in the level start flashing.
+	get_tree().call_group("alarm", "set_on", true)
 
 
 ## The player died. Enter restarts the level from here.
