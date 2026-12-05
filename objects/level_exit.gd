@@ -2,15 +2,10 @@ class_name LevelExit
 extends Area2D
 ## The way out. Emits player_exited when the player walks through.
 ## It only opens for the player carrying the pot (design doc, Endings: get to the exit alive and
-## carrying the honeypot). Then walking in ends the level: he walks out through the door, the
-## enemies stop, the real world spreads out from the door, and the ending shows.
+## carrying the honeypot). Then walking in ends the level: he stops in the doorway, everything
+## freezes, and the illusion breaks (ui/ending/ending_reveal.gd): the pot was a baby.
 
 signal player_exited(player: PlayerController)
-
-## Seconds the player takes to walk out through the door.
-const WALK_OUT_TIME := 0.45
-## How far past the door he walks before he's gone.
-const WALK_OUT_DISTANCE := 28.0
 
 ## Shuts the doorway while the player has no pot. A wall (layer 1): nobody gets through.
 var _barrier_shape: CollisionShape2D
@@ -51,12 +46,20 @@ func _on_body_entered(body: Node2D) -> void:
 			_escape(player)
 
 
-func _escape(player: PlayerController) -> void:
+## He made it out with the pot. forced_harm (debug, F7): play the reveal at this harm level
+## instead (-1 = the secret ending).
+func _escape(player: PlayerController, forced_harm: int = -2) -> void:
 	var pot := player.carried_pot
 	pot.set_raised(false)
-	GameManager.escape(_ending(pot))
+	var ending := _ending(pot)
+	var harm: int = 0 if ending == "secret" else GameManager.harm_level()
+	if forced_harm != -2:
+		harm = maxi(forced_harm, 0)
+		ending = "secret" if forced_harm < 0 else ("bad" if harm >= 4 else "good")
+	GameManager.harm = harm
 
 	# Out of the fight: no more hits, no more input, and the enemies stop where they are.
+	# He stops in the doorway (EndingReveal freezes the whole level).
 	player.invulnerable_left = INF
 	player.velocity = Vector2.ZERO
 	player.set_physics_process(false)
@@ -64,27 +67,24 @@ func _escape(player: PlayerController) -> void:
 		(enemy as Enemy).velocity = Vector2.ZERO
 		enemy.set_physics_process(false)
 
-	# He walks through the door and out of sight (the camera stays with him).
-	var beyond := global_position + player.global_position.direction_to(global_position) * WALK_OUT_DISTANCE
-	var tween := create_tween()
-	tween.tween_property(player, "global_position", beyond, WALK_OUT_TIME)
-	tween.tween_callback(func() -> void:
-		if player.look:
-			player.look.visible = false  # body and legs
-		else:
-			player.sprite.visible = false)
-
-	# The illusion falls away: the real world spreads out from the door. Not in the secret
-	# ending, where nothing happened to reveal.
-	if GameManager.ending != "secret":
-		var level := get_tree().current_scene
-		for node in level.find_children("*", "TwoWorlds", true, false):
-			(node as TwoWorlds).reveal(global_position, 2.5)
-			break
+	# The reveal is in the tree before the escape is announced, so Run can wait for it.
+	var reveal := EndingReveal.new()
+	reveal.setup(player, pot, harm, ending)
+	get_tree().current_scene.add_child(reveal)
+	GameManager.escape(ending)
+	reveal.play()
 
 
-## Secret: no shot fired and nobody died. Good: the pot still has honey. Bad: it's empty.
+## Debug (Run, F7): ends the level here as if he had walked out, at a chosen harm level.
+func debug_escape(player: PlayerController, harm: int) -> void:
+	if player.carried_pot == null or player.is_dead or GameManager.is_game_over:
+		return
+	_escape(player, harm)
+
+
+## Secret: no shot fired and nobody died. Bad: she's dead (the pot is empty, or it was used
+## that hard). Good: she's alive.
 func _ending(pot: Honeypot) -> String:
 	if not GameManager.is_combat_active and GameManager.enemies_killed == 0:
 		return "secret"
-	return "good" if pot.hp >= 1 else "bad"
+	return "bad" if pot.hp <= 0 or GameManager.harm_level() >= 4 else "good"

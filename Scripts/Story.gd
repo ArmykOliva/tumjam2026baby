@@ -196,6 +196,8 @@ func _teach_pot() -> void:
 ## Whispers a line in the current scene. where: "edge", "player", "center" or "top"
 ## (ui/voices.gd). big: twice the size. delay: seconds from now (dropped if the scene changes).
 func whisper(line: String, where: String = "edge", big: bool = false, delay: float = 0.0) -> void:
+	if GameManager.game_over_reason == "escaped":
+		return  # after the escape the voices are gone (also lines still waiting on a delay)
 	if delay > 0.0:
 		var scene_id := _scene_id()
 		get_tree().create_timer(delay, true).timeout.connect(func() -> void:
@@ -622,11 +624,8 @@ func _on_escaped(_ending: String) -> void:
 	_prompt_left.clear()
 	if _tutorial and is_instance_valid(_tutorial):
 		_tutorial.hide_all()
+	# The voices stop dead, mid-word (the ending reveal, ui/ending/ending_reveal.gd). From
+	# here on whisper() says nothing; the reveal says its one last line itself.
 	if _voices and is_instance_valid(_voices):
-		_voices.hush(0.3)
-	whisper("yes...", "center", true, 0.3)
-	# the replay shows the real world: the voices go quiet before it
-	var scene_id := _scene_id()
-	await get_tree().create_timer(2.4, true).timeout
-	if _scene_id() == scene_id and _voices and is_instance_valid(_voices):
-		_voices.hush(0.6)
+		for w in _voices.whispers():
+			w.queue_free()
