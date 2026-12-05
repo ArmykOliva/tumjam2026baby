@@ -22,6 +22,10 @@ enum PotState { GROUND, CARRIED, FLYING }
 const APPROACH_STEP := 40.0
 ## Walls block the throw.
 const WALL_MASK := 1
+## Where the pot is in the player's sprites (pixels from his centre, facing right): on his
+## shoulder, and held up to throw. The player's sprites draw it there, so its own sprite hides.
+const ON_SHOULDER := Vector2(10, -10)
+const HELD_UP := Vector2(13, -3)
 
 @export var max_hp: int = 10
 @export var throw_range: float = 220.0
@@ -76,6 +80,9 @@ func _physics_process(delta: float) -> void:
 			_follow_carrier()
 
 	_update_glitch(delta)
+	# While carried, only its glitch shows (small, where the player holds it).
+	sprite.visible = pot_state != PotState.CARRIED or _glitch_left > 0.0
+	sprite.scale = Vector2.ONE * (0.6 if pot_state == PotState.CARRIED else 1.0)
 	if _splash_left > 0.0:
 		_splash_left -= delta
 	queue_redraw()
@@ -104,14 +111,13 @@ func _pick_up(player: PlayerController) -> void:
 func _follow_carrier() -> void:
 	if not is_instance_valid(carrier):
 		return
+	scale = Vector2.ONE
 	if is_raised:
-		global_position = carrier.global_position + Vector2(12, 0).rotated(carrier.rotation)
-		scale = Vector2.ONE * 1.25
+		global_position = carrier.global_position + HELD_UP.rotated(carrier.rotation)
 		if carrier.is_touching_enemy() and _capture():
 			return
 	else:
-		global_position = carrier.global_position + Vector2(-4, 8).rotated(carrier.rotation)
-		scale = Vector2.ONE * 0.8
+		global_position = carrier.global_position + ON_SHOULDER.rotated(carrier.rotation)
 	rotation = carrier.rotation
 
 

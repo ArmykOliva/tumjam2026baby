@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cckee6r46u5ni"
-path="res://.godot/imported/pot.svg-c5244d8dca90fc5fa76440ed2b1af08d.ctex"
+uid="uid://4c7vff7ti83m"
+path="res://.godot/imported/player_pot.png-375c3bfd933292d9ce358584ef94a12b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://Sprites/honeypot/pot.svg"
-dest_files=["res://.godot/imported/pot.svg-c5244d8dca90fc5fa76440ed2b1af08d.ctex"]
+source_file="res://Sprites/player/player_pot.png"
+dest_files=["res://.godot/imported/player_pot.png-375c3bfd933292d9ce358584ef94a12b.ctex"]
 
 [params]
 
@@ -38,6 +38,3 @@ process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=1
-svg/scale=1.0
-editor/scale_with_editor_scale=false
-editor/convert_colors_with_editor_theme=false
