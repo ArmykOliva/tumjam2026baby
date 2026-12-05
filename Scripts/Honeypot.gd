@@ -47,6 +47,9 @@ const SHIELD_LAYER := 128
 ## Size of the flying pot, and of the raised pot as a shield (px). The shield sits on the
 ## player's line of sight (the pot is held a little to the side), wide enough to cover his body.
 const RADIUS := 5.0
+## Flying fast, it hits an enemy this close to its path (much wider than the pot looks: the throw
+## should land), while walls and doorways still only see RADIUS.
+const HIT_RADIUS := 13.0
 const SHIELD_RADIUS := 8.0
 ## Slower than this (px/s) it has stopped.
 const REST_SPEED := 6.0
@@ -63,7 +66,7 @@ const GLOW_FULL := 1.15
 const GLOW_REACH := 46.0
 
 @export var max_hp: int = 10
-@export var splash_radius: float = 48.0
+@export var splash_radius: float = 60.0
 @export var magnet_radius: float = 28.0
 @export var magnet_speed: float = 160.0
 ## The pot's look.
@@ -77,7 +80,7 @@ const GLOW_REACH := 46.0
 ## How much of the player's own speed toward the throw it takes along.
 @export var carry_over: float = 0.5
 ## While faster than this (px/s), any enemy it touches dies.
-@export var kill_speed: float = 120.0
+@export var kill_speed: float = 70.0
 ## How it slows down: a fixed part (px/s per second) plus a part that grows with its speed.
 @export var friction: float = 220.0
 @export var drag: float = 1.0
@@ -117,6 +120,7 @@ var _closing_in: Dictionary = {}
 var _exit_direction: Vector2 = Vector2.ZERO
 var _exit_checked_at: int = -1000
 var _circle: CircleShape2D
+var _hit_circle: CircleShape2D
 var _shield: Shield
 var _glow: PointLight2D
 ## Seconds of sputtering left (after a blocked bullet), and the flare (1 = a burst, fading).
@@ -141,6 +145,8 @@ func _ready() -> void:
 	sprite.texture = pot_texture
 	_circle = CircleShape2D.new()
 	_circle.radius = RADIUS
+	_hit_circle = CircleShape2D.new()
+	_hit_circle.radius = HIT_RADIUS
 
 	_shield = Shield.new()
 	_shield.name = "Shield"
@@ -338,6 +344,16 @@ func _fly(delta: float) -> void:
 		var query := _query(global_position, motion, BOUNCE_MASK | ENEMY_MASK)
 		var fractions := space.cast_motion(query)
 		var safe: float = fractions[0]
+		# Fast, it takes out an enemy its wide hit circle reaches before it touches anything else.
+		if velocity.length() > kill_speed:
+			var hit := _enemy_on_path(motion)
+			if not hit.is_empty() and float(hit.fraction) <= safe:
+				global_position += motion * float(hit.fraction)
+				moved += motion.length() * float(hit.fraction)
+				time_left *= 1.0 - float(hit.fraction)
+				var to_enemy := global_position.direction_to((hit.enemy as Enemy).global_position)
+				_touch(hit.enemy, hit.rid, hit.point, -to_enemy if not to_enemy.is_zero_approx() else -velocity.normalized())
+				continue
 		global_position += motion * safe
 		moved += motion.length() * safe
 		if safe >= 1.0:
@@ -403,6 +419,33 @@ func _touch(body: Object, rid: RID, point: Vector2, normal: Vector2) -> void:
 	_first_impact(velocity.normalized())
 
 
+## The first live enemy (not a shield) the wide hit circle touches along `motion`:
+## {fraction, enemy, rid, point}, or empty.
+func _enemy_on_path(motion: Vector2) -> Dictionary:
+	var space := get_world_2d().direct_space_state
+	var exclude: Array[RID] = _done_with.duplicate()
+	for _k in 4:
+		var query := PhysicsShapeQueryParameters2D.new()
+		query.shape = _hit_circle
+		query.transform = Transform2D(0.0, global_position)
+		query.motion = motion
+		query.collision_mask = ENEMY_MASK
+		query.exclude = exclude
+		var fractions := space.cast_motion(query)
+		if float(fractions[0]) >= 1.0:
+			return {}
+		query.transform = Transform2D(0.0, global_position + motion * float(fractions[1]))
+		query.motion = Vector2.ZERO
+		var info := space.get_rest_info(query)
+		if info.is_empty():
+			return {}
+		var body := instance_from_id(info.collider_id)
+		if body is Enemy and (body as Enemy).current_state != Enemy.State.DEAD:
+			return {fraction = float(fractions[0]), enemy = body, rid = info.rid, point = info.point}
+		exclude.append(info.rid)
+	return {}
+
+
 ## Off a wall, furniture, a door or a shield.
 func _bounce(body: Object, point: Vector2, normal: Vector2) -> void:
 	var into := -velocity.dot(normal)  # how hard it hit (px/s)
@@ -428,8 +471,12 @@ func _kill(enemy: Enemy, point: Vector2, direction: Vector2) -> void:
 	var blood := BloodSystem.find(self)
 	if blood:
 		blood.hit(enemy, point, direction, 3)  # also aims the death splatter the way it flew
-		blood.hit_stop(0.05)
-		blood.shake(4.0)
+		blood.splatter(point + direction * 4.0, direction, 1.6)  # a meaty extra burst
+		blood.hit_stop(0.09)
+		blood.shake(6.0)
+	var level := get_tree().current_scene
+	if level:
+		GunFx.flash(level, point, HONEY_LIGHT, 1.6, 0.8, 0.15, true)
 	enemy.take_damage(1000)
 
 
@@ -468,6 +515,8 @@ func _splash(at: Vector2, direction: Vector2) -> void:
 	_splash_at = at
 	_splash_left = SPLASH_RING_TIME
 	queue_redraw()
+	# the crash is heard around (Enemy.hear)
+	Enemy.hear_shot(get_tree(), at, 0.8)
 	splashed.emit(at, killed.size())
 
 
@@ -534,6 +583,8 @@ func _alive_enemies() -> Array[Enemy]:
 func is_surrounding(enemy: Enemy) -> bool:
 	if not is_raised or not is_instance_valid(carrier) or enemy.current_state == Enemy.State.DEAD:
 		return false
+	if not enemy.is_hunting():
+		return false  # it doesn't know where he is
 	var id := enemy.get_instance_id()
 	var limit := surround_radius + (SURROUND_SLACK if _closing_in.has(id) else 0.0)
 	if enemy.global_position.distance_to(carrier.global_position) <= limit:

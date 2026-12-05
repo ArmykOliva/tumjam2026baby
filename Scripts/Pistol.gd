@@ -105,6 +105,11 @@ func shoot() -> bool:
 
 	if not is_enemy_weapon:
 		GameManager.start_combat()
+		# the enemies within earshot come to see (Enemy.hear)
+		# (from the shooter, not the muzzle: against a wall the muzzle pokes into it)
+		if is_inside_tree():
+			var shooter := get_parent() as Node2D
+			Enemy.hear_shot(get_tree(), shooter.global_position if shooter else muzzle.global_position)
 
 	if ammo == 0:
 		reload()

@@ -21,7 +21,7 @@ script = ExtResource("2_script")
 move_speed = 60.0
 detection_range = 260.0
 attack_range = 170.0
-max_health = 2
+max_health = 3
 turn_speed = 2.5
 
 [node name="Sprite2D" parent="." index="0"]
@@ -30,8 +30,9 @@ texture = ExtResource("3_tex")
 
 [node name="Pistol" parent="." index="2"]
 position = Vector2(60, 60)
-fire_cooldown = 0.9
+fire_cooldown = 1.2
 magazine_size = 3
+inaccuracy_degrees = 6.0
 reload_time = 1.8
 
 [node name="Shield" type="AnimatableBody2D" parent="."]
@@ -40,6 +41,7 @@ collision_layer = 8
 collision_mask = 0
 sync_to_physics = false
 script = ExtResource("4_shield")
+hp = 3
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Shield"]
 shape = SubResource("RectangleShape2D_shield")
