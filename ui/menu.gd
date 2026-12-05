@@ -44,6 +44,7 @@ var _logo_mid: TextureRect
 var _logo_back: TextureRect
 var _logo_skew := 0.0
 var _logo_skew_material: ShaderMaterial
+var _stagger_running := false
 
 func _ready() -> void:
 	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -111,11 +112,18 @@ func _process(delta: float) -> void:
 	pulse_t += delta
 	if logo.texture != _known_logo_texture:
 		_on_logo_texture_changed()
+	_layout_static()  # cheap; keeps positions correct even if a resize raced us
 	if state == State.IDLE and prompt.visible:
 		# Slowly fading in and out.
 		prompt.modulate.a = 0.45 + 0.45 * sin(pulse_t * 2.0)
 	_update_logo_skew(delta)
 	if state == State.ACTIVE and not dismissed:
+		# Watchdog: make sure the buttons always finish unfolding, even if
+		# activation raced the first layout.
+		if not _stagger_running:
+			for button in buttons:
+				if not button.is_built() and not button.is_building():
+					button.play_build()
 		idle_time += delta
 		if idle_time >= IDLE_TIMEOUT:
 			_enter_idle()
@@ -143,6 +151,7 @@ func _on_cursor_activity() -> void:
 func _enter_idle() -> void:
 	state = State.IDLE
 	idle_time = 0.0
+	_stagger_running = false
 	prompt.visible = true
 	for button in buttons:
 		button.fade_out()
@@ -152,6 +161,7 @@ func _enter_idle() -> void:
 func _enter_active() -> void:
 	state = State.ACTIVE
 	idle_time = 0.0
+	_stagger_running = true
 	prompt.visible = false
 	_layout_static()
 	_tween_logo(_logo_target_pos())
@@ -159,8 +169,10 @@ func _enter_active() -> void:
 		if i > 0:
 			await get_tree().create_timer(BUTTON_STAGGER).timeout
 		if state != State.ACTIVE:  # went idle again while staggering
+			_stagger_running = false
 			return
 		buttons[i].play_build()
+	_stagger_running = false
 
 func _dismiss() -> void:
 	dismissed = true

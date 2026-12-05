@@ -218,6 +218,12 @@ func fade_out() -> void:
 	modulate = Color.WHITE
 	modulate.a = 0.0
 
+func is_built() -> bool:
+	return _built
+
+func is_building() -> bool:
+	return _building
+
 func _kill_active_tween() -> void:
 	if _active_tween != null and _active_tween.is_valid():
 		_active_tween.kill()
