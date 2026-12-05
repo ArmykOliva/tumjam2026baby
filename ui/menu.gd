@@ -58,7 +58,7 @@ uniform float skew_amount : hint_range(-1.0, 1.0) = 0.0;
 void fragment() {
 	vec2 uv = UV;
 	uv.x += (0.5 - uv.y) * skew_amount;
-	COLOR = texture(TEXTURE, uv) * COLOR;  # keep modulate (layer darkening)
+	COLOR = texture(TEXTURE, uv) * COLOR;  // keep modulate (layer darkening)
 }
 """
 	_logo_skew_material = ShaderMaterial.new()
