@@ -171,6 +171,10 @@ func has_fired(id: String) -> bool:
 
 
 func _penguins_door() -> void:
+	# They can only talk if one of them is still alive and nobody has started shooting yet.
+	if _alive_in_group("story_penguins") == 0 or GameManager.is_combat_active:
+		_show_shoot_prompt()
+		return
 	if not dialogues_seen.has("penguins_door"):
 		dialogues_seen["penguins_door"] = true
 		var text := ""
@@ -187,6 +191,14 @@ func _penguins_door() -> void:
 		whisper("they want to take it from you", "player")
 		whisper("don't let them", "edge", false, 1.4)
 		_show_shoot_prompt()
+
+
+func _alive_in_group(group: String) -> int:
+	var alive := 0
+	for node in get_tree().get_nodes_in_group(group):
+		if node is Enemy and (node as Enemy).current_state != Enemy.State.DEAD:
+			alive += 1
+	return alive
 
 
 func _show_shoot_prompt() -> void:

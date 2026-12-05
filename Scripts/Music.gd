@@ -38,7 +38,7 @@ const SILENT_DB := -80.0
 ## Crossfade when a kill moves the theme a layer up.
 const LAYER_FADE := 0.25
 ## Kills it takes to move the theme a layer up.
-const KILLS_PER_LAYER := 3
+const KILLS_PER_LAYER := 5
 ## The theme's loop has 8 strong hits (every half bar at 83 bpm), the first one at 0.
 const HITS_PER_LOOP := 8
 ## The muffle when the player dies.
