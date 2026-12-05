@@ -255,13 +255,33 @@ func block_shot() -> void:
 	blocked.emit()
 
 
-## Enemies the splash would hit if the pot burst at the point.
+## Enemies the splash would hit if the pot burst at the point: in range, with no wall or closed
+## door between them and the point.
 func enemies_in_splash(point: Vector2) -> Array[Enemy]:
 	var hit: Array[Enemy] = []
+	var space := get_world_2d().direct_space_state
 	for enemy in _alive_enemies():
-		if enemy.global_position.distance_to(point) <= splash_radius:
+		if enemy.global_position.distance_to(point) <= splash_radius \
+				and not _splash_blocked(space, point, enemy.global_position):
 			hit.append(enemy)
 	return hit
+
+
+## What stops the splash: walls (layer 1) and doors (layer 9). Breakables share the walls layer
+## (plants, crates, coolers), but they don't shelter anyone, so the ray passes through them.
+const SPLASH_BLOCK_MASK := 1 | 256
+
+func _splash_blocked(space: PhysicsDirectSpaceState2D, from: Vector2, to: Vector2) -> bool:
+	var skip: Array[RID] = []
+	for i in 8:
+		var hit := space.intersect_ray(PhysicsRayQueryParameters2D.create(from, to, SPLASH_BLOCK_MASK, skip))
+		if hit.is_empty():
+			return false
+		if hit.collider is Breakable:
+			skip.append(hit.rid)
+			continue
+		return true
+	return false
 
 
 # --- Throw -----------------------------------------------------------------
