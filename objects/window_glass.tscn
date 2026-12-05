@@ -1,0 +1,15 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://objects/window_glass.gd" id="1_glass"]
+[ext_resource type="Material" uid="uid://bi47iy8dw7sfx" path="res://materials/walls.tres" id="2_walls"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_pane"]
+size = Vector2(16, 6)
+
+[node name="WindowGlass" type="StaticBody2D"]
+material = ExtResource("2_walls")
+collision_mask = 0
+script = ExtResource("1_glass")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("RectangleShape2D_pane")

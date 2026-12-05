@@ -26,6 +26,7 @@ func _physics_process(delta: float) -> void:
 	var query := PhysicsRayQueryParameters2D.create(global_position, global_position + motion, collision_mask)
 	query.hit_from_inside = true  # also catches a bullet that spawns inside a wall
 	var hit: Dictionary = get_world_2d().direct_space_state.intersect_ray(query)
+	hit = WindowGlass.through(self, query, hit)  # glass shatters, the bullet flies on (objects/window_glass.gd)
 
 	if not hit.is_empty():
 		global_position = hit.position
@@ -36,7 +37,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _on_body_entered(body: Node2D) -> void:
-	if has_hit:
+	if has_hit or WindowGlass.lets_through(self, body):  # glass: see objects/window_glass.gd
 		return
 	has_hit = true
 
