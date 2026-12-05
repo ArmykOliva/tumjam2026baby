@@ -3,7 +3,7 @@ extends StaticBody2D
 ## A door enemies come out of. The player can't go through it: it is a wall (layer 1).
 ## Once combat starts it sends out the scenes in `enemies`, in that order, one at a time: each
 ## comes out `spawn_interval` seconds after the one before, as soon as the doorway is clear.
-## They are reinforcements: they come out already hunting the player, wherever he is.
+## Reinforcements step out of the doorway and spot the player on their own.
 ## The door faces right (+x); rotate it so that side points into the room. Put it on a straight
 ## piece of thin wall: it covers the wall band (pixels 5 to 10 of the tile) and a pixel either side.
 
@@ -28,6 +28,8 @@ signal enemy_spawned(enemy: Enemy)
 ## waits until none of them is in the doorway.
 const ENEMY_MASK := 4 | 8
 const DOORWAY_RADIUS := 10.0
+const ENTRY_DISTANCE := 32.0
+const ENTRY_SPACING := 20.0
 ## How long the door shows open when an enemy comes out.
 const OPEN_TIME := 0.5
 
@@ -108,9 +110,9 @@ func _spawn(scene: PackedScene) -> void:
 	sprite.texture = open_texture
 	_open_left = OPEN_TIME
 	if enemy is Enemy:
-		# Straight to CHASE (not IDLE, which waits to see him): it leaves the doorway at once and
-		# heads for the player, and the next one can come out.
-		(enemy as Enemy).current_state = Enemy.State.CHASE
+		# Send the first enemies deeper into the room to leave space for the next ones.
+		var step_out := ENTRY_DISTANCE + remaining() * ENTRY_SPACING
+		enemy.entry_target = point + Vector2.from_angle(global_rotation) * step_out
 		enemy_spawned.emit(enemy)
 
 

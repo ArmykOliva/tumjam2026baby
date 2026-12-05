@@ -38,17 +38,36 @@ func handle_attack() -> void:
 	_snipe(get_physics_process_delta_time())
 
 
-## Raised pot: drop the aim (no shot) and close in like everyone else.
-func handle_surround(delta: float, pot: Honeypot) -> void:
-	laser.visible = false
+func handle_idle() -> void:
+	_lose_aim()
+	super()
+
+
+func handle_search(delta: float) -> void:
+	_lose_aim()
+	if phase == Phase.RETREAT or phase == Phase.RELOAD:
+		_snipe(delta)
+		return
+	super(delta)
+
+
+func _lose_aim() -> void:
+	laser.hide()
 	if phase == Phase.AIM:
 		phase = Phase.SEEK
+	firing_spot = Vector2.INF
+
+
+## Pause the shot while closing in.
+func handle_surround(delta: float, pot: Honeypot) -> void:
+	laser.visible = false
 	super(delta, pot)
 
 
 func _snipe(delta: float) -> void:
 	# The sniper runs its own phases; it never uses Enemy's ATTACK state.
 	current_state = State.CHASE
+	var aim_target := player.global_position if sees_player else last_seen_player_position
 	match phase:
 		Phase.SEEK:
 			_seek(delta)
@@ -56,13 +75,13 @@ func _snipe(delta: float) -> void:
 			_aim(delta)
 		Phase.RETREAT:
 			walk_to(cover, delta)
-			turn_toward(player.global_position, delta)
+			turn_toward(aim_target, delta)
 			if navigation_agent.is_navigation_finished():
 				phase = Phase.RELOAD
 				timer = reload_time
 		Phase.RELOAD:
 			hold_still()
-			turn_toward(player.global_position, delta)
+			turn_toward(aim_target, delta)
 			timer -= delta
 			if timer <= 0.0:
 				phase = Phase.SEEK

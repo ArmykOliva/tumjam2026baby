@@ -9,6 +9,8 @@ enum State {
 	DEAD
 }
 
+const SEARCH_TURN_SPEED := 3.0
+
 @onready var navigation_agent: NavigationAgent2D = $NavigationAgent2D
 
 @export_group("Navigation")
@@ -23,6 +25,8 @@ var has_navigation_target: bool = false
 @export var max_health: int = 3
 ## Continuous line of sight needed before this enemy can fire.
 @export_range(0.01, 2.0, 0.01) var reaction_time: float = 0.5
+## How long an alerted enemy searches after losing sight.
+@export_range(0.0, 15.0, 0.1) var search_duration: float = 5.0
 
 @onready var pistol: Pistol = $Pistol
 @onready var raycast: RayCast2D = $RayCast2D
@@ -32,7 +36,10 @@ var player: Node2D
 var health: int
 var sees_player: bool = false
 var seen_for: float = 0.0
+var last_seen_player_position: Vector2
+var entry_target: Vector2 = Vector2.INF
 
+var _search_remaining: float = 0.0
 var _awareness: AwarenessIndicator
 
 
@@ -59,48 +66,87 @@ func _physics_process(delta: float) -> void:
 		return
 
 	if not is_instance_valid(player):
+		_search_remaining = 0.0
 		_update_awareness(false, delta)
 		return
 
-	# The player raised the honeypot: everyone holds fire and closes in (Honeypot.gd). Only once
-	# they're hostile: before the first shot or throw they leave him alone.
+	# Surrounding interrupts attacks while the pot is raised. Sight keeps updating.
+	var combat_active := GameManager.is_combat_active
+	_update_awareness(combat_active and can_see_player(), delta)
 	var pot := Honeypot.find(get_tree())
-	if pot and pot.is_raised and GameManager.is_combat_active:
-		_update_awareness(false, delta)
+	var surrounding := sees_player and pot != null and pot.is_raised
+	if surrounding:
 		handle_surround(delta, pot)
-		move_and_slide()
-		return
+	elif entry_target != Vector2.INF:
+		_leave_spawn_area(delta)
+	elif combat_active and not sees_player:
+		_handle_unseen_player(delta)
+	else:
+		match current_state:
+			State.PEACEFUL:
+				handle_peaceful()
 
-	_update_awareness(GameManager.is_combat_active and can_see_player(), delta)
-	match current_state:
-		State.PEACEFUL:
-			handle_peaceful()
+			State.IDLE:
+				handle_idle()
 
-		State.IDLE:
-			handle_idle()
+			State.CHASE:
+				handle_chase(delta)
 
-		State.CHASE:
-			handle_chase(delta)
-
-		State.ATTACK:
-			handle_attack()
+			State.ATTACK:
+				handle_attack()
 
 	var intended_velocity = velocity
-
 	move_and_slide()
-	handle_door_collisions(intended_velocity, delta)
+	if not surrounding:
+		handle_door_collisions(intended_velocity, delta)
 	if _awareness.visible:
 		_awareness.global_transform = Transform2D(0.0, global_position + Vector2(0, -21))
 
 
 func _update_awareness(visible_target: bool, delta: float) -> void:
 	sees_player = visible_target
-	seen_for = minf(seen_for + delta, reaction_time) if sees_player else 0.0
-	_awareness.set_progress(1.0 if has_spotted_player() else seen_for / reaction_time)
+	if sees_player:
+		seen_for = reaction_time if _search_remaining > 0.0 else minf(seen_for + delta, reaction_time)
+		if has_spotted_player():
+			last_seen_player_position = player.global_position
+			_search_remaining = search_duration
+	else:
+		seen_for = 0.0
+		_search_remaining = maxf(0.0, _search_remaining - delta)
+		if is_zero_approx(_search_remaining):
+			_search_remaining = 0.0
+	var alerted := has_spotted_player() or _search_remaining > 0.0
+	_awareness.set_progress(1.0 if alerted else seen_for / reaction_time)
 
 
 func has_spotted_player() -> bool:
 	return sees_player and (seen_for >= reaction_time or is_equal_approx(seen_for, reaction_time))
+
+
+func _leave_spawn_area(delta: float) -> void:
+	navigate_to(entry_target, move_speed, delta)
+	if has_navigation_target and navigation_agent.is_navigation_finished():
+		entry_target = Vector2.INF
+		has_navigation_target = false
+
+
+func _handle_unseen_player(delta: float) -> void:
+	if _search_remaining <= 0.0:
+		current_state = State.IDLE
+		has_navigation_target = false
+		handle_idle()
+		return
+
+	if current_state != State.CHASE:
+		has_navigation_target = false
+	current_state = State.CHASE
+	handle_search(delta)
+
+
+func handle_search(delta: float) -> void:
+	navigate_to(last_seen_player_position, move_speed, delta)
+	if velocity.is_zero_approx():
+		rotation = wrapf(rotation + SEARCH_TURN_SPEED * delta, -PI, PI)
 
 
 func handle_idle() -> void:
