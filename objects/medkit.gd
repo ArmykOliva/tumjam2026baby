@@ -1,8 +1,10 @@
 class_name Medkit
 extends Area2D
-## Heals whoever walks over it, if they have a heal(amount) method. Then it is gone.
+## Heals the player who walks over it, then it is gone.
+## Calls heal(amount) on the PlayerController. Until the player has a heal() method,
+## the medkit just stays where it is.
 
-@export var amount := 1
+@export var amount: int = 1
 
 
 func _ready() -> void:
@@ -10,6 +12,6 @@ func _ready() -> void:
 
 
 func _on_body_entered(body: Node2D) -> void:
-	if body.has_method("heal"):
+	if body is PlayerController and body.has_method("heal"):
 		body.heal(amount)
 		queue_free()

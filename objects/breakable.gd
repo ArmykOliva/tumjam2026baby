@@ -1,8 +1,9 @@
 @tool
 class_name Breakable
 extends StaticBody2D
-## Blocks walking and bullets until it is shot, then turns into debris you can walk over.
-## Bullets call hit(direction). Pick what it looks like with `kind`.
+## Blocks walking and bullets until it runs out of hp, then turns into debris you can walk over.
+## Uses the same damage system as Bullet: anything that hits it calls take_damage(damage).
+## Pick what it looks like with `kind`.
 
 signal broken
 
@@ -16,7 +17,7 @@ const ROW_BROKEN := 2
 	set(value):
 		kind = value
 		_update_sprite()
-@export var hits_to_break := 1
+@export var hp: int = 1
 
 var is_broken := false
 
@@ -25,11 +26,11 @@ func _ready() -> void:
 	_update_sprite()
 
 
-func hit(_direction := Vector2.ZERO) -> void:
+func take_damage(damage: int) -> void:
 	if is_broken:
 		return
-	hits_to_break -= 1
-	if hits_to_break > 0:
+	hp -= damage
+	if hp > 0:
 		return
 	is_broken = true
 	$CollisionShape2D.set_deferred("disabled", true)
