@@ -1,8 +1,9 @@
 class_name TwoWorlds
 extends Node
-## Switches everything in the "two_worlds" group between the hive look and the real look.
-## Each of those nodes uses a ShaderMaterial with res://shaders/two_worlds.gdshader whose
-## real_tex is the real-world version of its texture.
+## Switches everything in the "two_worlds" group between the delusion (Superhot style: one flat
+## colour per category) and the real world (full colour). Those nodes use one of the category
+## materials in res://materials/ (all built on res://shaders/two_worlds.gdshader).
+## Change a category's delusion colour in its material: delusion_light / delusion_dark.
 ##
 ## Debug keys (debug builds only): F1 flip, F2 reveal from the mouse, F3 glitch.
 
@@ -22,9 +23,11 @@ func set_state(amount: float, origin := Vector2.ZERO, radius := 0.0) -> void:
 	real_amount = amount
 	reveal_origin = origin
 	reveal_radius = radius
+	var done := {}
 	for node in get_tree().get_nodes_in_group(GROUP):
 		var mat := (node as CanvasItem).material as ShaderMaterial
-		if mat:
+		if mat and not done.has(mat):
+			done[mat] = true
 			mat.set_shader_parameter("real_amount", real_amount)
 			mat.set_shader_parameter("reveal_origin", reveal_origin)
 			mat.set_shader_parameter("reveal_radius", reveal_radius)
@@ -40,7 +43,7 @@ func flip() -> void:
 	set_state(0.0 if is_real() else 1.0)
 
 
-## Let the other world spread out from a point (world position) over a few seconds.
+## Let the real world spread out from a point (world position) over a few seconds, or shrink back.
 func reveal(origin: Vector2, duration := 2.0) -> void:
 	_stop()
 	var to_real := not is_real()
@@ -54,7 +57,7 @@ func reveal(origin: Vector2, duration := 2.0) -> void:
 		_tween.tween_method(func(r: float) -> void: set_state(0.0, origin, r), FAR, 0.0, duration)
 
 
-## Show the other world for a split second, like the pot flickering.
+## Flash the other world for a split second: colour flashing back in a glitch.
 func glitch(duration := 0.08) -> void:
 	_stop()
 	var before := real_amount

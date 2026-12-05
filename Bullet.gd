@@ -39,6 +39,11 @@ func _on_body_entered(body: Node2D) -> void:
 		return
 	has_hit = true
 
+	# Blood, hit flash, shake (only for things in the "bleeds" group, like the player and enemies).
+	var blood := BloodSystem.find(self)
+	if blood:
+		blood.hit(body, global_position, direction, damage)
+
 	if body.has_method("take_damage"):
 		body.take_damage(damage)
 

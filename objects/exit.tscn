@@ -1,22 +1,22 @@
-[gd_scene format=3 uid="uid://bas183snx2r2i"]
+[gd_scene format=3 uid="uid://bkqnvpwbrfdy4"]
 
 [ext_resource type="Script" uid="uid://blbx6qd3l046a" path="res://objects/level_exit.gd" id="1_skq7x"]
-[ext_resource type="Material" uid="uid://cetkvchasr1a5" path="res://tiles/materials/objects_two_worlds.tres" id="2_3c11r"]
-[ext_resource type="Texture2D" uid="uid://ba1tno885lg4q" path="res://tiles/hive/objects.png" id="3_2dpon"]
+[ext_resource type="Material" uid="uid://c1djbfxjcpfl" path="res://materials/interactables.tres" id="2_3c11r"]
+[ext_resource type="Texture2D" uid="uid://du0u4xveuveqe" path="res://tiles/objects.png" id="3_2dpon"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_px3w0"]
 size = Vector2(26, 12)
 
-[node name="Exit" type="Area2D" unique_id=1514612079]
+[node name="Exit" type="Area2D" unique_id=685445200]
 collision_layer = 0
 collision_mask = 2
 script = ExtResource("1_skq7x")
 
-[node name="Sprite2D" type="Sprite2D" parent="." unique_id=495150883 groups=["two_worlds"]]
+[node name="Sprite2D" type="Sprite2D" parent="." unique_id=1316725187 groups=["two_worlds"]]
 material = ExtResource("2_3c11r")
 texture = ExtResource("3_2dpon")
 region_enabled = true
 region_rect = Rect2(32, 0, 32, 16)
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1196029754]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=663742774]
 shape = SubResource("RectangleShape2D_px3w0")

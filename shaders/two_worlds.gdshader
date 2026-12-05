@@ -1,10 +1,19 @@
-// Draws a node in the hive look (its own texture) or the real look (real_tex),
-// or a mix of both while the real world spreads out from a point.
-// real_tex must have exactly the same layout and size as the node's own texture.
+// Two worlds in one shader.
+// Real world: the art exactly as drawn, in full colour.
+// Delusion: Superhot style. Every category (floor, walls, enemies, blood...) has its own material
+// with one flat colour: the art's brightness picks a shade between delusion_dark and delusion_light.
+// Colour can also spread back out from a point (reveal) or flash in for a moment (glitch).
 shader_type canvas_item;
 
-uniform sampler2D real_tex : filter_nearest;
-// 0 = hive everywhere, 1 = real everywhere. In between crossfades.
+// This category's colour in the delusion.
+uniform vec3 delusion_light : source_color = vec3(0.85);
+uniform vec3 delusion_dark : source_color = vec3(0.45);
+// Optional different drawing for the delusion (same layout as the node's texture), for things
+// whose shape changes there: disguised props, animals instead of guards, the honeypot.
+uniform bool use_delusion_tex = false;
+uniform sampler2D delusion_tex : filter_nearest;
+
+// 0 = delusion everywhere, 1 = real world everywhere. In between crossfades.
 uniform float real_amount : hint_range(0.0, 1.0) = 0.0;
 // The real world shows inside this circle (world pixels).
 uniform vec2 reveal_origin = vec2(0.0);
@@ -26,11 +35,14 @@ void vertex() {
 }
 
 void fragment() {
-	vec4 hive = texture(TEXTURE, UV);
-	vec4 real = texture(real_tex, UV);
+	vec4 real = texture(TEXTURE, UV) * vertex_color;
+	vec4 source = use_delusion_tex ? texture(delusion_tex, UV) * vertex_color : real;
+	float lum = clamp(dot(source.rgb, vec3(0.299, 0.587, 0.114)), 0.0, 1.0);
+	vec4 delusion = vec4(mix(delusion_dark, delusion_light, lum), source.a);
+
 	float inside = reveal_radius > 0.0
 		? clamp((reveal_radius - distance(world_pos, reveal_origin)) / edge_width + 0.5, 0.0, 1.0)
 		: 0.0;
 	float in_circle = inside > 0.0 ? step(hash(floor(world_pos / edge_block)), inside) : 0.0;
-	COLOR = mix(hive, real, max(in_circle, real_amount)) * vertex_color;
+	COLOR = mix(delusion, real, max(in_circle, real_amount));
 }
