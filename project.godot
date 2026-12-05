@@ -26,6 +26,13 @@ GameManager="*uid://dvmfmmvc5ghnn"
 [global_group]
 
 player=""
+[display]
+
+window/size/viewport_width=640
+window/size/viewport_height=360
+window/size/window_width_override=1280
+window/size/window_height_override=720
+window/stretch/mode="viewport"
 
 [input]
 
@@ -86,3 +93,7 @@ Reload={
 2d_physics/layer_6="enemy_bullets"
 2d_physics/layer_7="interact"
 2d_physics/layer_8="honeypot"
+
+[rendering]
+
+textures/canvas_textures/default_texture_filter=0

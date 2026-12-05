@@ -1,77 +1,103 @@
-# Tileset art brief
+# Honeypot Killer: level art brief
 
-Top-down shooter in the style of Hotline Miami. The sheets in this folder are **placeholder art in the final
-layout**. Paint over them, keeping every tile in its spot, and send them back as PNGs with the same names.
+Top-down shooter in the style of Hotline Miami, in **one hospital** seen two ways:
+
+- **Delusion**, what the player sees almost all the time after taking the pill. **Superhot style:** every
+  category of thing (floor, walls, furniture, interactables, honey/blood, enemies, player + pot) is drawn in
+  **one flat colour**. Enemies are animals, blood is honey, and the pot is a honeypot.
+- **Real world**, shown in glitches, the reveal at the exit and the replay: the **maternity home in full
+  colour**, with security guards, police, red blood and a baby.
+
+**You draw the real world, in full colour. The game makes the delusion from it.** Your light and dark become the
+shading of the category colour. Only things whose shape changes in the delusion get a second drawing.
+
+The sheets in this folder are **placeholder art in the final layout**. Paint over them, keep every tile in its
+spot, and send back PNGs with the same names.
 
 | File | What it is | Size |
 |---|---|---|
 | `floors.png` | Floor tiles | 128 × 32 |
-| `walls.png` | Thin walls, windows | 128 × 80 |
-| `props.png` | Furniture and breakables | 128 × 32 |
-| `decals.png` | Rug, blood, cracks, dirt | 128 × 32 |
-| `tile_sheets_guide.png` | All sheets at 5× with every tile named | reference |
-| `example_level.png` | How the sheets combine into a level | reference |
+| `walls.png` | Thin walls, windows, wall details | 128 × 80 |
+| `props.png` | Furniture tiles | 128 × 32 |
+| `delusion/props.png` | The same sheet with the **crib and incubator disguised** | 128 × 32 |
+| `decals.png` | Mats, blood splats, cracks, dirt | 128 × 32 |
+| `objects.png` | Doors, exit, medkit, alarm, breakables (intact and broken) | 128 × 48 |
+| `tile_sheets_guide.png` | Every sheet as you draw it, next to how the delusion shows it | reference |
+| `example_level.png` | The test room after a fight, in both worlds | reference |
 
-## Basics
+## Art direction
 
-- **Tile size is 16 × 16 px.** Sheets are 8 tiles wide.
-- **Pure top-down view**, no perspective. Pick one light direction (for example, top-left) and use it everywhere.
-- **The game draws at 640 × 360** and scales up 2× or 3× with no smoothing, so this is crisp pixel art.
-- Keep floors calmer and darker than characters, props and blood, so the action stays readable.
-- **Export as PNG with transparency.** No anti-aliasing against the background, because edges must be clean
-  pixels. Soft alpha is fine only for glass, shadows and decals.
+- **A believable maternity home:** pale plaster, linoleum, white tiles, a pastel nursery, brick outside.
+  Slightly muted and clinical. **Blood is red.**
+- **Values matter more than hues.** In the delusion only light and dark survive, so give every sprite clear
+  light and dark shapes. **Check your art in greyscale**, or in the game with **F1**.
+- Rooms with different floors look alike in the delusion, so give each floor its own **pattern and value**.
+- Pure top-down, no perspective. Light comes from the **top-left**.
+- **16 × 16 px tiles**, pixel art at 1:1. The game draws at 640 × 360 and scales up with no smoothing.
+- **Export as PNG with transparency.** No soft anti-aliasing against transparent areas. Soft alpha is fine
+  only for glass, puddles and shadows.
+- **Blood from fights is procedural.** The game sprays droplets, stains, pools and footprints itself. The decal
+  splats are only for blood that's already there when the level starts.
 
 ## Rules that keep the game working
 
-1. **Never move or reorder tiles.** Levels remember each tile by its spot in the sheet, so moving a tile
-   changes every level already built.
-2. **Need more tiles? Add new rows at the bottom.** Keep 8 columns and the 16 px grid. Tell the programmers
-   what you added.
-3. **Don't leave a slot empty if it has a name.** Slots marked `spare` are free to use.
+1. **Never move or reorder tiles.** Levels remember tiles by their spot in the sheet.
+2. **`delusion/props.png` must keep the same layout and footprints as `props.png`.** Copy the sheet and repaint
+   only the disguised slots; one collision shape is shared by both.
+3. **Need more tiles? Add rows at the bottom** (of both prop sheets if you add props), keeping 8 columns and the
+   16 px grid. Tell the programmers what you added. Slots named `spare` are free to use.
 
-## floors.png
+## Floors (opaque, seamless, no collision)
 
-- **Fully opaque** and **seamless**: each tile must tile with itself and with its `alt` variant, in every
-  direction.
-- Each floor sits next to its variant (`wood`, `wood alt`). Variants get mixed randomly to break up repetition,
-  so keep them subtle.
-- You never need floor edges or transitions. Floors meet under walls and in doorways.
+Each floor has a subtle `alt` variant next to it that gets mixed in randomly. Every tile must tile with itself
+and with its alt.
 
-## walls.png: thin walls (the important one)
+Row 0: corridor (linoleum), ward (cream tiles), nursery (pastel), lobby (terrazzo).
+Row 1: bathroom (small white tiles), staff room (wood), office (carpet), entrance (concrete).
 
-![walls](tile_sheets_guide.png)
+## Walls (the important one)
+
+![guide](tile_sheets_guide.png)
 
 - The wall is a **band 6 px thick through the middle of the tile**: pixels **5 to 10** (counting from 0),
-  across and down. Everything outside the band stays **transparent**, so the floor shows through.
-- The game picks the right piece automatically from the walls around it. Each 4×4 block holds **all 16
-  possible pieces**: the **column** says which sides connect left/right (none, right, both, left), and the
-  **row** says which connect up/down (none, down, both, up).
-- **Arms reach the tile edge** on connected sides, so pieces join seamlessly. **Ends stop 3 px past the
-  centre.** Keep the band in exactly the same place on every piece, because the collision shapes match it.
-- **Left block = interior walls, right block = exterior walls.** Two styles don't join each other. For
-  another style (a fence, for example), add a new 4×4 block below.
-- **Bottom row = variants** (`window H/V`, `variant H/V`). They have **exactly the same shape as the straight
-  pieces**, with different art, so they drop into a wall line. Use the `variant` slots for posters, vents,
-  cracks and so on.
-- Anything outside the band, like a drop shadow, must line up where pieces join. When in doubt, leave it out.
+  across and down. Everything else stays **transparent**.
+- The game picks the right piece from the walls around it. Each 4×4 block holds **all 16 pieces**: the
+  **column** says which sides connect left/right (none, right, both, left), and the **row** says up/down (none,
+  down, both, up).
+- **Arms reach the tile edge** on connected sides. **Ends stop 3 px past the centre.** Keep the band in exactly
+  the same place on every piece.
+- **Left block = interior wall** (painted plaster). **Right block = exterior wall** (brick). The two styles
+  don't join each other.
+- **Row 4 = special pieces with exactly the same shape as the straight walls:** `window H/V` (glass) and
+  `detail H/V` (signs, fire extinguisher).
 
-## props.png
+## Furniture (`props.png`, one tile each, seen from straight above)
 
-- Each prop fits inside one 16 × 16 tile, viewed from straight above.
-- **Top row: low objects** (railings, tables, counters, sofa, desk, bed). Players can't walk through them, but
-  bullets fly over.
-- **Bottom row: breakables** (bottles, lamp, crate, plant, barrel, TV, vase, box). These block bullets until
-  they're shot.
-- `counter H` / `counter V` and `railing H` / `railing V` repeat in a line, so their ends must join
-  seamlessly.
+- **Top row, low:** counter H, counter V, bed, **crib**, **incubator**, chairs, gurney, desk.
+- **Bottom row, tall cover** (blocks bullets): cabinet, vending machine, lockers, shelves, wardrobe, fridge,
+  supply rack, pillar.
+- **`delusion/props.png`:** the crib and incubator would give away that this is a maternity home, so in the
+  delusion they're something harmless (placeholders: a honey crate and a honey jar). Same footprint.
 
-## decals.png
+## Decals (`decals.png`, transparent, no collision)
 
-- **Transparent background.** These are painted on top of floors: blood, cracks, debris, puddles, bullet
-  holes, scorch marks, paper.
-- The **rug is 2 × 2 tiles** (`rug TL/TR/BL/BR`) and must join into one rug.
-- More blood variety is always welcome. Add rows.
+2×2 mat, 4 blood splats, 2 cracks, debris, puddle, bullet hole, scorch, papers, footprints. Blood splats are
+painted on their own layer in the level, so the delusion can turn them into honey.
+
+## Objects (`objects.png`: things with behaviour)
+
+The game cuts frames out of this sheet by fixed rectangles, so **keep every frame inside its box**.
+
+| Box (x, y, w × h px) | What | Notes |
+|---|---|---|
+| 0, 0, 32 × 16 | **Door** leaf | Draw it **horizontal**. The **hinge is pixel (3, 8)** and the leaf is **26 × 4 px** running right from it. The game swings it. |
+| 32, 0, 32 × 16 | **Exit** | Fills a 26 px gap in an outer wall, centred in the box. It must read as "the way out". |
+| 64, 0, 16 × 16 | **Medkit** | Pickup that heals 1 HP. |
+| 80, 0 and 96, 0 | **Alarm off / on** | Wall-mounted, blinks when the building turns hostile. |
+| row 1 (y 16) | **Breakables, intact**: IV stand, monitor, plant, water cooler, boxes, trolley | Block bullets until shot. Collision is a centred 12 × 12 px box. |
+| row 2 (y 32) | **The same breakables, broken** | Debris you can walk over, in the same column. |
 
 ## Not in this brief
 
-Characters, weapons, the honey pot, UI and effects. Those get their own brief.
+Characters (animals in the delusion, guards and police in reality), the honeypot and baby, weapons, effects,
+the intro scene and UI. Those get their own brief.
