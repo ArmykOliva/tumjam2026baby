@@ -15,6 +15,7 @@ const BULLET_PATH := "res://ui/gun_bullet.png"
 
 const SLOTS := 6
 const STEP_DEG := 60.0  # rotation jump per slot
+const ORIGIN_LIFT := 53.0  # case/bullet rotation origin shifted up by this many px
 const FADE_TIME := 0.25
 const SPIN_TIME := 0.3
 const FALLBACK_SIZE := Vector2(96, 96)
@@ -48,7 +49,7 @@ func _ready() -> void:
 	_case = Control.new()
 	_case.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_case.size = _base_size
-	_case.pivot_offset = Vector2(_base_size.x / 2.0, _base_size.y)  # bottom-center
+	_case.pivot_offset = Vector2(_base_size.x / 2.0, _base_size.y - ORIGIN_LIFT)  # bottom-center, lifted
 	add_child(_case)
 
 	# Six bulletholes, each rotated in 60 deg jumps around the sprite's
@@ -60,7 +61,7 @@ func _ready() -> void:
 		h.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		h.size = hole_size
-		h.position = Vector2(_base_size.x / 2.0 - hole_size.x / 2.0, _base_size.y - hole_size.y)
+		h.position = Vector2(_base_size.x / 2.0 - hole_size.x / 2.0, _base_size.y - hole_size.y - ORIGIN_LIFT)
 		h.pivot_offset = Vector2(hole_size.x / 2.0, hole_size.y)  # bottom-center
 		h.rotation = deg_to_rad(STEP_DEG * i)
 		_case.add_child(h)
@@ -74,7 +75,7 @@ func _ready() -> void:
 		b.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		b.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.size = bullet_size
-		b.position = Vector2(_base_size.x / 2.0 - bullet_size.x / 2.0, _base_size.y - bullet_size.y)
+		b.position = Vector2(_base_size.x / 2.0 - bullet_size.x / 2.0, _base_size.y - bullet_size.y - ORIGIN_LIFT)
 		b.pivot_offset = Vector2(bullet_size.x / 2.0, bullet_size.y)  # bottom-center
 		b.rotation = deg_to_rad(STEP_DEG * i)
 		_case.add_child(b)
