@@ -11,6 +11,7 @@
 [ext_resource type="PackedScene" uid="uid://7jrqoqgkdmwc" path="res://objects/medkit.tscn" id="8_pcdol"]
 [ext_resource type="PackedScene" uid="uid://bas183snx2r2i" path="res://objects/exit.tscn" id="9_btxjs"]
 [ext_resource type="PackedScene" uid="uid://d0clv0ed6rk5c" path="res://objects/alarm_light.tscn" id="10_eptys"]
+[ext_resource type="PackedScene" uid="uid://cjo6q1furnc2k" path="res://Player.tscn" id="3_m2sqd"]
 
 [node name="Node2D" type="Node2D" unique_id=229358098]
 
@@ -85,6 +86,9 @@ position = Vector2(144, 192)
 
 [node name="AlarmLight" parent="Objects" unique_id=690634639 instance=ExtResource("10_eptys")]
 position = Vector2(208, 0)
+
+[node name="Player" parent="." unique_id=1830762025 instance=ExtResource("3_m2sqd")]
+move_speed = 200.0
 
 [node name="TwoWorlds" type="Node" parent="." unique_id=1242238042]
 script = ExtResource("6_ivjb3")
