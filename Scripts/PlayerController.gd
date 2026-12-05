@@ -144,6 +144,7 @@ func die() -> void:
 	velocity = Vector2.ZERO
 
 	print("Player died!")
+	GameManager.game_over()
 
 	queue_free()
 
