@@ -53,7 +53,7 @@ func _ready() -> void:
 
 	_edge_left = TextureRect.new()
 	_edge_left.texture = edge
-	_edge_left.flip_h = true
+	_edge_left.flip_h = false
 	_edge_left.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_edge_left.position = Vector2.ZERO
 	_edge_left.size = edge_size

@@ -4,13 +4,19 @@ extends CanvasLayer
 ## H removes 1 HP, J restores 1 HP. The revolver handles its own input
 ## (left click = shoot, R = reload).
 
+const HUD_MARGIN := 16.0
+const HUD_GAP := 24.0  # gap between the HP bar and the revolver
+
 @onready var hp_bar: HPBar = $Root/HPBar
 @onready var revolver: Revolver = $Root/Revolver
 
 func _ready() -> void:
-	var s := get_viewport().get_visible_rect().size
-	hp_bar.position = Vector2(s.x * 0.1, s.y * 0.1)
-	revolver.position = Vector2(s.x * 0.7, s.y * 0.3)
+	# HP bar in the upper-left corner; revolver to its right, tops aligned.
+	hp_bar.position = Vector2(HUD_MARGIN, HUD_MARGIN)
+	revolver.position = Vector2(
+		hp_bar.position.x + hp_bar.size.x + HUD_GAP,
+		hp_bar.position.y  # top of the revolver in line with the top of the HP bar
+	)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed:
