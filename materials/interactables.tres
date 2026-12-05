@@ -1,0 +1,14 @@
+[gd_resource type="ShaderMaterial" format=3 uid="uid://c1djbfxjcpfl"]
+
+[ext_resource type="Shader" uid="uid://brib7myh54tai" path="res://shaders/two_worlds.gdshader" id="1_7ar7g"]
+
+[resource]
+shader = ExtResource("1_7ar7g")
+shader_parameter/delusion_light = Color(0.23529412, 0.23529412, 0.25882354, 1)
+shader_parameter/delusion_dark = Color(0.05490196, 0.05490196, 0.07058824, 1)
+shader_parameter/use_delusion_tex = false
+shader_parameter/real_amount = 0.0
+shader_parameter/reveal_origin = Vector2(0, 0)
+shader_parameter/reveal_radius = 0.0
+shader_parameter/edge_width = 24.0
+shader_parameter/edge_block = 2.0

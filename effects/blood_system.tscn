@@ -1,0 +1,9 @@
+[gd_scene format=3 uid="uid://ctej2ggggj1qg"]
+
+[ext_resource type="Script" uid="uid://cwrsaj0adxqhh" path="res://effects/blood_system.gd" id="1_8x2ko"]
+[ext_resource type="Material" uid="uid://cj4ou2fhfow0m" path="res://materials/blood.tres" id="2_evmc0"]
+
+[node name="BloodSystem" type="Node2D" unique_id=1947966069]
+script = ExtResource("1_8x2ko")
+blood_material = ExtResource("2_evmc0")
+colours = PackedColorArray(0.3764706, 0.023529412, 0.03137255, 1, 0.53333336, 0.047058824, 0.05490196, 1, 0.6901961, 0.101960786, 0.09411765, 1, 0.80784315, 0.18039216, 0.15686275, 1)
