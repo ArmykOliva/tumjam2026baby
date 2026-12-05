@@ -1,7 +1,9 @@
 class_name RifleChaser
 extends Chaser
-## Aims and shoots from medium range (design doc, Chasers). Backs off if the player comes too
-## close. When the player is behind cover it walks until it can see him (Enemy's chase).
+## The rifle pig: aims and shoots from medium range (design doc, Chasers). Like the pistol pig it
+## shoots a short burst, ducks into cover nearby and pops out again (Enemy.take_cover), and with a
+## partner one of the two comes from the side (Enemy.chase_point). Backs off if the player comes
+## too close.
 
 ## Closer than this, it steps back while shooting.
 @export var min_range: float = 90.0
@@ -9,6 +11,9 @@ extends Chaser
 
 func handle_attack() -> void:
 	var delta := get_physics_process_delta_time()
+	if _in_cover():
+		take_cover(delta)
+		return
 	var distance := distance_to_player()
 	if distance > attack_range or not sees_player:
 		current_state = State.CHASE
@@ -18,4 +23,5 @@ func handle_attack() -> void:
 		walk_to(global_position + player.global_position.direction_to(global_position) * 48.0, delta)
 	else:
 		hold_still()
-	try_shoot(turn_toward(player.global_position, delta))
+	if try_shoot(turn_toward(player.global_position, delta)):
+		after_shot()

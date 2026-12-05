@@ -13,8 +13,9 @@ collision_mask = 343
 motion_mode = 1
 script = ExtResource("1_q773n")
 move_speed = 100.0
-detection_range = 150.0
-attack_range = 100.0
+detection_range = 230.0
+attack_range = 130.0
+max_health = 1
 
 [node name="Sprite2D" type="Sprite2D" parent="." unique_id=1239076227]
 texture = ExtResource("1_2rape")
@@ -26,7 +27,9 @@ shape = SubResource("CircleShape2D_ob4pf")
 position = Vector2(100, 0)
 scale = Vector2(0.4, 0.4)
 is_enemy_weapon = true
-fire_cooldown = 0.5
+fire_cooldown = 0.75
+inaccuracy_degrees = 4.0
+bullet_speed = Vector2(420, 460)
 
 [node name="RayCast2D" type="RayCast2D" parent="." unique_id=279925831]
 collision_mask = 259

@@ -1,8 +1,9 @@
 class_name ShieldChaser
 extends Chaser
-## Walks up close behind its shield and shoots from short range (design doc, Chasers).
-## The shield (ChaserShield, its own body in front) blocks shots and punches from the front
-## and has its own HP. It turns slowly, so the player can get around it.
+## The bear (SWAT): advances slowly behind its shield and shoots from short range (design doc,
+## Chasers). The shield (ChaserShield, its own body in front) blocks shots and punches from the
+## front and has its own HP. It turns slowly, so the player can get around it: from the sides and
+## the back it is soft, and the thrown pot kills it outright.
 
 ## It keeps walking in until it is this close.
 @export var close_range: float = 55.0
@@ -11,6 +12,8 @@ extends Chaser
 
 
 func _ready() -> void:
+	flank = false
+	takes_cover = false
 	super()
 	add_collision_exception_with(shield)
 
