@@ -1,0 +1,13 @@
+[gd_resource type="ShaderMaterial" format=3 uid="uid://d1bd7xdga8xv3"]
+
+[ext_resource type="Shader" uid="uid://brib7myh54tai" path="res://shaders/two_worlds.gdshader" id="1_t2fqh"]
+[ext_resource type="Texture2D" uid="uid://dsw8m408ief1v" path="res://tiles/real/floors.png" id="2_1mjjp"]
+
+[resource]
+shader = ExtResource("1_t2fqh")
+shader_parameter/real_tex = ExtResource("2_1mjjp")
+shader_parameter/real_amount = 0.0
+shader_parameter/reveal_origin = Vector2(0, 0)
+shader_parameter/reveal_radius = 0.0
+shader_parameter/edge_width = 24.0
+shader_parameter/edge_block = 2.0

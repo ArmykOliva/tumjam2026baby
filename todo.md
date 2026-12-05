@@ -1,6 +1,10 @@
 main todos
 [] player
    [] animation system
+   [] camera focus / smoothing / zoom  / screen shake
+   [] player size scale
+   [] collisions
+   
 [] zbrane (colt, uzi, winchester, sawed off pump shotgun)
    [] - reloading
    [] - gun swapping

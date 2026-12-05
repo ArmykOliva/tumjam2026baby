@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://m6qddkilo7x6"
-path="res://.godot/imported/floors.png-f55bae8dd36f9a17eaee5deae8be3048.ctex"
+uid="uid://cy0d0j1jnac7r"
+path="res://.godot/imported/decals.png-f5ce8ce1979493911b1ce2a84267bcab.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://tiles/floors.png"
-dest_files=["res://.godot/imported/floors.png-f55bae8dd36f9a17eaee5deae8be3048.ctex"]
+source_file="res://tiles/real/decals.png"
+dest_files=["res://.godot/imported/decals.png-f5ce8ce1979493911b1ce2a84267bcab.ctex"]
 
 [params]
 

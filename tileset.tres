@@ -1,9 +1,9 @@
 [gd_resource type="TileSet" format=3 uid="uid://cftyru3x0a547"]
 
-[ext_resource type="Texture2D" uid="uid://m6qddkilo7x6" path="res://tiles/floors.png" id="1_p0366"]
-[ext_resource type="Texture2D" uid="uid://catjqn8vjmjtw" path="res://tiles/walls.png" id="2_hobn4"]
-[ext_resource type="Texture2D" uid="uid://c7tlga3otgki0" path="res://tiles/props.png" id="3_mjrc7"]
-[ext_resource type="Texture2D" uid="uid://ckqwfjvxlyy83" path="res://tiles/decals.png" id="4_7y6if"]
+[ext_resource type="Texture2D" uid="uid://cdgkt1wopxub8" path="res://tiles/hive/floors.png" id="1_p0366"]
+[ext_resource type="Texture2D" uid="uid://dljicsbfmntsj" path="res://tiles/hive/walls.png" id="2_hobn4"]
+[ext_resource type="Texture2D" uid="uid://cfiv5xyoun8ei" path="res://tiles/hive/props.png" id="3_mjrc7"]
+[ext_resource type="Texture2D" uid="uid://doq63txtam2bm" path="res://tiles/hive/decals.png" id="4_7y6if"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_k61v0"]
 resource_name = "floors"
@@ -285,44 +285,44 @@ texture = ExtResource("2_hobn4")
 resource_name = "props"
 texture = ExtResource("3_mjrc7")
 0:0/0 = 0
-0:0/0/physics_layer_1/polygon_0/points = PackedVector2Array(-8, -2, 8, -2, 8, 2, -8, 2)
+0:0/0/physics_layer_1/polygon_0/points = PackedVector2Array(-8, -5, 8, -5, 8, 5, -8, 5)
 1:0/0 = 0
-1:0/0/physics_layer_1/polygon_0/points = PackedVector2Array(-2, -8, 2, -8, 2, 8, -2, 8)
+1:0/0/physics_layer_1/polygon_0/points = PackedVector2Array(-5, -8, 5, -8, 5, 8, -5, 8)
 2:0/0 = 0
-2:0/0/physics_layer_1/polygon_0/points = PackedVector2Array(-6, -6, 6, -6, 6, 6, -6, 6)
+2:0/0/physics_layer_1/polygon_0/points = PackedVector2Array(-6, -7, 6, -7, 6, 7, -6, 7)
 3:0/0 = 0
-3:0/0/physics_layer_1/polygon_0/points = PackedVector2Array(-8, -5, 8, -5, 8, 5, -8, 5)
+3:0/0/physics_layer_1/polygon_0/points = PackedVector2Array(-5, -6, 5, -6, 5, 6, -5, 6)
 4:0/0 = 0
-4:0/0/physics_layer_1/polygon_0/points = PackedVector2Array(-5, -8, 5, -8, 5, 8, -5, 8)
+4:0/0/physics_layer_1/polygon_0/points = PackedVector2Array(-6, -5, 6, -5, 6, 5, -6, 5)
 5:0/0 = 0
-5:0/0/physics_layer_1/polygon_0/points = PackedVector2Array(-7, -5, 7, -5, 7, 6, -7, 6)
+5:0/0/physics_layer_1/polygon_0/points = PackedVector2Array(-7, -3, 7, -3, 7, 3, -7, 3)
 6:0/0 = 0
 6:0/0/physics_layer_1/polygon_0/points = PackedVector2Array(-7, -4, 7, -4, 7, 4, -7, 4)
 7:0/0 = 0
-7:0/0/physics_layer_1/polygon_0/points = PackedVector2Array(-6, -7, 6, -7, 6, 7, -6, 7)
+7:0/0/physics_layer_1/polygon_0/points = PackedVector2Array(-7, -5, 7, -5, 7, 5, -7, 5)
 0:1/0 = 0
-0:1/0/physics_layer_0/polygon_0/points = PackedVector2Array(-5, -5, 5, -5, 5, 4, -5, 4)
+0:1/0/physics_layer_0/polygon_0/points = PackedVector2Array(-3, -7, 3, -7, 3, 6, -3, 6)
 0:1/0/custom_data_0 = true
 1:1/0 = 0
-1:1/0/physics_layer_0/polygon_0/points = PackedVector2Array(-5, -5, 5, -5, 5, 5, -5, 5)
+1:1/0/physics_layer_0/polygon_0/points = PackedVector2Array(-5, -4, 5, -4, 5, 4, -5, 4)
 1:1/0/custom_data_0 = true
 2:1/0 = 0
-2:1/0/physics_layer_0/polygon_0/points = PackedVector2Array(-6, -6, 6, -6, 6, 6, -6, 6)
+2:1/0/physics_layer_0/polygon_0/points = PackedVector2Array(-6, -5, 6, -5, 6, 5, -6, 5)
 2:1/0/custom_data_0 = true
 3:1/0 = 0
-3:1/0/physics_layer_0/polygon_0/points = PackedVector2Array(-5, -6, 5, -6, 5, 6, -5, 6)
+3:1/0/physics_layer_0/polygon_0/points = PackedVector2Array(-6, -4, 6, -4, 6, 4, -6, 4)
 3:1/0/custom_data_0 = true
 4:1/0 = 0
-4:1/0/physics_layer_0/polygon_0/points = PackedVector2Array(-6, -6, 6, -6, 6, 6, -6, 6)
+4:1/0/physics_layer_0/polygon_0/points = PackedVector2Array(-5, -6, 5, -6, 5, 6, -5, 6)
 4:1/0/custom_data_0 = true
 5:1/0 = 0
-5:1/0/physics_layer_0/polygon_0/points = PackedVector2Array(-6, -4, 6, -4, 6, 4, -6, 4)
+5:1/0/physics_layer_0/polygon_0/points = PackedVector2Array(-5, -5, 5, -5, 5, 5, -5, 5)
 5:1/0/custom_data_0 = true
 6:1/0 = 0
-6:1/0/physics_layer_0/polygon_0/points = PackedVector2Array(-4, -4, 4, -4, 4, 4, -4, 4)
+6:1/0/physics_layer_0/polygon_0/points = PackedVector2Array(-6, -6, 6, -6, 6, 6, -6, 6)
 6:1/0/custom_data_0 = true
 7:1/0 = 0
-7:1/0/physics_layer_0/polygon_0/points = PackedVector2Array(-4, -4, 4, -4, 4, 4, -4, 4)
+7:1/0/physics_layer_0/polygon_0/points = PackedVector2Array(-6, -6, 6, -6, 6, 6, -6, 6)
 7:1/0/custom_data_0 = true
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_jf1by"]
@@ -343,6 +343,7 @@ texture = ExtResource("4_7y6if")
 4:1/0 = 0
 5:1/0 = 0
 6:1/0 = 0
+7:1/0 = 0
 
 [resource]
 physics_layer_0/collision_layer = 1
@@ -351,9 +352,9 @@ physics_layer_1/collision_layer = 4
 physics_layer_1/collision_mask = 0
 terrain_set_0/mode = 2
 terrain_set_0/terrain_0/name = "Interior wall"
-terrain_set_0/terrain_0/color = Color(0.91, 0.89, 0.82, 1)
+terrain_set_0/terrain_0/color = Color(0.85, 0.85, 0.85, 1)
 terrain_set_0/terrain_1/name = "Exterior wall"
-terrain_set_0/terrain_1/color = Color(0.69, 0.38, 0.25, 1)
+terrain_set_0/terrain_1/color = Color(0.45, 0.45, 0.45, 1)
 custom_data_layer_0/name = "destructible"
 custom_data_layer_0/type = 1
 sources/0 = SubResource("TileSetAtlasSource_k61v0")
