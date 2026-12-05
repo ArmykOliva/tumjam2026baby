@@ -103,6 +103,8 @@ func _draw_smear(t: float) -> void:
 		core_inner.append(dir * (radius + 0.5 - thick * 0.45))
 	inner.reverse()
 	core_inner.reverse()
+	# a thin dark rim on the outside, so the streak reads on the white floors too
+	draw_polyline(outer, Color(0.1, 0.08, 0.12, 0.35 * fade), 1.0)
 	draw_colored_polygon(outer + inner, Color(color, color.a * 0.55 * fade))
 	draw_colored_polygon(core_outer + core_inner, Color(color, color.a * fade))
 

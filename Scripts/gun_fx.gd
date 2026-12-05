@@ -520,7 +520,7 @@ static func melee_hit(from: Node, at: Vector2, direction: Vector2, heavy: bool) 
 	star.rotation = direction.angle()
 	level.add_child(star)
 	star.global_position = at
-	_flash_light(level, at, Color(1.0, 0.97, 0.92), 1.6 if heavy else 1.0, 0.35, 0.09, false)
+	_flash_light(level, at, Color(1.0, 0.97, 0.92), 0.8 if heavy else 0.5, 0.2, 0.07, false)
 	if not heavy:
 		var dust := Sparks.new()
 		dust.setup(-direction, true)
