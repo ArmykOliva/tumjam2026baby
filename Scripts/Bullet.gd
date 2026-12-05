@@ -21,8 +21,7 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	var motion: Vector2 = direction * speed * delta
 
-	# The bullet moves ~17 px per frame and walls are only 6 px thick, so check the
-	# whole path of this frame with a ray instead of only where the bullet lands.
+	# Sweep the whole path so a bullet cannot skip a thin wall between frames.
 	var query := PhysicsRayQueryParameters2D.create(global_position, global_position + motion, collision_mask)
 	query.hit_from_inside = true  # also catches a bullet that spawns inside a wall
 	var hit: Dictionary = get_world_2d().direct_space_state.intersect_ray(query)
@@ -39,16 +38,15 @@ func _on_body_entered(body: Node2D) -> void:
 	if has_hit:
 		return
 	has_hit = true
-
-	# Blood, hit flash, shake (only for things in the "bleeds" group, like the player and enemies).
-	var blood := BloodSystem.find(self)
-	if blood:
-		blood.hit(body, global_position, direction, damage)
-
-	# sparks and dust on walls and furniture (Scripts/gun_fx.gd)
-	GunFx.impact(self, global_position, direction, body)
-
-	if body.has_method("take_damage"):
-		body.take_damage(damage)
-
+	apply_hit(self, body, global_position, direction, damage)
 	queue_free()
+
+
+static func apply_hit(source: Node, body: Node, position: Vector2, shot_direction: Vector2,
+		amount: int) -> void:
+	var blood := BloodSystem.find(source)
+	if blood:
+		blood.hit(body, position, shot_direction, amount)
+	GunFx.impact(source, position, shot_direction, body)
+	if body.has_method("take_damage"):
+		body.take_damage(amount)

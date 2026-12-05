@@ -70,7 +70,7 @@ func _snipe(delta: float) -> void:
 
 ## Takes the shot from here if it can; otherwise walks to a spot that has a clear long shot.
 func _seek(delta: float) -> void:
-	if sees_player and distance_to_player() >= min_range and has_clear_shot():
+	if has_spotted_player() and distance_to_player() >= min_range and has_clear_shot():
 		hold_still()
 		firing_spot = Vector2.INF
 		phase = Phase.AIM
@@ -126,7 +126,7 @@ func _find_firing_spot() -> Vector2:
 
 func _aim(delta: float) -> void:
 	hold_still()
-	if not sees_player or not has_clear_shot():
+	if not has_spotted_player() or not has_clear_shot():
 		laser.visible = false
 		phase = Phase.SEEK
 		return

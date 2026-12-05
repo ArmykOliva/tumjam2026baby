@@ -59,7 +59,7 @@ func show_text(text: String) -> void:
 
 func _hide_live_world() -> void:
 	var tree := get_tree()
-	for group in ["player", "honeypot", "bullets", "enemies"]:
+	for group in ["player", "honeypot", "bullets", "bullet_tracers", "enemies"]:
 		for node in tree.get_nodes_in_group(group):
 			(node as CanvasItem).visible = false
 	var level := tree.current_scene

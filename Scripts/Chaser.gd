@@ -9,25 +9,12 @@ extends Enemy
 
 ## How fast it turns to aim, in radians per second.
 @export var turn_speed: float = 5.0
-## How long it has to see the player before it fires, so it never shoots on the first frame.
-@export var reaction_time: float = 0.3
 
 ## What stops a bullet before it reaches the player: walls (layer 1), and low furniture and the
 ## other enemies (layer 3). Sight ignores those, so seeing the player doesn't mean the shot is clear.
 const SHOT_MASK := 1 | 4
 ## A bullet is a small circle, not a line; check the shot with a circle a bit wider than one.
 const SHOT_RADIUS := 3.0
-
-var seen_for: float = 0.0
-var sees_player: bool = false
-
-
-func _physics_process(delta: float) -> void:
-	if current_state != State.DEAD and is_instance_valid(player):
-		sees_player = can_see_player()
-		seen_for = seen_for + delta if sees_player else 0.0
-	super(delta)
-
 
 ## Turns toward the target. Returns true once it is aimed within `tolerance` degrees.
 func turn_toward(target: Vector2, delta: float, speed: float = turn_speed,
@@ -52,7 +39,7 @@ func hold_still() -> void:
 ## Shoots if it is aimed, has seen the player for at least reaction_time, and nothing is in the
 ## way of the shot.
 func try_shoot(aimed: bool) -> void:
-	if aimed and sees_player and seen_for >= reaction_time and has_clear_shot():
+	if aimed and has_spotted_player() and has_clear_shot():
 		pistol.shoot()
 
 

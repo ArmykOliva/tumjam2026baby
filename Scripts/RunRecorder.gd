@@ -92,8 +92,8 @@ func _sample() -> void:
 
 	var bullets: Array = []
 	for node in tree.get_nodes_in_group("bullets"):
-		var bullet := node as Bullet
-		bullets.append([bullet.global_position, bullet.direction])
+		var bullet := node as Node2D
+		bullets.append([bullet.global_position, Vector2.from_angle(bullet.global_rotation)])
 	frame.bullets = bullets
 	frames.append(frame)
 

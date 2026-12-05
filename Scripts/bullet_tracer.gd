@@ -1,8 +1,6 @@
 class_name BulletTracer
 extends Node2D
-## The streak a bullet draws as it flies, like a tracer round: a white-hot head, a bright core
-## behind it and a long glowing tail that fades out. The bullet jumps ~17 px a frame, so a dot
-## would be lost; the streak always covers the jump, and the eye can follow it.
+## A visible streak behind a projectile or the cosmetic head of a hitscan shot.
 ## When the bullet hits something (or runs out), the head stays where it stopped and the tail
 ## catches up with it, so the streak looks like it slams into the wall.
 ## Player bullets are yellow-orange; enemy bullets are red, so incoming fire reads.
@@ -15,6 +13,8 @@ const CORE_LENGTH := 12.0
 ## The fading tail is as long as the bullet flies in this many seconds.
 const TAIL_TIME := 0.045
 const WIDTH := 2.0
+const PLAYER_TRACER_SPEED := 2000.0
+const MAX_HITSCAN_TRAVEL_TIME := 0.075
 const EDGE := Color(0.12, 0.04, 0.0, 0.6)
 const PLAYER_CORE := Color(1.0, 0.92, 0.3)
 const PLAYER_GLOW := Color(1.0, 0.5, 0.05)
@@ -45,7 +45,7 @@ static func flat() -> CanvasItemMaterial:
 
 
 ## Starts a streak behind `bullet`, from where it is now (the muzzle).
-static func attach(the_bullet: Node2D, by_player: bool) -> BulletTracer:
+static func attach(the_bullet: Node2D, by_player: bool, effect_speed := 1000.0) -> BulletTracer:
 	var tracer := BulletTracer.new()
 	tracer.bullet = the_bullet
 	if not by_player:
@@ -57,6 +57,7 @@ static func attach(the_bullet: Node2D, by_player: bool) -> BulletTracer:
 	tracer.top_level = true
 	var level := the_bullet.get_tree().current_scene
 	level.add_child(tracer)
+	tracer.add_to_group("bullet_tracers")
 	tracer.global_transform = Transform2D.IDENTITY
 	tracer._start = the_bullet.global_position
 	tracer._head = tracer._start
@@ -65,7 +66,25 @@ static func attach(the_bullet: Node2D, by_player: bool) -> BulletTracer:
 		tracer._speed = (the_bullet as Bullet).speed
 	else:
 		tracer._dir = Vector2.from_angle(the_bullet.global_rotation)
+		tracer._speed = effect_speed
 	return tracer
+
+
+## Animate the tracer after the shot has already resolved its hit.
+static func hitscan(level: Node, from: Vector2, to: Vector2) -> void:
+	var distance := from.distance_to(to)
+	if distance <= 0.5:
+		return
+	var duration := minf(distance / PLAYER_TRACER_SPEED, MAX_HITSCAN_TRAVEL_TIME)
+	var head := Node2D.new()
+	level.add_child(head)
+	head.global_position = from
+	head.global_rotation = from.angle_to_point(to)
+	head.add_to_group("bullets")  # the replay samples this alongside projectile positions
+	attach(head, true, distance / duration)
+	var travel := head.create_tween()
+	travel.tween_property(head, "global_position", to, duration)
+	travel.tween_callback(head.queue_free)
 
 
 func _process(delta: float) -> void:

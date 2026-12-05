@@ -1,6 +1,12 @@
 class_name Pistol
 extends Node2D
 
+const COVER_MASK := 1 | 4 | 256
+const PLAYER_SHOT_MASK := COVER_MASK | 8
+const ENEMY_SHOT_MASK := COVER_MASK | 2 | 128
+const HITSCAN_RANGE := 2000.0
+const ENEMY_BULLET_SPEED_SCALE := 1.0 / 3.0
+
 @export var is_enemy_weapon: bool = false
 
 @export var damage: int = 1
@@ -35,16 +41,17 @@ func shoot() -> void:
 	if ammo <= 0:
 		return
 
-	if bullet_scene == null:
+	if is_enemy_weapon and bullet_scene == null:
 		return
 
 	ammo -= 1
 	cooldown_remaining = fire_cooldown
 
-	spawn_bullet()
-	
-	if not is_enemy_weapon:
+	if is_enemy_weapon:
+		spawn_bullet()
+	else:
 		GameManager.start_combat()
+		fire_hitscan()
 	
 	if ammo == 0:
 		reload()
@@ -64,33 +71,41 @@ func reload() -> void:
 	is_reloading = false
 
 	print("Reload complete! Ammo: ", ammo)
-	
+
+
 func spawn_bullet() -> void:
-	var bullet: Bullet = bullet_scene.instantiate() as Bullet
-
+	var bullet := bullet_scene.instantiate() as Bullet
 	bullet.damage = damage
+	bullet.speed *= ENEMY_BULLET_SPEED_SCALE
 	bullet.direction = muzzle.global_transform.x.normalized()
-
-	bullet.collision_layer = 0
-	bullet.collision_mask = 0
-
-	# Oba projektily naráží do stěn
-	bullet.set_collision_mask_value(1, true)
-	bullet.set_collision_mask_value(3, true)
-	bullet.set_collision_mask_value(9, true)
-
-	if is_enemy_weapon:
-		bullet.set_collision_layer_value(6, true)
-		bullet.set_collision_mask_value(2, true)
-		bullet.set_collision_mask_value(8, true)
-	else:
-		bullet.set_collision_layer_value(5, true)
-		bullet.set_collision_mask_value(4, true)
+	bullet.collision_layer = 1 << 5
+	bullet.collision_mask = ENEMY_SHOT_MASK
 
 	get_tree().current_scene.add_child(bullet)
-
 	bullet.global_position = muzzle.global_position
 	bullet.global_rotation = bullet.direction.angle()
+	GunFx.shot(self, muzzle, bullet, false)
 
-	# muzzle flash, light, tracer, casing, kick (Scripts/gun_fx.gd)
-	GunFx.shot(self, muzzle, bullet, not is_enemy_weapon)
+
+func fire_hitscan() -> void:
+	var level := get_tree().current_scene
+	var space := get_world_2d().direct_space_state
+	var start := muzzle.global_position
+	var direction := muzzle.global_transform.x.normalized()
+	var end := start + direction * HITSCAN_RANGE
+
+	# Cover between the player and the muzzle still blocks a shot.
+	var cover := PhysicsRayQueryParameters2D.create(get_parent().global_position, start, COVER_MASK)
+	cover.hit_from_inside = true
+	var hit := space.intersect_ray(cover)
+	if hit.is_empty():
+		var ray := PhysicsRayQueryParameters2D.create(start, end, PLAYER_SHOT_MASK)
+		ray.hit_from_inside = true
+		hit = space.intersect_ray(ray)
+		if not hit.is_empty():
+			end = hit.position
+		BulletTracer.hitscan(level, start, end)
+
+	GunFx.shot(self, muzzle, null, true)
+	if not hit.is_empty():
+		Bullet.apply_hit(self, hit.collider, hit.position, direction, damage)

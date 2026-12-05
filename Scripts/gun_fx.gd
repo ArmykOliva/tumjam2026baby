@@ -6,7 +6,7 @@ extends RefCounted
 ##   - a brass casing that flips out of the gun and stays on the floor,
 ##   - a kick: the shooter's body jolts back, and the screen shakes on the player's own shots,
 ##   - sparks, dust and a little flash where a bullet hits a wall or furniture.
-## Pistol.spawn_bullet() calls shot(), Bullet calls impact(). Hits on people are the blood system's job.
+## The pistol calls shot(), and Bullet.apply_hit() calls impact(). BloodSystem handles people.
 
 const FLASH := preload("res://fx/muzzle_flash.png")
 const CASING := preload("res://fx/casing.png")
@@ -45,15 +45,15 @@ static func shot(pistol: Node2D, muzzle: Node2D, bullet: Node2D, by_player: bool
 	# a flash of light that lights up the room for a moment
 	_flash_light(level, at, Color(1.0, 0.78, 0.42), 1.5, 0.6, 0.09, true)
 
-	# tracer: a glowing streak behind the bullet (Scripts/bullet_tracer.gd) and a small light on it
-	var icon := bullet.get_node_or_null("Sprite2D") as CanvasItem
-	if icon:
-		icon.visible = false
-	BulletTracer.attach(bullet, by_player)
-	var light_color := Color(1.0, 0.85, 0.55) if by_player else Color(1.0, 0.45, 0.25)
-	var bullet_light := _light(light_color, 0.6, 0.26, false)
-	bullet.add_child(bullet_light)
-	bullet_light.global_scale = Vector2.ONE
+	# Moving bullets carry an incoming-fire tracer and light.
+	if bullet:
+		var icon := bullet.get_node_or_null("Sprite2D") as CanvasItem
+		if icon:
+			icon.hide()
+		BulletTracer.attach(bullet, false)
+		var bullet_light := _light(Color(1.0, 0.45, 0.25), 0.6, 0.26, false)
+		bullet.add_child(bullet_light)
+		bullet_light.global_scale = Vector2.ONE
 
 	_eject_casing(level, pistol, at, aim)
 
