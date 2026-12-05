@@ -33,7 +33,7 @@ const DIAMOND_SPACING := 10.0
 			if _built and not _hovered:
 				modulate = normal_color
 
-@export var text_color := Color(0.08, 0.06, 0.03)
+@export var text_color := Color.WHITE  # white reads well on the black inner fill
 @export var hover_color := Color(1.0, 0.88, 0.45)
 @export var build_step_time := 0.3
 @export var color_fade_time := 0.45
