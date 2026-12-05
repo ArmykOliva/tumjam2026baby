@@ -232,12 +232,27 @@ func _type_text(value: String) -> void:
 			return
 		var ch: String = value.substr(i, 1)
 		text_label.text += ch
+		if i % 2 == 0 and ch.strip_edges() != "" and not ch in ",.!?-'\"":
+			_blip()
 		if ch == ",":
 			await get_tree().create_timer(COMMA_WAIT).timeout
 		elif ch == ".":
 			await get_tree().create_timer(DOT_WAIT).timeout
 		else:
 			await get_tree().create_timer(CHAR_TIME).timeout
+
+## A voice blip for the letter just typed, by who is talking: the player higher, the other (his
+## alter ego) lower, both with the same voice; the penguin its own. A small random pitch each time.
+const VOICE_PITCH := {"YOU": 1.18, "THE OTHER": 0.78}
+
+func _blip() -> void:
+	var speaker := name_label.text.strip_edges().to_upper()
+	var sound := "dialog_penguin" if speaker.contains("PENGUIN") else "dialog_player"
+	var pitch: float = VOICE_PITCH.get(speaker, 1.0) * randf_range(0.94, 1.06)
+	var sfx := get_node_or_null("/root/Sfx")
+	if sfx:
+		sfx.play(sound, null, -4.0, pitch)
+
 
 func _define_person(side: String, img_path: String) -> void:
 	var spr := left_person if side == "L" else right_person
