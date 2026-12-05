@@ -14,6 +14,9 @@ extends Node2D
 ##     BloodSystem.find(self).splatter(position, direction)
 ##     BloodSystem.find(self).death(position, direction)
 ## Bullets call hit() for everything in the "bleeds" group (the player is added automatically).
+##
+## Test keys (debug builds only): F5 = a hit at the mouse, spraying away from the player.
+## F6 = a death at the mouse.
 
 const GROUP := "blood_system"
 const BLEEDS := "bleeds"
@@ -21,6 +24,8 @@ const FOOTPRINTS := "leaves_footprints"
 const WALL_MASK := 1  # collision layer 1: walls. Droplets stop there.
 
 @export var blood_material: Material
+## F5 / F6 test keys in debug builds.
+@export var debug_keys := true
 ## How far (px) the stain canvas reaches past the floor tiles.
 @export var margin := 48
 ## Stain colours, dark to bright. Drawn red; the delusion turns them into honey.
@@ -114,6 +119,22 @@ func bleeds(body: Node) -> bool:
 	return body != null and body.is_in_group(BLEEDS)
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	if not (debug_keys and OS.is_debug_build() and event is InputEventKey and event.pressed and not event.echo):
+		return
+	if event.keycode != KEY_F5 and event.keycode != KEY_F6:
+		return
+	var pos := get_global_mouse_position()
+	var player := get_tree().get_first_node_in_group(FOOTPRINTS) as Node2D
+	var dir := (pos - player.global_position) if player else Vector2.ZERO
+	if event.keycode == KEY_F5:
+		splatter(pos, dir)
+		shake(shake_on_hit)
+		hit_stop(hit_stop_on_hit)
+	else:
+		death(pos, dir)
+
+
 ## White hit flash on a node (and everything under it).
 func flash(node: Node) -> void:
 	var item := node as CanvasItem
@@ -148,12 +169,18 @@ func blood_at(pos: Vector2) -> float:
 
 # ------------------------------------------------------------------ setup
 func _make_canvas() -> void:
-	var rect := Rect2(Vector2.ZERO, Vector2(640, 360))
-	var floor_layer := get_parent().get_node_or_null("Floor") as TileMapLayer
-	if floor_layer and floor_layer.get_used_rect().has_area():
+	# Cover every layer called "Floor" in the level, including the ones inside room scenes.
+	var rect := Rect2()
+	for node in get_parent().find_children("Floor", "TileMapLayer", true, false):
+		var floor_layer := node as TileMapLayer
 		var used := floor_layer.get_used_rect()
+		if not used.has_area():
+			continue
 		var tile := Vector2(floor_layer.tile_set.tile_size)
-		rect = Rect2(floor_layer.global_position + Vector2(used.position) * tile, Vector2(used.size) * tile)
+		var r := Rect2(floor_layer.global_position + Vector2(used.position) * tile, Vector2(used.size) * tile)
+		rect = r if not rect.has_area() else rect.merge(r)
+	if not rect.has_area():
+		rect = Rect2(Vector2.ZERO, Vector2(640, 360))
 	rect = rect.grow(margin)
 	_origin = rect.position.floor()
 	_img = Image.create(int(rect.size.x), int(rect.size.y), false, Image.FORMAT_RGBA8)
