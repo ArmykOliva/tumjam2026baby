@@ -1,9 +1,23 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://ui/hud.gd" id="1_hud"]
+[ext_resource type="Shader" path="res://ui/damage_vignette.gdshader" id="2_damage"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_damage"]
+shader = ExtResource("2_damage")
 
 [node name="HUD" type="CanvasLayer"]
 script = ExtResource("1_hud")
+
+[node name="DamageVignette" type="ColorRect" parent="."]
+visible = false
+material = SubResource("ShaderMaterial_damage")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
 
 [node name="Stats" type="Label" parent="."]
 offset_left = 8.0

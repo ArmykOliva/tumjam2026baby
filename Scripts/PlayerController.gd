@@ -1,6 +1,10 @@
 class_name PlayerController
 extends CharacterBody2D
 
+signal damage_taken
+
+const DAMAGE_SHAKE := 5.5
+
 @export var move_speed: float = 300.0
 
 @onready var pistol: Pistol = $Pistol
@@ -196,11 +200,18 @@ func punch() -> void:
 		target.take_damage(melee_damage)
 
 
-func take_damage(damage: int) -> void:
-	if is_dead or invulnerable_left > 0.0:
-		return
+func can_take_damage(damage: int) -> bool:
+	return damage > 0 and not is_dead and invulnerable_left <= 0.0
 
+
+func take_damage(damage: int) -> void:
+	if not can_take_damage(damage):
+		return
 	health -= damage
+	var blood := BloodSystem.find(self)
+	if blood:
+		blood.shake(DAMAGE_SHAKE)
+	damage_taken.emit()
 
 	if health <= 0:
 		die()

@@ -44,6 +44,8 @@ func _on_body_entered(body: Node2D) -> void:
 
 static func apply_hit(source: Node, body: Node, position: Vector2, shot_direction: Vector2,
 		amount: int) -> void:
+	if body is PlayerController and not body.can_take_damage(amount):
+		return
 	var blood := BloodSystem.find(source)
 	if blood:
 		blood.hit(body, position, shot_direction, amount)

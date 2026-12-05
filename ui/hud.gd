@@ -2,12 +2,22 @@ extends CanvasLayer
 ## Placeholder HUD: HP, ammo, dash cooldown, how many enemies are left, and a message in the middle.
 ## Reads the player and the enemies every frame, so it needs no wiring. Drop hud.tscn into any level.
 
+const DAMAGE_FLASH_DURATION := 0.36
+const DAMAGE_FLASH_OPACITY := 0.82
+
 @onready var stats: Label = $Stats
 @onready var message: Label = $Message
 @onready var input_debug: Label = $InputDebug
+@onready var damage_vignette: ColorRect = $DamageVignette
 
 var _enemies_at_start: int = -1
 var _player_seen: bool = false
+var _damage_source: PlayerController
+var _damage_fade: Tween
+
+
+func _ready() -> void:
+	_watch_damage(get_tree().get_first_node_in_group("player") as PlayerController)
 
 
 func _process(_delta: float) -> void:
@@ -18,6 +28,7 @@ func _process(_delta: float) -> void:
 		_enemies_at_start = enemies.size() + waiting
 
 	var player := get_tree().get_first_node_in_group("player") as PlayerController
+	_watch_damage(player)
 	if GameManager.game_over_reason == "escaped":
 		stats.text = ""
 		message.text = GameManager.ending_text(GameManager.ending) + "\n\nEnter to restart"
@@ -40,6 +51,27 @@ func _process(_delta: float) -> void:
 
 	message.text = _message(player, enemies, waiting)
 	input_debug.text = _input_state() if OS.is_debug_build() else ""
+
+
+func _watch_damage(player: PlayerController) -> void:
+	if is_instance_valid(_damage_source):
+		if _damage_source == player:
+			return
+		_damage_source.damage_taken.disconnect(_flash_damage)
+	_damage_source = player
+	if player:
+		player.damage_taken.connect(_flash_damage)
+
+
+func _flash_damage() -> void:
+	if _damage_fade and _damage_fade.is_valid():
+		_damage_fade.kill()
+	damage_vignette.self_modulate.a = DAMAGE_FLASH_OPACITY
+	damage_vignette.show()
+	_damage_fade = create_tween().set_ignore_time_scale(true)
+	_damage_fade.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_damage_fade.tween_property(damage_vignette, "self_modulate:a", 0.0, DAMAGE_FLASH_DURATION)
+	_damage_fade.tween_callback(damage_vignette.hide)
 
 
 func _living_enemies() -> Array[Enemy]:
