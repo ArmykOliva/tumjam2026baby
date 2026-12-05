@@ -16,6 +16,8 @@ const BULLET_PATH := "res://ui/gun_bullet.png"
 const SLOTS := 6
 const STEP_DEG := 60.0  # rotation jump per slot
 const ORIGIN_LIFT := 53.0  # case/bullet rotation origin shifted up by this many px
+const JAM_DEG := 20.0  # empty-gun jam rotation
+const JAM_TIME := 0.15
 const FADE_TIME := 0.25
 const SPIN_TIME := 0.3
 const FALLBACK_SIZE := Vector2(96, 96)
@@ -25,6 +27,7 @@ var _holes: Array[TextureRect] = []
 var _bullets: Array[TextureRect] = []
 var _case_angle := 0.0
 var _top_index := 0
+var _bullets_left := SLOTS
 var _base_size := FALLBACK_SIZE
 
 func _ready() -> void:
@@ -99,12 +102,17 @@ func _unhandled_input(event: InputEvent) -> void:
 		reload()
 		get_viewport().set_input_as_handled()
 
-## Remove the top bullet (fade out) and rotate the whole case left by one slot.
+## Remove the top bullet (fade out) and rotate the whole case left by one
+## slot. With no bullets left, the case just jams: 20 deg left, then back.
 func shoot() -> void:
+	if _bullets_left <= 0:
+		_jam()
+		return
 	var bullet := _bullets[_top_index]
 	if bullet.modulate.a > 0.0:
 		var tw := create_tween()
 		tw.tween_property(bullet, "modulate:a", 0.0, FADE_TIME)
+	_bullets_left -= 1
 	_case_angle -= STEP_DEG
 	_top_index = (_top_index + 1) % SLOTS
 	_spin_case()
@@ -113,6 +121,7 @@ func shoot() -> void:
 func reload() -> void:
 	_case_angle = 0.0
 	_top_index = 0
+	_bullets_left = SLOTS
 	_spin_case()
 	for b in _bullets:
 		b.modulate.a = 0.0
@@ -123,6 +132,14 @@ func _spin_case() -> void:
 	var tw := create_tween()
 	tw.tween_property(_case, "rotation", deg_to_rad(_case_angle), SPIN_TIME) \
 		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+## Empty gun: rotate left by JAM_DEG, then return to the current angle.
+func _jam() -> void:
+	var tw := create_tween()
+	tw.tween_property(_case, "rotation", deg_to_rad(_case_angle - JAM_DEG), JAM_TIME) \
+		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_case, "rotation", deg_to_rad(_case_angle), JAM_TIME) \
+		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 
 func _load_tex(path: String, placeholder: Texture2D) -> Texture2D:
 	if ResourceLoader.exists(path):
