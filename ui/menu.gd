@@ -2,11 +2,14 @@ extends CanvasLayer
 
 ## Main menu.
 ## Idle (at startup and after 60s without cursor movement): logo centered,
-## pulsing "MOVE THE CURSOR TO START" prompt below it, logo layers gently
-## skewing left-right. Active (cursor moved): logo tweens up below the top
-## edge, three buttons build themselves in below it, logo skew follows the
-## cursor. After 60s idle the buttons fade out and the logo tweens back to
-## the center.
+## pulsing "MOVE THE CURSOR TO START" prompt below it, logo gently skewing
+## left-right. Active (cursor moved): logo tweens up below the top edge,
+## three buttons build themselves in below it, logo skew follows the cursor.
+## After 60s idle the buttons fade out and the logo tweens back to the center.
+##
+## The logo is a single TextureRect whose shader composites three layers
+## (front, 25%-darker echo, 50%-darker echo, shifted bottom-right) into one
+## image and skews the whole image as a unit.
 
 const IDLE_TIMEOUT := 60.0
 const LOGO_TOP_MARGIN := 48.0
@@ -16,28 +19,19 @@ const BUTTON_STAGGER := 0.18
 const LOGO_TWEEN_TIME := 0.5
 const BUTTON_WIDTH := 128.0  # must match PixelMenuButton.FINAL_SIZE.x
 
-# Echo layers behind the logo, shifted to the bottom-right.
-const LOGO_MID_OFFSET := Vector2(8,8)
-const LOGO_BACK_OFFSET := Vector2(16, 16)
-const LOGO_MID_DARKEN := 0.75  # second layer 25% darker
-const LOGO_BACK_DARKEN := 0.5  # third layer 50% darker
-
 # Skew: gentle left-right oscillation when idle, follows cursor when active.
 const IDLE_SKEW_AMOUNT := 0.10
 const IDLE_SKEW_SPEED := 1.6
 const ACTIVE_MAX_SKEW := 0.25
 const SKEW_LERP_SPEED := 8.0
-# Each logo layer's rect is padded by this UV fraction on every side so the
-# shear never samples outside the texture (which would cut the logo off).
+# The logo rect is padded by this UV fraction on every side so the shear
+# never samples outside the texture (which would cut the logo off).
 const LOGO_PAD := 0.25
-# Per-layer skew multipliers (front, mid, back): the echo layers skew a bit
-# more than the front so they fan out instead of overlapping when sheared.
-const LOGO_SKEW_FACTORS := [1.0, 1.08, 1.16]
 
 enum State { IDLE, ACTIVE }
 
 @onready var root: Control = $MenuRoot
-@onready var logo: TextureRect = $MenuRoot/Logo  # frontmost layer, unchanged
+@onready var logo: TextureRect = $MenuRoot/Logo
 @onready var prompt: PixelLabel = $MenuRoot/Prompt
 
 var buttons: Array[PixelMenuButton] = []
@@ -46,10 +40,8 @@ var idle_time := 0.0
 var pulse_t := 0.0
 var dismissed := false
 var _known_logo_texture: Texture2D
-var _logo_mid: TextureRect
-var _logo_back: TextureRect
 var _logo_skew := 0.0
-var _logo_skew_materials: Array[ShaderMaterial] = []
+var _logo_material: ShaderMaterial
 var _stagger_running := false
 
 func _ready() -> void:
@@ -57,39 +49,40 @@ func _ready() -> void:
 	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_known_logo_texture = logo.texture
 
-	# Shear shader shared by all logo layers (CanvasItem has no skew property).
+	# One shader composites the three logo layers into a single image and
+	# shears the whole image (CanvasItem has no skew property in 4.7).
 	var shader := Shader.new()
 	shader.code = """
 shader_type canvas_item;
+uniform sampler2D logo_tex : source_color;
+uniform vec2 tex_size = vec2(1.0, 1.0);
 uniform float skew_amount : hint_range(-1.0, 1.0) = 0.0;
 const float PAD = 0.25;
+const vec2 MID_OFF = vec2(8.0, 8.0);
+const vec2 BACK_OFF = vec2(16.0, 16.0);
+float in_bounds(vec2 uv) {
+	return step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
+}
 void fragment() {
 	// Map the padded layer rect onto the texture, then shear in texture space.
 	vec2 tuv = UV * (1.0 + 2.0 * PAD) - PAD;
 	tuv.x += (0.5 - tuv.y) * skew_amount;
-	if (tuv.x < 0.0 || tuv.x > 1.0 || tuv.y < 0.0 || tuv.y > 1.0) {
-		COLOR = vec4(0.0, 0.0, 0.0, 0.0);
-	} else {
-		COLOR = texture(TEXTURE, tuv) * COLOR;  // keep modulate (layer darkening)
-	}
+	vec2 layer_px = tex_size * (1.0 + 2.0 * PAD);
+	// Composite back -> mid -> front ("over" operator), echoes shifted
+	// bottom-right and darkened.
+	vec4 back = texture(logo_tex, tuv - BACK_OFF / layer_px) * in_bounds(tuv - BACK_OFF / layer_px) * vec4(0.5, 0.5, 0.5, 1.0);
+	vec4 mid = texture(logo_tex, tuv - MID_OFF / layer_px) * in_bounds(tuv - MID_OFF / layer_px) * vec4(0.75, 0.75, 0.75, 1.0);
+	vec4 front = texture(logo_tex, tuv) * in_bounds(tuv);
+	vec4 c = back;
+	c = mid + c * (1.0 - mid.a);
+	c = front + c * (1.0 - front.a);
+	COLOR = c * COLOR;
 }
 """
-	# One material instance per layer so each can skew by a different factor.
-	for i in range(LOGO_SKEW_FACTORS.size()):
-		var mat := ShaderMaterial.new()
-		mat.shader = shader
-		_logo_skew_materials.append(mat)
-	logo.material = _logo_skew_materials[0]
-
-	# Two darker echo layers behind the logo. Children render in order, so
-	# add the darkest (furthest) first and keep the front logo on top:
-	# back -> mid -> front.
-	_logo_mid = _make_logo_layer(LOGO_MID_DARKEN, _logo_skew_materials[1])
-	_logo_back = _make_logo_layer(LOGO_BACK_DARKEN, _logo_skew_materials[2])
-	root.add_child(_logo_back)
-	root.add_child(_logo_mid)
-	root.move_child(logo, root.get_child_count() - 1)  # front layer renders on top
-	_sync_logo_layers()
+	_logo_material = ShaderMaterial.new()
+	_logo_material.shader = shader
+	logo.material = _logo_material
+	_sync_logo()
 
 	for label in ["START", "OPTIONS", "EXIT"]:
 		var button := PixelMenuButton.new()
@@ -102,22 +95,11 @@ void fragment() {
 	_enter_idle()
 	call_deferred("_on_resized")
 
-func _make_logo_layer(darken: float, material: ShaderMaterial) -> TextureRect:
-	var logo_layer := TextureRect.new()
-	logo_layer.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	logo_layer.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	logo_layer.modulate = Color(darken, darken, darken)
-	logo_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	logo_layer.material = material
-	return logo_layer
-
-func _sync_logo_layers() -> void:
-	_logo_mid.texture = logo.texture
-	_logo_back.texture = logo.texture
+func _sync_logo() -> void:
 	var s := _logo_size() * (1.0 + 2.0 * LOGO_PAD)
 	logo.size = s
-	_logo_mid.size = s
-	_logo_back.size = s
+	_logo_material.set_shader_parameter("logo_tex", logo.texture)
+	_logo_material.set_shader_parameter("tex_size", _logo_size())
 
 func _input(event: InputEvent) -> void:
 	if dismissed:
@@ -157,10 +139,7 @@ func _update_logo_skew(delta: float) -> void:
 			var mx := get_viewport().get_mouse_position().x
 			target_skew = clamp((mx - vp.x / 2.0) / (vp.x / 2.0), -1.0, 1.0) * ACTIVE_MAX_SKEW
 	_logo_skew = lerpf(_logo_skew, target_skew, minf(1.0, delta * SKEW_LERP_SPEED))
-	for i in range(_logo_skew_materials.size()):
-		_logo_skew_materials[i].set_shader_parameter(
-			"skew_amount", _logo_skew * LOGO_SKEW_FACTORS[i]
-		)
+	_logo_material.set_shader_parameter("skew_amount", _logo_skew)
 
 func _on_cursor_activity() -> void:
 	if state == State.IDLE:
@@ -221,13 +200,10 @@ func _logo_target_pos() -> Vector2:
 		return _logo_idle_pos()
 	return _logo_active_pos()
 
-## p is the visual top-left of the front logo texture; layer rects are
-## padded by LOGO_PAD, so shift them back by that amount.
+## p is the visual top-left of the logo texture; the rect is padded by
+## LOGO_PAD, so shift it back by that amount.
 func _set_logo_pos(p: Vector2) -> void:
-	var pad := _logo_size() * LOGO_PAD
-	logo.position = p - pad
-	_logo_mid.position = p + LOGO_MID_OFFSET - pad
-	_logo_back.position = p + LOGO_BACK_OFFSET - pad
+	logo.position = p - _logo_size() * LOGO_PAD
 
 func _tween_logo(target: Vector2) -> void:
 	var from := logo.position
@@ -243,12 +219,12 @@ func _on_logo_texture_changed() -> void:
 	_known_logo_texture = logo.texture
 	if logo.texture != null:
 		logo.custom_minimum_size = logo.texture.get_size()
-	_sync_logo_layers()
+	_sync_logo()
 	_layout_static()
 	_set_logo_pos(_logo_target_pos())
 
 func _on_resized() -> void:
-	_sync_logo_layers()
+	_sync_logo()
 	_layout_static()
 	_set_logo_pos(_logo_target_pos())
 
