@@ -49,9 +49,10 @@ func _physics_process(delta: float) -> void:
 	if not is_instance_valid(player):
 		return
 
-	# The player raised the honeypot: everyone holds fire and closes in (Honeypot.gd).
+	# The player raised the honeypot: everyone holds fire and closes in (Honeypot.gd). Only once
+	# they're hostile: before the first shot or throw they leave him alone.
 	var pot := Honeypot.find(get_tree())
-	if pot and pot.is_raised:
+	if pot and pot.is_raised and GameManager.is_combat_active:
 		handle_surround(delta, pot)
 		move_and_slide()
 		return
@@ -92,6 +93,10 @@ func handle_peaceful() -> void:
 ## The pot is raised: hold fire, come at the player and surround him. Touching him captures him.
 func handle_surround(delta: float, pot: Honeypot) -> void:
 	navigate_to(pot.surround_point(self), move_speed * 1.3, delta)
+	# The walkable area stops short of walls and furniture, and he can stand just off it (in a
+	# doorway, against a desk). Past the end of the path, walk straight at him.
+	if velocity == Vector2.ZERO:
+		velocity = global_position.direction_to(player.global_position) * move_speed * 1.3
 	look_at(player.global_position)
 
 

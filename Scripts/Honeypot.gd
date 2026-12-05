@@ -2,11 +2,13 @@ class_name Honeypot
 extends Node2D
 ## The honeypot (design doc, Special weapon). Lies on the floor until the player walks over it,
 ## then the player carries it.
-##   - Hold RMB (or Shift, for touchpads): raise it. Every enemy stops shooting and comes at the
-##     player right away, spreading around him (one always from the exit side). If any of them
-##     touches him (a Shield Chaser's shield counts), he's captured: game over.
-##   - LMB while raised: throw it at the cursor. It kills every enemy in the splash and loses
-##     1 HP. Then it lies where it landed until the player picks it up again.
+##   - Hold RMB (or Shift, for touchpads): raise it. Once the enemies are hostile (after the
+##     first shot or throw), every enemy stops shooting and comes at the player right away,
+##     spreading around him (one always from the exit side). If any of them touches him (a Shield
+##     Chaser's shield counts), he's captured: game over. Before that they leave him alone.
+##   - LMB while raised: throw it at the cursor. Like a shot, it makes everyone hostile. It kills
+##     every enemy in the splash and loses 1 HP. Then it lies where it landed until the player
+##     picks it up again.
 ##   - Release RMB / Shift: lower it without throwing. The enemies go back to fighting.
 ## Its HP is hidden from the player; it decides the ending. The pot flickers into what it
 ## really is, more often as its HP drops.
@@ -114,7 +116,7 @@ func _follow_carrier() -> void:
 	scale = Vector2.ONE
 	if is_raised:
 		global_position = carrier.global_position + HELD_UP.rotated(carrier.rotation)
-		if carrier.is_touching_enemy() and _capture():
+		if GameManager.is_combat_active and carrier.is_touching_enemy() and _capture():
 			return
 	else:
 		global_position = carrier.global_position + ON_SHOULDER.rotated(carrier.rotation)
@@ -157,6 +159,8 @@ func enemies_in_splash(point: Vector2) -> Array[Enemy]:
 func throw_to(target: Vector2) -> void:
 	if pot_state != PotState.CARRIED or not is_raised:
 		return
+	# A throw gives him away like a shot does.
+	GameManager.start_combat()
 	var land := landing_point(target)
 	var flight := clampf(global_position.distance_to(land) / throw_speed, 0.12, 0.5)
 
