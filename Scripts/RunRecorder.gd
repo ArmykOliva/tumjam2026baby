@@ -1,55 +1,102 @@
 class_name RunRecorder
 extends Node
-## Records the run for the real-world replay (design doc, Endings): where the player, the
-## enemies, the pot and the bullets were, 30 times a second, plus the kills and pot splashes.
-## At the end, best_moments() picks short clips around the kills, multi-kills first, and always
-## ends with the escape through the door. Run owns one.
+## Records the whole run for the real-world replay (design doc, Endings), across checkpoint
+## respawns: every life is a Life in the static `lives` (it survives the level reload; Run clears
+## it on a new game). 20 times a second: where the player, the pot and the bullets were, and the
+## enemies and patients near him (body and legs as drawn, so the replay can walk them as the
+## people they were). And everything that happened: every hit and kill (who, where, which way the
+## shot went; patients: running, hiding), punches on the dead (Gore), the pot thrown, blocking
+## shots, hitting walls, its splash kills.
+## best_moments() picks the worst of it, always ending with the escape. Run owns one.
 
-const SAMPLE_RATE := 30.0
-## Kills less than this far apart count as one moment (a combo).
-const COMBO_GAP := 1.5
-## Seconds shown before the first kill and after the last kill of a moment.
-const LEAD_IN := 1.5
-const FOLLOW_THROUGH := 1.0
-const MAX_MOMENTS := 3
-## The escape clip starts this long before the player reached the door.
-const ESCAPE_LEAD_IN := 2.0
+const SAMPLE_RATE := 20.0
+## Characters farther than this from the player are not recorded (the replay follows him).
+const NEAR := 460.0
+## Events closer together than this make one moment.
+const COMBO_GAP := 1.6
+const LEAD_IN := 1.4
+const FOLLOW_THROUGH := 1.4
+const MAX_LENGTH := 6.5
+## Moments besides the escape.
+const MAX_MOMENTS := 7
+const ESCAPE_LEAD_IN := 2.5
+## How bad each thing is, for picking the moments (the worst first).
+const SCORE := {"patient": 10.0, "hiding": 4.0, "enemy": 3.0, "unarmed": 2.0, "by_pot": 3.0,
+	"punch": 3.5, "throw": 6.0, "block": 5.0, "wall": 2.0, "splash": 2.0}
 
-## Each frame: {t,
-##   player: [pos, rot, alive, visible, texture, hframes, vframes, frame],
-##   pot: [pos, rot, scale, state, harm] or missing (harm: how hurt the baby is by then, 0..4),
-##   enemies: [[pos, rot, frame], ...] in the order of `enemies` (null once gone or not yet
-##   there; frame is its body's frame: gun lowered or drawn),
-##   bullets: [[pos, dir], ...]}.
-var frames: Array[Dictionary] = []
-## Every enemy seen so far, in order (doors add more during the run).
-var enemies: Array[Enemy] = []
-## Per enemy: {texture, scale, hframes, vframes} of its drawn body, so the replay can draw it
-## after it's gone.
-var enemy_looks: Array[Dictionary] = []
-## Per enemy index: {t, pos, rot} where it died. The replay leaves its body there.
-var deaths: Dictionary = {}
-## {t, pos, by_pot} for every kill; {t, pos, count} for every pot splash.
-var kills: Array[Dictionary] = []
-var splashes: Array[Dictionary] = []
-var pickup_time: float = -1.0
-## When the player reached the exit with the pot, or -1. Set by Run.
-var escape_time: float = -1.0
-var time: float = 0.0
+## One life (up to a death and a respawn, or to the escape).
+class Life:
+	extends RefCounted
+	var frames: Array[Dictionary] = []
+	## Per actor (enemy or patient, in the order first seen): {kind, type, dead}.
+	var actors: Array[Dictionary] = []
+	## Actor index -> {t, pos, dir}: where its body lies.
+	var deaths: Dictionary = {}
+	## Everything that happened, in order: {type, t, pos, ...} (see the recorder's _event calls).
+	var events: Array[Dictionary] = []
+	var time: float = 0.0
+	## A life he died in: what happened up to its last checkpoint stays (the checkpoint keeps the
+	## dead dead); the rest was undone by the respawn. The last life keeps everything.
+	var canon_until: float = INF
+	var escape_time: float = -1.0
+	var pickup_time: float = -1.0
+	var index: int = 0
+
+	func is_canon(t: float) -> bool:
+		return t <= canon_until
+
+
+## Every life of this run, oldest first.
+static var lives: Array = []
+## The recorder recording now (Gore reports punches to it).
+static var current: RunRecorder
+
+var life: Life
 var recording: bool = true
+## Compatibility: the time of this life.
+var time: float:
+	get: return life.time if life else 0.0
 
 var _sample_wait: float = 0.0
-var _index_of: Dictionary = {}  # Enemy -> index in `enemies`
+var _index_of: Dictionary = {}  # instance id -> actor index
+var _nodes: Array = []  # actor index -> the node (may be freed)
+var _health: Dictionary = {}  # actor index -> health last sample
+var _state: Dictionary = {}  # actor index -> patient state last sample
+var _pot: Honeypot
+var _wall_hits: int = 0
+var _checkpoint_seen = null
+
+
+## A new run (a new game, a restart without a checkpoint): forget the old one.
+static func clear_run() -> void:
+	lives.clear()
 
 
 func _ready() -> void:
+	life = Life.new()
+	# The life before this one ended in a death: only what its last checkpoint kept stays.
+	if not lives.is_empty():
+		var before: Life = lives[-1]
+		if before.canon_until == INF:
+			before.canon_until = -1.0
+	life.index = lives.size()
+	lives.append(life)
+	current = self
+	_checkpoint_seen = _checkpoint_saved()
+	_wall_hits = GameManager.pot_wall_hits
 	GameManager.enemy_died.connect(_on_enemy_died)
+	GameManager.patient_died.connect(_on_patient_died)
+
+
+func _exit_tree() -> void:
+	if current == self:
+		current = null
 
 
 func _physics_process(delta: float) -> void:
 	if not recording:
 		return
-	time += delta
+	life.time += delta
 	_sample_wait -= delta
 	if _sample_wait > 0.0:
 		return
@@ -63,128 +110,372 @@ func stop() -> void:
 	recording = false
 
 
+## He reached the door with the pot.
+func mark_escape() -> void:
+	life.escape_time = life.time
+	life.canon_until = INF
+
+
+func _checkpoint_saved():
+	var checkpoint := get_node_or_null("/root/Checkpoint")
+	return checkpoint.get("saved") if checkpoint else null
+
+
+func _event(data: Dictionary) -> void:
+	data.t = life.time
+	life.events.append(data)
+
+
+# --- sampling ---------------------------------------------------------------------------------
+
 func _sample() -> void:
 	var tree := get_tree()
 	var player := tree.get_first_node_in_group("player") as PlayerController
 	var pot := Honeypot.find(tree)
-	_register_new_enemies()
+	_watch_pot(pot)
+	# a checkpoint was saved: what happened so far stays, whatever comes after
+	var saved = _checkpoint_saved()
+	if saved != null and not is_same(saved, _checkpoint_seen):
+		_checkpoint_seen = saved
+		life.canon_until = life.time if not (saved as Dictionary).is_empty() else life.canon_until
 
-	var frame := {"t": time}
-	if player:
-		var body := player.sprite  # the look's body, or the placeholder sprite
-		frame.player = [player.global_position, player.global_rotation, not player.is_dead,
-			body.is_visible_in_tree(), body.texture, body.hframes, body.vframes, body.frame]
+	var frame := {"t": life.time}
+	var centre := Vector2.INF
+	if player and is_instance_valid(player):
+		centre = player.global_position
+		frame.player = _pose_of(player, player.look, player.sprite) + [not player.is_dead]
 	if pot:
-		if not pot.splashed.is_connected(_on_splashed):
-			pot.splashed.connect(_on_splashed)
 		frame.pot = [pot.global_position, pot.global_rotation, pot.scale.x, pot.pot_state,
-			GameManager.harm_level()]
-		if pickup_time < 0.0 and pot.pot_state == Honeypot.PotState.CARRIED:
-			pickup_time = time
+			GameManager.harm_level(), pot.is_raised]
+		if life.pickup_time < 0.0 and pot.pot_state == Honeypot.PotState.CARRIED:
+			life.pickup_time = life.time
+		if GameManager.pot_wall_hits > _wall_hits:
+			_wall_hits = GameManager.pot_wall_hits
+			_event({"type": "wall", "pos": pot.global_position, "harm": GameManager.harm_level()})
 
-	var states: Array = []
-	for enemy in enemies:
-		if is_instance_valid(enemy) and enemy.current_state != Enemy.State.DEAD:
-			var body := _body_of(enemy)
-			states.append([enemy.global_position, enemy.global_rotation, body.frame if body else 0])
-		else:
-			states.append(null)
-	frame.enemies = states
+	var actors := {}
+	for group in ["enemies", Patient.GROUP]:
+		for node in tree.get_nodes_in_group(group):
+			var who := node as CharacterBody2D
+			if who == null or _dead(who):
+				continue
+			var index := _register(who)
+			var health: int = who.get("health")
+			if health < _health.get(index, health):
+				_event({"type": "hit", "actor": index, "pos": who.global_position, "dir": _hit_dir(who)})
+			_health[index] = health
+			if who is Patient:
+				_state[index] = (who as Patient).state
+			if centre != Vector2.INF and who.global_position.distance_to(centre) > NEAR:
+				continue
+			var look := who.get_node_or_null("Look") as CharacterLook
+			var pose := _pose_of(who, look, who.get_node_or_null("Sprite2D") as Sprite2D)
+			pose.append(_state.get(index, 0))
+			actors[index] = pose
+	frame.actors = actors
 
 	var bullets: Array = []
 	for node in tree.get_nodes_in_group("bullets"):
 		var bullet := node as Bullet
-		bullets.append([bullet.global_position, bullet.direction])
+		if bullet:
+			bullets.append([bullet.global_position, bullet.direction])
 	frame.bullets = bullets
-	frames.append(frame)
+	life.frames.append(frame)
 
 
-func _register_new_enemies() -> void:
-	for node in get_tree().get_nodes_in_group("enemies"):
-		var enemy := node as Enemy
-		if _index_of.has(enemy):
-			continue
-		_index_of[enemy] = enemies.size()
-		enemies.append(enemy)
-		var body := _body_of(enemy)
-		enemy_looks.append({"texture": body.texture if body else null,
-			"scale": body.global_scale if body else Vector2.ONE,
-			"hframes": body.hframes if body else 1, "vframes": body.vframes if body else 1})
-
-
-## The sprite that draws the enemy: its look's body (CharacterLook), or the old Sprite2D.
-func _body_of(enemy: Enemy) -> Sprite2D:
-	var look := enemy.get_node_or_null("Look") as CharacterLook
+## [pos, rot, body texture, hframes, vframes, frame, legs texture or null, legs frame, legs rot,
+## visible] of a character as drawn now.
+func _pose_of(who: Node2D, look: CharacterLook, fallback: Sprite2D) -> Array:
+	var body: Sprite2D = fallback
 	if look and look.body:
-		return look.body
-	return enemy.get_node_or_null("Sprite2D") as Sprite2D
+		body = look.body
+		if look.attack and look.attack.visible:
+			body = look.attack
+	if body == null:
+		return [who.global_position, who.global_rotation, null, 1, 1, 0, null, 0, 0.0, false]
+	var legs: Sprite2D = look.legs if look and look.legs and look.legs.visible else null
+	return [body.global_position, body.global_rotation, body.texture, body.hframes, body.vframes,
+		body.frame, legs.texture if legs else null, legs.frame if legs else 0,
+		legs.global_rotation if legs else 0.0, who.is_visible_in_tree()]
+
+
+func _dead(who: Node) -> bool:
+	if who is Enemy:
+		return (who as Enemy).current_state == Enemy.State.DEAD
+	if who is Patient:
+		return (who as Patient).state == Patient.State.DEAD
+	return false
+
+
+func _register(who: Node2D) -> int:
+	var id := who.get_instance_id()
+	if _index_of.has(id):
+		return _index_of[id]
+	var index := life.actors.size()
+	_index_of[id] = index
+	_nodes.append(who)
+	var look := who.get_node_or_null("Look") as CharacterLook
+	var body_sheet: Texture2D = look.body_sheet if look else null
+	var real := CharacterLook.to_real(body_sheet)
+	var type := "patient" if who is Patient else "enemy"
+	if real and not real.resource_path.is_empty():
+		type = real.resource_path.get_file().get_basename()
+	life.actors.append({"kind": "patient" if who is Patient else "enemy", "type": type,
+		"dead": look.dead_sheet if look else null})
+	_health[index] = who.get("health")
+	return index
+
+
+func _hit_dir(who: Node) -> Vector2:
+	var blood := BloodSystem.find(self)
+	var dir := blood.last_hit_direction(who) if blood else Vector2.ZERO
+	var player := get_tree().get_first_node_in_group("player") as Node2D
+	if dir == Vector2.ZERO and player and who is Node2D:
+		dir = player.global_position.direction_to((who as Node2D).global_position)
+	return dir.normalized()
+
+
+# --- what happened ----------------------------------------------------------------------------
+
+func _watch_pot(pot: Honeypot) -> void:
+	if pot == null or pot == _pot:
+		return
+	_pot = pot
+	pot.thrown.connect(func() -> void:
+		_event({"type": "throw", "pos": pot.global_position, "dir": pot.velocity.normalized(),
+			"harm": GameManager.harm_level()}))
+	pot.blocked.connect(func() -> void:
+		_event({"type": "block", "pos": pot.global_position, "harm": GameManager.harm_level()}))
+	pot.splashed.connect(_on_splashed)
+
+
+func _kill(who: Node2D, dir: Vector2, extra: Dictionary) -> void:
+	if not recording:
+		return
+	var index := _register(who)
+	var actor: Dictionary = life.actors[index]
+	var by_pot := _pot != null and is_instance_valid(_pot) and _pot.pot_state == Honeypot.PotState.FLYING \
+		and _pot.global_position.distance_to(who.global_position) < 40.0
+	var data := {"type": "kill", "actor": index, "kind": actor.kind, "victim": actor.type,
+		"pos": who.global_position, "dir": dir, "by_pot": by_pot}
+	data.merge(extra)
+	_event(data)
+	var death := {"t": life.time, "pos": who.global_position, "dir": dir}
+	life.deaths[index] = death
+	# it flies back a little before its body is left: the body lies where it ends up
+	who.tree_exiting.connect(func() -> void: death.pos = who.global_position, CONNECT_ONE_SHOT)
 
 
 func _on_enemy_died(enemy: Enemy) -> void:
-	if not recording:
-		return
-	_register_new_enemies()
-	kills.append({"t": time, "pos": enemy.global_position, "by_pot": false})
-	if _index_of.has(enemy):
-		deaths[_index_of[enemy]] = {"t": time, "pos": enemy.global_position, "rot": enemy.global_rotation}
+	_kill(enemy, _hit_dir(enemy), {})
+
+
+func _on_patient_died(patient: Node2D) -> void:
+	# Patient.die turned it to lie along the shot: it faces back the way the shot came
+	var dir := -Vector2.from_angle(patient.global_rotation)
+	var index := _register(patient)
+	_kill(patient, dir, {"state": _state.get(index, Patient.State.CALM)})
 
 
 func _on_splashed(position: Vector2, killed: int) -> void:
-	splashes.append({"t": time, "pos": position, "count": killed})
-	# The pot kills its enemies just before it sends this signal, in the same frame.
-	for kill in kills:
-		if kill.t == time:
-			kill.by_pot = true
+	if not recording:
+		return
+	_event({"type": "splash", "pos": position, "count": killed, "harm": GameManager.harm_level()})
+	for event in life.events:
+		if event.type == "kill" and event.t == life.time:
+			event.by_pot = true
 
 
-## The moments worth replaying as [start, end] times, in the order they happened.
-## Kills close together make one moment; moments with more kills (and pot kills) win.
-## With no kills at all (nobody died), the moment the player picked up the pot.
-## If the player escaped, the last moment is always him walking out through the door.
-func best_moments() -> Array[Vector2]:
-	var groups: Array[Array] = []
-	for kill in kills:
-		if groups.is_empty() or kill.t - groups[-1][-1].t > COMBO_GAP:
-			groups.append([kill])
-		else:
-			groups[-1].append(kill)
-
-	var scored: Array = []
-	for group in groups:
-		var score := float(group.size() * group.size())
-		for kill in group:
-			if kill.by_pot:
-				score += 0.5
-		scored.append({"score": score, "start": group[0].t - LEAD_IN, "end": group[-1].t + FOLLOW_THROUGH})
-	scored.sort_custom(func(a, b) -> bool: return a.score > b.score)
-
-	var escaped := escape_time >= 0.0
-	var moments: Array[Vector2] = []
-	for entry in scored.slice(0, MAX_MOMENTS - 1 if escaped else MAX_MOMENTS):
-		moments.append(Vector2(maxf(0.0, entry.start), minf(time, entry.end)))
-	if moments.is_empty() and pickup_time >= 0.0:
-		moments.append(Vector2(maxf(0.0, pickup_time - 1.0), minf(time, pickup_time + 2.0)))
-	if escaped:
-		# Runs to the end of the recording: through the door and gone.
-		moments.append(Vector2(maxf(0.0, escape_time - ESCAPE_LEAD_IN), time))
-	moments.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
-	# Clips that overlap play as one.
-	var merged: Array[Vector2] = []
-	for moment in moments:
-		if not merged.is_empty() and moment.x <= merged[-1].y:
-			merged[-1].y = maxf(merged[-1].y, moment.y)
-		else:
-			merged.append(moment)
-	return merged
+## Gore.punch_body calls this: a punch on a body on the floor.
+static func note_punch(body: Node2D, direction: Vector2) -> void:
+	if current == null or not current.recording or body == null:
+		return
+	var l: Life = current.life
+	var best := -1
+	var best_distance := 28.0
+	for index in l.deaths:
+		var d: float = (l.deaths[index].pos as Vector2).distance_to(body.global_position)
+		if d < best_distance:
+			best = index
+			best_distance = d
+	var kind := "enemy"
+	if best >= 0:
+		kind = l.actors[best].kind
+	else:
+		var sheet = body.get_meta(CharacterLook.SHEET_META, null)
+		if sheet is Texture2D and (sheet as Texture2D).resource_path.contains("patients"):
+			kind = "patient"
+	current._event({"type": "punch", "actor": best, "kind": kind, "pos": body.global_position,
+		"dir": direction.normalized(), "count": Gore.punches(body)})
 
 
-## The recorded frame at or just before time t (index), for the replay to interpolate from.
-func frame_index_at(t: float) -> int:
+# --- the moments ------------------------------------------------------------------------------
+
+## How bad one event is.
+static func score_of(event: Dictionary) -> float:
+	match event.type:
+		"kill":
+			var s: float = SCORE.patient if event.kind == "patient" else SCORE.enemy
+			if event.get("state", -1) == Patient.State.HIDING:
+				s += SCORE.hiding
+			if String(event.get("victim", "")).begins_with("doctor"):
+				s += SCORE.unarmed
+			if event.get("by_pot", false):
+				s += SCORE.by_pot
+			return s
+		"punch":
+			return SCORE.punch + (2.0 if event.kind == "patient" else 0.0)
+		"throw":
+			return SCORE.throw
+		"block":
+			return SCORE.block
+		"wall":
+			return SCORE.wall
+		"splash":
+			return SCORE.splash + 2.0 * event.count
+	return 0.0
+
+
+## The moments to replay, in the order they happened (life by life), each a Dictionary:
+## {life, start, end, score, key (the worst event in it), caption, worst (the worst moment of all:
+## it plays in slow motion), escape}. The worst things he did are picked first; the escape is
+## always last. Without anything bad (the secret ending), the pickup and the escape.
+static func best_moments() -> Array:
+	var clusters: Array = []
+	for l in lives:
+		var group: Array = []
+		for event in (l as Life).events:
+			if not (l as Life).is_canon(event.t) or score_of(event) <= 0.0:
+				continue
+			if not group.is_empty() and event.t - group[-1].t > COMBO_GAP:
+				clusters.append(_moment_of(l, group))
+				group = []
+			group.append(event)
+		if not group.is_empty():
+			clusters.append(_moment_of(l, group))
+	clusters.sort_custom(func(a, b) -> bool: return a.score > b.score)
+	var chosen: Array = clusters.slice(0, MAX_MOMENTS)
+	if not chosen.is_empty():
+		chosen[0].worst = true
+	var last: Life = lives[-1] if not lives.is_empty() else null
+	if chosen.is_empty() and last and last.pickup_time >= 0.0:
+		chosen.append({"life": last, "start": maxf(0.0, last.pickup_time - 1.0),
+			"end": minf(last.time, last.pickup_time + 2.5), "score": 0.0, "key": {},
+			"caption": "He picked her up.", "worst": false, "escape": false})
+	chosen.sort_custom(func(a, b) -> bool:
+		return a.start < b.start if a.life == b.life else (a.life as Life).index < (b.life as Life).index)
+	if last and last.escape_time >= 0.0:
+		chosen.append({"life": last, "start": maxf(0.0, last.escape_time - ESCAPE_LEAD_IN),
+			"end": last.time + 0.4, "score": 0.0, "key": {}, "first": last.escape_time,
+			"last": last.escape_time, "caption": "He walked out with her.", "worst": false,
+			"escape": true})
+	# Clips that overlap are cut where one ends and the next begins (halfway between their
+	# events): they play straight on, one after the other (`follows`: no cut to black).
+	var out: Array = []
+	for moment in chosen:
+		moment.follows = false
+		if not out.is_empty() and out[-1].life == moment.life and moment.start < out[-1].end:
+			var before: Dictionary = out[-1]
+			var cut := clampf((before.get("last", before.end) + moment.get("first", moment.start)) * 0.5,
+				before.start + 0.5, moment.end - 0.5)
+			before.end = cut
+			moment.start = cut
+			moment.follows = true
+		out.append(moment)
+	return out
+
+
+static func _moment_of(l: Life, group: Array) -> Dictionary:
+	var score := 0.0
+	var kills := 0
+	var key: Dictionary = group[0]
+	for event in group:
+		var s := score_of(event)
+		score += s
+		if s > score_of(key):
+			key = event
+		if event.type == "kill":
+			kills += 1
+	if kills > 1:
+		score += 3.0 * (kills - 1) * (kills - 1)
+	var start: float = maxf(0.0, group[0].t - LEAD_IN)
+	var end: float = minf(l.time, group[-1].t + FOLLOW_THROUGH)
+	if end - start > MAX_LENGTH:
+		start = maxf(0.0, key.t - LEAD_IN - 1.0)
+		end = minf(l.time, start + MAX_LENGTH)
+	return {"life": l, "start": start, "end": end, "score": score, "key": key,
+		"first": group[0].t, "last": group[-1].t,
+		"caption": caption_of(key, kills, group), "worst": false, "escape": false}
+
+
+## A few cold words for what happened.
+static func caption_of(key: Dictionary, kills: int, group: Array) -> String:
+	var punches := 0
+	var throws := 0
+	for event in group:
+		punches += 1 if event.type == "punch" else 0
+		throws += 1 if event.type == "throw" else 0
+	match key.get("type", ""):
+		"kill":
+			var who := _who(key.get("victim", ""), key.kind)
+			if key.kind == "patient":
+				var line := "She never saw him coming."
+				match key.get("state", -1):
+					Patient.State.HIDING:
+						line = "She was hiding."
+					Patient.State.PANIC:
+						line = "She was running away."
+				return "%s\n%s" % [who, line]
+			if kills > 1:
+				return "%d people.\n%s" % [kills, "He threw the baby at them." if key.get("by_pot", false) else "In seconds."]
+			if key.get("by_pot", false):
+				return "%s\nHe threw the baby at him." % who
+			if String(key.get("victim", "")).begins_with("doctor"):
+				return "A doctor.\nHe was unarmed."
+			return who
+		"punch":
+			if key.kind == "patient":
+				return "She was already dead.\nHe kept hitting her."
+			return "He was already dead.\nHe kept hitting him."
+		"throw":
+			return "He threw the baby." if throws < 2 else "He threw the baby. Again."
+		"block":
+			return "He held the baby up\nas a shield."
+		"wall":
+			return "The baby hit the wall."
+		"splash":
+			return "He threw the baby at them."
+	return ""
+
+
+## Who someone really was, from their real-world drawing.
+static func _who(type: String, kind: String) -> String:
+	if kind == "patient" or type.begins_with("woman"):
+		return "A mother."
+	# the real drawing's file name: police, swat, sniper, doctor_walk...
+	if type.begins_with("police"):
+		return "A police officer."
+	if type.begins_with("swat"):
+		return "A SWAT officer."
+	if type.begins_with("sniper"):
+		return "A police marksman."
+	if type.begins_with("doctor"):
+		return "A doctor."
+	return "A person."
+
+
+## What someone really was, in a word (the tags on the bodies).
+static func tag_of(type: String, kind: String) -> String:
+	return _who(type, kind).trim_prefix("A ").trim_suffix(".").to_lower()
+
+
+## The recorded frame of a life at or just before time t (index).
+static func frame_index_at(l: Life, t: float) -> int:
 	var low := 0
-	var high := frames.size() - 1
+	var high := l.frames.size() - 1
 	while low < high:
 		var mid := (low + high + 1) / 2
-		if frames[mid].t <= t:
+		if l.frames[mid].t <= t:
 			low = mid
 		else:
 			high = mid - 1
