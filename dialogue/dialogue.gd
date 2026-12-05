@@ -225,14 +225,18 @@ func _set_focus(side: String) -> void:
 	_apply_focus()
 
 func _apply_focus() -> void:
-	# Focused side: slightly larger, nudged toward the center. The other side
-	# is unfocused. Pivot is bottom-center, so scaling keeps feet planted.
+	# Focused side: slightly larger, nudged toward the center, full color.
+	# The other side is unfocused: normal size/position, slightly darkened.
+	# Pivot is bottom-center, so scaling keeps feet planted.
+	const DARKEN := 0.55
 	var lt := create_tween().set_parallel()
 	lt.tween_property(left_person, "scale", Vector2.ONE * (FOCUS_SCALE if _focus == "L" else 1.0), 0.25)
 	lt.tween_property(left_person, "position:x", _left_home.x + (FOCUS_SHIFT if _focus == "L" else 0.0), 0.25)
+	lt.tween_property(left_person, "modulate", Color.WHITE if (_focus == "" or _focus == "L") else Color(DARKEN, DARKEN, DARKEN), 0.25)
 	var rt := create_tween().set_parallel()
 	rt.tween_property(right_person, "scale", Vector2.ONE * (FOCUS_SCALE if _focus == "R" else 1.0), 0.25)
 	rt.tween_property(right_person, "position:x", _right_home.x - (FOCUS_SHIFT if _focus == "R" else 0.0), 0.25)
+	rt.tween_property(right_person, "modulate", Color.WHITE if (_focus == "" or _focus == "R") else Color(DARKEN, DARKEN, DARKEN), 0.25)
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouseButton \
