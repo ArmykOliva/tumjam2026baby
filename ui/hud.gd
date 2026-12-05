@@ -43,8 +43,6 @@ func _input_state() -> String:
 func _message(player: PlayerController, pot: Honeypot, chasers: Array[Node]) -> String:
 	if player.is_dead:
 		return "Captured" if player.death_reason == "captured" else "You died"
-	if pot and pot.is_warning():
-		return "They're closing in. Throw or lower the pot!"
 	if _chasers_at_start > 0 and chasers.is_empty():
 		return "Room cleared. Take the pot to the exit" if player.carried_pot else "Room cleared. Get the pot to the exit"
 	if pot and pot.pot_state == Honeypot.PotState.GROUND and pot.throws == 0 and player.carried_pot == null:

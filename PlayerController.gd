@@ -7,6 +7,8 @@ signal dashed
 
 ## What a punch can hit: walls and breakables (layer 1) and Chasers (layer 4).
 const MELEE_MASK := 1 | 8
+## Chaser bodies and the Shield Chaser's shield (layer 4).
+const ENEMY_MASK := 8
 
 @export var move_speed: float = 300.0
 @export var max_hp: int = 3
@@ -30,6 +32,7 @@ const MELEE_MASK := 1 | 8
 
 @onready var pistol: Pistol = $Pistol
 @onready var sprite: Sprite2D = $Sprite2D
+@onready var body_shape: CollisionShape2D = $CollisionShape2D
 
 var hp: int
 var is_dead: bool = false
@@ -146,6 +149,19 @@ func punch() -> void:
 	for target in Melee.swing(get_world_2d(), global_position, rotation, melee_reach, arc,
 			MELEE_MASK, [get_rid()]):
 		target.take_damage(melee_damage)
+
+
+## True if a living Chaser or a shield is touching the player (within `margin` pixels).
+## Dead Chasers don't count: they lose their collision layer.
+func is_touching_enemy(margin: float = 2.0) -> bool:
+	var circle := CircleShape2D.new()
+	circle.radius = (body_shape.shape as CircleShape2D).radius * global_scale.x + margin
+	var query := PhysicsShapeQueryParameters2D.new()
+	query.shape = circle
+	query.transform = Transform2D(0.0, global_position)
+	query.collision_mask = ENEMY_MASK
+	query.exclude = [get_rid()]
+	return not get_world_2d().direct_space_state.intersect_shape(query, 1).is_empty()
 
 
 ## Called by bullets (and later melee) that hit the player.

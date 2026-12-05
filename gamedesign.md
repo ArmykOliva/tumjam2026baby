@@ -59,7 +59,7 @@ The player enters a monochrome hospital. At first, the security guards and polic
 | **Revolver shot/Melee** | 1 damage |
 | **Enemy HP** | Shield Chaser: 4 HP shield, 2 HP unit itself<br>Rifle Chaser: 3 HP<br>Sniper Chaser: 2 HP |
 | **Honeypot Throw** | Kills every Chaser in AoE in one hit |
-| **Honeypot Hold** | Chasers hold fire and surround the player. Their ring shrinks from 64 px to nothing over 5 s. The first Chaser to touch him captures him: game over |
+| **Honeypot Hold** | Chasers hold fire and come at the player right away, from all sides. If any of them touches him (a Shield Chaser's shield counts), he's captured: game over. No time limit |
 | **Dash** | 0.25s dash at 3x base movement speed.<br>0.3s invulnerability |
 | **Damage Recovery** | 0.4s recovery after taking damage |
 

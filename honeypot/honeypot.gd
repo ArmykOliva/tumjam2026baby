@@ -2,9 +2,9 @@ class_name Honeypot
 extends Node2D
 ## The honeypot (design doc, Special weapon). Lies on the floor until the player walks over it,
 ## then the player carries it.
-##   - Hold RMB (or Shift, for touchpads): raise it. Chasers stop shooting, surround the player and
-##     close in. The first one to touch the player captures him (game over). A warning shows once
-##     one is within warn_distance.
+##   - Hold RMB (or Shift, for touchpads): raise it. Chasers stop shooting and come at the player
+##     right away, spreading around him. If any of them touches him (a Shield Chaser's shield
+##     counts), he's captured: game over.
 ##   - LMB while raised: throw it at the cursor. It kills every Chaser in the splash and loses
 ##     1 HP. Then it lies where it landed until the player picks it up again.
 ##   - Release RMB / Shift: lower it without throwing.
@@ -17,21 +17,16 @@ signal captured
 
 enum PotState { GROUND, CARRIED, FLYING }
 
+## While the pot is raised, each Chaser heads for a point this much closer to the player than
+## it is now, on its own side of him, so they come straight in from all sides.
+const APPROACH_STEP := 40.0
+
 @export var max_hp: int = 10
 @export var throw_range: float = 220.0
 @export var throw_speed: float = 450.0
 @export var splash_radius: float = 48.0
 @export var magnet_radius: float = 28.0
 @export var magnet_speed: float = 160.0
-## While the pot is raised, the Chasers' ring starts this far from the player...
-@export var surround_radius: float = 64.0
-## ...and shrinks to nothing over this many seconds, so they close in.
-@export var close_in_time: float = 5.0
-## A Chaser this close (centre to centre) touches the player: captured.
-## Bodies stop at about 14 px apart (two 7 px radii), so keep it above that.
-@export var touch_distance: float = 18.0
-## The warning shows once a Chaser is this close.
-@export var warn_distance: float = 40.0
 @export var pot_texture: Texture2D
 @export var real_texture: Texture2D
 
@@ -39,7 +34,6 @@ var hp: int
 var pot_state: PotState = PotState.GROUND
 var carrier: PlayerController
 var is_raised: bool = false
-var hold_time: float = 0.0
 var was_raised_once: bool = false
 var throws: int = 0
 
@@ -103,8 +97,7 @@ func _follow_carrier(delta: float) -> void:
 	if is_raised:
 		global_position = carrier.global_position + Vector2(12, 0).rotated(carrier.rotation)
 		scale = Vector2.ONE * 1.25
-		hold_time += delta
-		if nearest_chaser_distance() <= touch_distance and _capture():
+		if carrier.is_touching_enemy() and _capture():
 			return
 	else:
 		global_position = carrier.global_position + Vector2(-4, 8).rotated(carrier.rotation)
@@ -117,28 +110,9 @@ func set_raised(raised: bool) -> void:
 	if pot_state != PotState.CARRIED or raised == is_raised:
 		return
 	is_raised = raised
-	hold_time = 0.0
 	if raised:
 		was_raised_once = true
 	_set_targets([])
-
-
-## How far from the player the Chasers' ring is now. Shrinks while the pot stays raised.
-func ring_radius() -> float:
-	return surround_radius * clampf(1.0 - hold_time / close_in_time, 0.0, 1.0)
-
-
-## Distance from the player to the closest Chaser, or INF.
-func nearest_chaser_distance() -> float:
-	var center := carrier.global_position if is_instance_valid(carrier) else global_position
-	var nearest := INF
-	for chaser in _alive_chasers():
-		nearest = minf(nearest, chaser.global_position.distance_to(center))
-	return nearest
-
-
-func is_warning() -> bool:
-	return is_raised and nearest_chaser_distance() <= warn_distance
 
 
 ## Where the pot would land if thrown at the target now.
@@ -174,7 +148,6 @@ func throw_to(target: Vector2) -> void:
 	carrier.carried_pot = null
 	carrier = null
 	is_raised = false
-	hold_time = 0.0
 	pot_state = PotState.FLYING
 	thrown.emit()
 
@@ -224,9 +197,9 @@ func _alive_chasers() -> Array[Chaser]:
 	return list
 
 
-## The spot a Chaser should take while the pot is raised: evenly around the player,
-## in the order they already stand, so their paths don't cross. If the level has an exit,
-## one spot is always on the way to it, so the ring blocks the escape route.
+## Where a Chaser should head while the pot is raised: toward the player, spreading out evenly
+## around him in the order they already stand, so their paths don't cross. If the level has an
+## exit, one of them always comes from the exit side, blocking the escape route.
 func surround_point(chaser: Chaser) -> Vector2:
 	var center := carrier.global_position if is_instance_valid(carrier) else global_position
 	var chasers := _alive_chasers()
@@ -242,9 +215,11 @@ func surround_point(chaser: Chaser) -> Vector2:
 		return chaser.global_position
 	var angle := start + TAU * index / count
 	# Walk around the ring toward the spot instead of straight through the player.
-	var now := (chaser.global_position - center).angle()
+	var offset := chaser.global_position - center
+	var now := offset.angle()
 	var step := now + clampf(angle_difference(now, angle), -0.7, 0.7)
-	return center + Vector2.from_angle(step) * ring_radius()
+	# Always a bit closer than it is now, so it keeps coming in while it moves round to its side.
+	return center + Vector2.from_angle(step) * maxf(0.0, offset.length() - APPROACH_STEP)
 
 
 # --- Visuals ---------------------------------------------------------------
@@ -275,14 +250,6 @@ func _draw() -> void:
 		draw_circle(land, r, Color(honey, 0.12))
 		draw_arc(land, r, 0.0, TAU, 48, Color(honey, 0.8), 1.0 / scale.x)
 		draw_line(Vector2.ZERO, land, Color(honey, 0.25), 1.0 / scale.x)
-		# The ring the Chasers are closing in on: faint, then blinking red once one is close.
-		if not _alive_chasers().is_empty():
-			var alpha := 0.3
-			if is_warning():
-				alpha = 0.95 if int(hold_time * 8.0) % 2 == 0 else 0.5
-			var player_local := to_local(carrier.global_position)
-			draw_arc(player_local, maxf(ring_radius(), touch_distance) / scale.x, 0.0, TAU, 48,
-				Color(1, 0.2, 0.2, alpha), 1.5 / scale.x)
 	# Splash ring after landing.
 	if _splash_left > 0.0:
 		var t := 1.0 - _splash_left / 0.4
