@@ -8,6 +8,9 @@ var damage: int = 1
 var direction: Vector2 = Vector2.RIGHT
 
 var has_hit: bool = false
+## An enemy's bullet whizzes once as it passes close to the player (audio/sfx bullet_whiz).
+const WHIZ_DISTANCE := 26.0
+var _whizzed: bool = false
 
 
 func _ready() -> void:
@@ -33,7 +36,22 @@ func _physics_process(delta: float) -> void:
 		_on_body_entered(hit.collider as Node2D)
 		return
 
+	_whiz(motion)
 	global_position += motion
+
+
+## An enemy's bullet passing close by the player: a whiz (once).
+func _whiz(motion: Vector2) -> void:
+	if _whizzed or not get_collision_layer_value(6):
+		return
+	var player := get_tree().get_first_node_in_group("player") as Node2D
+	if player == null:
+		return
+	var closest := Geometry2D.get_closest_point_to_segment(player.global_position, global_position,
+		global_position + motion)
+	if closest.distance_to(player.global_position) < WHIZ_DISTANCE:
+		_whizzed = true
+		Sfx.play("bullet_whiz", closest)
 
 
 func _on_body_entered(body: Node2D) -> void:
@@ -45,6 +63,8 @@ func _on_body_entered(body: Node2D) -> void:
 	var blood := BloodSystem.find(self)
 	if blood:
 		blood.hit(body, global_position, direction, damage)
+		if blood.bleeds(body):
+			Sfx.play("bullet_flesh", global_position)
 
 	# sparks and dust on walls and furniture (Scripts/gun_fx.gd)
 	GunFx.impact(self, global_position, direction, body)

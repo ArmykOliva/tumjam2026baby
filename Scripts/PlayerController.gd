@@ -143,6 +143,9 @@ var _strike_age: float = -1.0
 ## The strike's sheet, picked when it starts; and whether its blow has landed yet.
 var _strike_sheet: Texture2D
 var _strike_landed: bool = false
+## Soft footsteps while he walks: seconds until the next one (audio/sfx footstep).
+const STEP_TIME := 0.27
+var _step_wait: float = 0.0
 
 
 func _ready() -> void:
@@ -183,6 +186,7 @@ func _physics_process(delta: float) -> void:
 	handle_rotation()
 	update_camera_tilt(delta)
 	move_and_slide()
+	_footsteps(delta)
 	handle_door_collisions(velocity, delta)
 	handle_pot(delta)
 	handle_attack()
@@ -226,6 +230,7 @@ func handle_dash(delta: float) -> void:
 		dash_cooldown_left = dash_cooldown
 		invulnerable_left = dash_invulnerable_time
 		_trail_wait = 0.0
+		Sfx.play("dash")
 
 	if dash_left > 0.0:
 		dash_left -= delta
@@ -242,6 +247,17 @@ func handle_dash(delta: float) -> void:
 
 func is_dashing() -> bool:
 	return dash_left > 0.0
+
+
+## A quiet step every STEP_TIME while he walks (not while dashing: the dash has its whoosh).
+func _footsteps(delta: float) -> void:
+	if is_dashing() or get_real_velocity().length() < move_speed * 0.3:
+		_step_wait = minf(_step_wait, STEP_TIME * 0.3)  # the first step comes soon after starting
+		return
+	_step_wait -= delta
+	if _step_wait <= 0.0:
+		_step_wait = STEP_TIME
+		Sfx.play("footstep", global_position)
 
 
 ## A shove, e.g. the shotgun's recoil (GunFx calls it). Dies away by itself.
@@ -377,6 +393,8 @@ func _equip(new_gun: Pistol, force: bool = false) -> void:
 		gun.reload()
 	if look and is_inside_tree():
 		look.kick(-1.5)  # brought up: a little jolt forward
+	if not force and is_inside_tree():
+		Sfx.play("weapon_switch")
 	update_sprites(0.0)
 	gun_changed.emit(gun)
 
@@ -398,8 +416,10 @@ func handle_attack() -> void:
 		return
 
 	var trigger := Input.is_action_pressed("Shoot") if gun.automatic else Input.is_action_just_pressed("Shoot")
-	if trigger:
-		gun.shoot()
+	var fired := trigger and gun.shoot()
+	# a click on an empty (reloading) gun
+	if not fired and Input.is_action_just_pressed("Shoot") and (gun.is_reloading or gun.ammo <= 0):
+		Sfx.play("dry_fire")
 
 	# Empty: it reloads by itself (whatever emptied it, or stopped the last reload).
 	if gun.ammo <= 0 and not gun.is_reloading:
@@ -470,6 +490,7 @@ func punch() -> void:
 	_strike_sheet = _strike_sheet_for()
 	_strike_age = 0.0
 	_strike_landed = false
+	Sfx.play("swing")
 	if look:
 		look.kick(1.5)  # the wind-up: the body draws back a little
 	update_sprites(0.0)
@@ -572,6 +593,12 @@ func land_strike() -> void:
 	var body := Gore.body_in_reach(self, global_position, rotation, melee_reach + Gore.BODY_RADIUS, arc)
 	if body:
 		Gore.punch_body(body, facing)
+	elif targets.is_empty():
+		# a bare wall right in front (walls have no take_damage, so Melee.swing skips them): a knock
+		var wall := get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(
+			global_position, global_position + facing * melee_reach, 1, [get_rid()]))
+		if not wall.is_empty():
+			Sfx.play("melee_wall", wall.position)
 	_strike_smear(not targets.is_empty() or body != null)
 
 
@@ -593,6 +620,8 @@ func take_damage(damage: int) -> void:
 
 	if health <= 0:
 		die()
+	else:
+		Sfx.play("player_hurt")
 
 
 ## True if an enemy or a shield is touching the player (within `margin` pixels).
@@ -625,6 +654,7 @@ func die(reason: String = "shot") -> void:
 		return  # shot and caught in the same frame: one death, one body
 	is_dead = true
 	velocity = Vector2.ZERO
+	Sfx.play("player_death")
 
 	print("Player died!")
 	_leave_body()

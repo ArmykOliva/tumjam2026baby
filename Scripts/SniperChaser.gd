@@ -23,6 +23,8 @@ var cover: Vector2
 ## Where it is walking to get a clear long shot, or INF while it has none picked.
 var firing_spot: Vector2 = Vector2.INF
 var _spot_age: float = 0.0
+## The aim tone: a beep while the laser shows, faster in the last 0.3 s (audio/sfx sniper_aim).
+var _beep_left: float = 0.0
 
 @onready var laser: Line2D = $Laser
 
@@ -170,7 +172,13 @@ func _update_laser() -> void:
 	if not hit.is_empty():
 		to = hit.position
 	laser.points = PackedVector2Array([to_local(from), to_local(to)])
+	if not laser.visible:
+		_beep_left = 0.0
 	laser.visible = true
+	_beep_left -= get_physics_process_delta_time()
+	if _beep_left <= 0.0:
+		_beep_left = 0.1 if timer < 0.3 else 0.24
+		Sfx.play("sniper_aim", global_position, 0.0, 1.0 if timer >= 0.3 else 1.19)
 	# Blink in the last 0.3 s: the shot is coming.
 	laser.modulate.a = 0.35 if timer < 0.3 and int(timer * 20.0) % 2 == 0 else 1.0
 

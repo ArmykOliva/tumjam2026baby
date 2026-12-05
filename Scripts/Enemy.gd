@@ -257,6 +257,7 @@ func notice(at: Vector2, quick: bool = false) -> void:
 	_clear_cover()
 	if mark:
 		mark.pop("!", notice_left + 0.35)
+	Sfx.play("notice", global_position)
 
 
 ## Straight to the hunt, knowing where he is (an enemy door's reinforcements).

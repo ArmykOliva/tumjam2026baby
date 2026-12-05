@@ -220,6 +220,7 @@ func _pick_up(player: PlayerController) -> void:
 	carrier = player
 	player.carried_pot = self
 	pot_state = PotState.CARRIED
+	Sfx.play("pot_pickup")
 	z_index = 1
 
 
@@ -243,6 +244,7 @@ func set_raised(raised: bool) -> void:
 	is_raised = raised
 	if raised:
 		was_raised_once = true
+		Sfx.play("pot_pickup", null, -5.0, 0.85)  # heaved up as a shield: the pickup's lift, lower
 	else:
 		_closing_in.clear()
 	_update_shield()
@@ -262,6 +264,7 @@ func block_shot() -> void:
 		return
 	hp -= block_cost
 	_flash_left = BLOCK_FLASH_TIME
+	Sfx.play("pot_block", global_position)
 	_squash_hit(0.25)
 	var out := Vector2.from_angle(rotation)
 	var blood := BloodSystem.find(self)
@@ -341,6 +344,7 @@ func throw_to(target: Vector2) -> void:
 	z_index = 1
 	hp -= 1
 	throws += 1
+	Sfx.play("pot_throw", start)
 	thrown.emit()
 	_hit_point_blank(direction)
 
@@ -465,6 +469,8 @@ func _bounce(body: Object, point: Vector2, normal: Vector2) -> void:
 	var direction := velocity.normalized()
 	velocity = velocity.bounce(normal) * wall_bounce
 	_spin = -_spin * 0.7 + randf_range(-4.0, 4.0)
+	if into > 20.0:  # a clonk, softer the slower it hits (not the splash's first contact: that has its own)
+		Sfx.play("pot_bounce", point, clampf(linear_to_db(into / kill_speed), -18.0, 0.0))
 	_squash_hit(into / throw_speed)
 
 	if body is AnimatableBody2D and (body as Node).get_parent() is Door:
@@ -513,6 +519,7 @@ func _first_impact(direction: Vector2) -> void:
 ## The burst: kills every enemy within splash_radius. Once per throw.
 func _splash(at: Vector2, direction: Vector2) -> void:
 	_splashed = true
+	Sfx.play("pot_splash", at)
 	var killed := enemies_in_splash(at)
 	for enemy in killed:
 		enemy.take_damage(1000)  # the splash one-shots, shield or not

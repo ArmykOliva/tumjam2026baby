@@ -82,6 +82,7 @@ func handle_attack() -> void:
 ## The tell: a red flash and a lean back before the swing.
 func _start_windup() -> void:
 	windup_left = windup_time
+	Sfx.play("slap_windup", global_position)
 	look.modulate = Color(2.2, 0.7, 0.6)
 	look.kick(-3.0)
 	var tween := look.create_tween()
@@ -107,8 +108,11 @@ func _on_slap_landed() -> void:
 		return  # the pot is up: everyone holds back (Enemy.handle_surround)
 	var blood := BloodSystem.find(self)
 	var direction := Vector2.from_angle(global_rotation)
-	for target in Melee.swing(get_world_2d(), global_position, global_rotation, slap_reach,
-			deg_to_rad(slap_arc_degrees), SLAP_MASK, [get_rid()]):
+	var targets := Melee.swing(get_world_2d(), global_position, global_rotation, slap_reach,
+			deg_to_rad(slap_arc_degrees), SLAP_MASK, [get_rid()])
+	# the flipper connects with a slap, or whooshes through the air
+	Sfx.play("slap" if not targets.is_empty() else "swing", global_position)
+	for target in targets:
 		if blood and target is Node2D:
 			blood.hit(target, (target as Node2D).global_position, direction, slap_damage)
 		target.take_damage(slap_damage)

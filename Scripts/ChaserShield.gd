@@ -43,7 +43,9 @@ func _process(_delta: float) -> void:
 func take_damage(amount: int) -> void:
 	hp -= amount
 	_shake()
+	Sfx.play("shield_clang", global_position)
 	if hp <= 0:
+		Sfx.play("shield_break", global_position)
 		_shatter()
 		queue_free()
 
