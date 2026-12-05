@@ -29,6 +29,9 @@ const BOUNCE_AMOUNT := 4.0
 const POKE_AMOUNT := 6.0
 const MARGIN := 16.0
 const DECOR_LIFT := 16.0  # how far the top decoration floats above the bar
+const BAR_X_RATIO := 0.10  # the dialogue bar is shifted this far right (and narrowed)
+const PERSON_X_RATIO := 0.10  # persons stand this far in from their screen edge
+const ICON_SCALE := 2.0  # indicator icons (continue/start/go) drawn at this scale
 const FOCUS_SCALE := 1.15
 const FOCUS_SHIFT := 8.0  # px the focused sprite nudges toward the center
 const UNFOCUSED_DARKEN := 0.55  # unfocused sprites are darkened to this
@@ -261,37 +264,40 @@ func _layout() -> void:
 	if s == Vector2.ZERO:
 		s = get_viewport().get_visible_rect().size
 	var bar_h := s.y * BAR_HEIGHT_RATIO
-	bar.position = Vector2(0, s.y - bar_h)
-	bar.size = Vector2(s.x, bar_h)
+	bar.position = Vector2(s.x * BAR_X_RATIO, s.y - bar_h)
+	bar.size = Vector2(s.x * (1.0 - BAR_X_RATIO), bar_h)
+	var bw := bar.size.x  # bar-local width for children laid out below
 
-	# Character sprites stand behind the bar, feet on its top edge.
+	# Character sprites stand behind the bar, feet on its top edge, 10% in
+	# from their respective screen edges.
 	_layout_person("L")
 	_layout_person("R")
 
 	# Decoration along the top edge of the bar: decor centered, tiles on sides.
 	var decor_size := _tex_size(decor, decor.custom_minimum_size)
 	decor.size = decor_size
-	decor.position = Vector2((s.x - decor_size.x) / 2.0, -decor_size.y / 2.0 - DECOR_LIFT)
+	decor.position = Vector2((bw - decor_size.x) / 2.0, -decor_size.y / 2.0 - DECOR_LIFT)
 	var tile_size := _tex_size(tile_left, tile_left.custom_minimum_size)
 	tile_left.size = Vector2(decor.position.x, tile_size.y)
 	tile_left.position = Vector2(0, -tile_size.y / 2.0 - DECOR_LIFT)
-	tile_right.size = Vector2(s.x - decor.position.x - decor_size.x, tile_size.y)
+	tile_right.size = Vector2(bw - decor.position.x - decor_size.x, tile_size.y)
 	tile_right.position = Vector2(decor.position.x + decor_size.x, -tile_size.y / 2.0 - DECOR_LIFT)
 
 	# Name and text inside the bar.
 	name_label.position = Vector2(MARGIN, MARGIN * 0.5)
 	text_label.position = Vector2(MARGIN, MARGIN * 0.5 + name_label.size.y + 8.0)
 
-	# Indicators at the bottom right of the bar; go icon floats above start.
-	var ci := _tex_size(continue_icon, continue_icon.custom_minimum_size)
+	# Indicators at the bottom right of the bar, drawn at ICON_SCALE;
+	# go icon floats above start.
+	var ci := _tex_size(continue_icon, continue_icon.custom_minimum_size) * ICON_SCALE
 	continue_icon.size = ci
-	_continue_home = Vector2(s.x - ci.x - MARGIN, bar_h - ci.y - MARGIN * 0.5)
+	_continue_home = Vector2(bw - ci.x - MARGIN, bar_h - ci.y - MARGIN * 0.5)
 	continue_icon.position = _continue_home
-	var si := _tex_size(start_icon, start_icon.custom_minimum_size)
+	var si := _tex_size(start_icon, start_icon.custom_minimum_size) * ICON_SCALE
 	start_icon.size = si
-	_start_home = Vector2(s.x - si.x - MARGIN, bar_h - si.y - MARGIN * 0.5)
+	_start_home = Vector2(bw - si.x - MARGIN, bar_h - si.y - MARGIN * 0.5)
 	start_icon.position = _start_home
-	var gi := _tex_size(go_icon, go_icon.custom_minimum_size)
+	var gi := _tex_size(go_icon, go_icon.custom_minimum_size) * ICON_SCALE
 	go_icon.size = gi
 	_go_home = Vector2(_start_home.x, _start_home.y - gi.y - 4.0)
 	go_icon.position = _go_home
@@ -302,9 +308,9 @@ func _layout_person(side: String) -> void:
 	if s == Vector2.ZERO:
 		s = get_viewport().get_visible_rect().size
 	var bar_top := s.y - s.y * BAR_HEIGHT_RATIO
-	var home := Vector2(MARGIN, bar_top - spr.size.y) \
+	var home := Vector2(s.x * PERSON_X_RATIO, bar_top - spr.size.y) \
 		if side == "L" \
-		else Vector2(s.x - MARGIN - spr.size.x, bar_top - spr.size.y)
+		else Vector2(s.x * (1.0 - PERSON_X_RATIO) - spr.size.x, bar_top - spr.size.y)
 	if side == "L":
 		_left_home = home
 	else:
