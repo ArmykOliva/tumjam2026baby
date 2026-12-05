@@ -42,5 +42,5 @@ theme_override_font_sizes/font_size = 10
 theme_override_colors/font_color = Color(0.75, 0.75, 0.75, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 3
-text = "WASD move   LMB shoot   R reload   hold RMB raise pot   LMB throw   Enter restart"
+text = "WASD move   LMB shoot   R reload   hold RMB/Shift raise pot   LMB throw   Enter restart"
 horizontal_alignment = 2

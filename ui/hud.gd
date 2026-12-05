@@ -41,5 +41,5 @@ func _message(player: PlayerController, pot: Honeypot, chasers: Array[Node]) -> 
 		return "They wait until you shoot"
 	# The hold-and-throw hint comes after the first shot (design doc, Basic run).
 	if player.carried_pot and not pot.was_raised_once:
-		return "Hold RMB to raise the pot, LMB to throw it"
+		return "Hold RMB or Shift to raise the pot, LMB to throw it"
 	return ""

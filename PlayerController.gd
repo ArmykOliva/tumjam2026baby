@@ -54,7 +54,7 @@ func handle_rotation() -> void:
 	look_at(get_global_mouse_position())
 
 
-## Hold RMB to raise the pot. While it is raised the gun is put away.
+## Hold RMB (or Shift on a touchpad) to raise the pot. While it is raised the gun is put away.
 func handle_pot() -> void:
 	if carried_pot:
 		carried_pot.set_raised(Input.is_action_pressed("RaisePot"))

@@ -2,11 +2,11 @@ class_name Honeypot
 extends Node2D
 ## The honeypot (design doc, Special weapon). Lies on the floor until the player walks over it,
 ## then the player carries it.
-##   - Hold RMB: raise it. Chasers stop shooting and surround the player. After capture_time
+##   - Hold RMB (or Shift, for touchpads): raise it. Chasers stop shooting and surround the player. After capture_time
 ##     they jump in and capture the player (game over). A warning shows from warn_time on.
 ##   - LMB while raised: throw it at the cursor. It kills every Chaser in the splash and loses
 ##     1 HP. Then it lies where it landed until the player picks it up again.
-##   - Release RMB: lower it without throwing.
+##   - Release RMB / Shift: lower it without throwing.
 ## Its HP is hidden from the player; it decides the ending. The pot flickers into what it
 ## really is, more often as its HP drops.
 
