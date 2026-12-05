@@ -27,8 +27,8 @@ const ECHO_PHASE := 0.0     # phase shift of echo1, radians
 const ECHO_VERTICAL_OFFSET := 30.0  # fixed vertical offset of the echo, px
 const ECHO_HORIZONTAL_OFFSET := 15.0  # fixed horizontal offset of the echo, px
 # The main logo also wobbles gently side to side.
-const LOGO_WOBBLE_AMOUNT := 6.0  # max horizontal wobble of the logo, px
-const LOGO_WOBBLE_SPEED := 1.2   # wobble speed, rad/s
+const LOGO_WOBBLE_AMOUNT := 24.0  # max horizontal wobble of the logo, px
+const LOGO_WOBBLE_SPEED := 2.0   # wobble speed, rad/s
 # Second echo underneath: darker, wider swing, own timing (trailing look).
 const ECHO2_DARKEN := 0.25
 const ECHO2_AMOUNT := 76.0
@@ -36,6 +36,13 @@ const ECHO2_VERTICAL_OFFSET := 40.0
 const ECHO2_SPEED := 2.0   # oscillation speed, rad/s (independent of ECHO_SPEED)
 const ECHO2_PHASE := PI /6    # phase shift; PI = opposite direction to echo1
 const ECHO2_HORIZONTAL_OFFSET := 20.0  # fixed horizontal offset of echo2, px
+# Third echo underneath echo2: faintest, widest swing, own timing.
+const ECHO3_DARKEN := 0.12
+const ECHO3_AMOUNT := 24.0
+const ECHO3_VERTICAL_OFFSET := 90.0
+const ECHO3_HORIZONTAL_OFFSET := 0.0
+const ECHO3_SPEED := 2.0
+const ECHO3_PHASE := PI / 3
 
 enum State { IDLE, ACTIVE }
 
@@ -51,10 +58,12 @@ var dismissed := false
 var _known_logo_texture: Texture2D
 var _echo_offset := 0.0
 var _echo2_offset := 0.0
+var _echo3_offset := 0.0
 var _logo_wobble := 0.0
 var _logo_base := Vector2.ZERO
 var _logo_echo: TextureRect
 var _logo_echo2: TextureRect
+var _logo_echo3: TextureRect
 var _stagger_running := false
 
 func _ready() -> void:
@@ -63,8 +72,10 @@ func _ready() -> void:
 	_known_logo_texture = logo.texture
 
 	# Echo layers behind the logo (added first, so the logo draws on top).
+	_logo_echo3 = _make_echo_layer(ECHO3_DARKEN)
 	_logo_echo2 = _make_echo_layer(ECHO2_DARKEN)
 	_logo_echo = _make_echo_layer(ECHO_DARKEN)
+	root.add_child(_logo_echo3)
 	root.add_child(_logo_echo2)
 	root.add_child(_logo_echo)
 	root.move_child(logo, root.get_child_count() - 1)
@@ -92,7 +103,7 @@ func _make_echo_layer(darken: float) -> TextureRect:
 func _sync_logo() -> void:
 	var s := _logo_size()
 	logo.size = s
-	for echo in [_logo_echo, _logo_echo2]:
+	for echo in [_logo_echo, _logo_echo2, _logo_echo3]:
 		echo.texture = logo.texture
 		echo.size = s
 
@@ -129,6 +140,7 @@ func _update_logo_echo() -> void:
 	# Echoes slide right -> left -> right, always (idle or active).
 	_echo_offset = sin(pulse_t * ECHO_SPEED + ECHO_PHASE) * ECHO_AMOUNT
 	_echo2_offset = sin(pulse_t * ECHO2_SPEED + ECHO2_PHASE) * ECHO2_AMOUNT
+	_echo3_offset = sin(pulse_t * ECHO3_SPEED + ECHO3_PHASE) * ECHO3_AMOUNT
 	# The main logo wobbles gently side to side.
 	_logo_wobble = sin(pulse_t * LOGO_WOBBLE_SPEED) * LOGO_WOBBLE_AMOUNT
 	_apply_logo_pos()
@@ -137,6 +149,7 @@ func _apply_logo_pos() -> void:
 	logo.position = _logo_base + Vector2(_logo_wobble, 0)
 	_logo_echo.position = _logo_base + Vector2(_echo_offset + ECHO_HORIZONTAL_OFFSET + _logo_wobble, ECHO_VERTICAL_OFFSET)
 	_logo_echo2.position = _logo_base + Vector2(_echo2_offset + ECHO2_HORIZONTAL_OFFSET + _logo_wobble, ECHO2_VERTICAL_OFFSET)
+	_logo_echo3.position = _logo_base + Vector2(_echo3_offset + ECHO3_HORIZONTAL_OFFSET + _logo_wobble, ECHO3_VERTICAL_OFFSET)
 
 func _on_cursor_activity() -> void:
 	if state == State.IDLE:
