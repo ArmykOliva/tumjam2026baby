@@ -242,9 +242,40 @@ func die(reason: String = "shot") -> void:
 	velocity = Vector2.ZERO
 
 	print("Player died!")
+	_leave_body()
 	GameManager.game_over(reason)
 
 	queue_free()
+
+
+## The camera is the player's child and would go away with him, and the view would jump to the
+## level's origin. Leave his body where he fell instead and give it the camera, which then
+## closes in on him a little.
+func _leave_body() -> void:
+	var parent := get_parent()
+	if parent == null:
+		return
+	var body := Node2D.new()
+	body.name = "PlayerBody"
+	parent.add_child(body)
+	parent.move_child(body, get_index())
+	body.global_transform = global_transform
+
+	var corpse := sprite.duplicate() as Sprite2D
+	corpse.self_modulate = Color(0.75, 0.5, 0.5)
+	body.add_child(corpse)
+
+	var camera := get_node_or_null("Camera2D") as Camera2D
+	if camera:
+		# It trails the player a little (smoothing), and moving it resets that: start it where the
+		# view is now, then glide onto the body.
+		var seen := camera.get_screen_center_position()
+		camera.reparent(body)
+		camera.global_position = seen
+		camera.reset_smoothing()
+		var tween := camera.create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		tween.tween_property(camera, "position", Vector2.ZERO, 0.6)
+		tween.tween_property(camera, "zoom", camera.zoom * 1.4, 0.8)
 
 
 ## A fading copy of the player left behind during a dash.
