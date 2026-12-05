@@ -2,14 +2,13 @@ extends CanvasLayer
 
 ## Main menu.
 ## Idle (at startup and after 60s without cursor movement): logo centered,
-## pulsing "MOVE THE CURSOR TO START" prompt below it, logo gently skewing
-## left-right. Active (cursor moved): logo tweens up below the top edge,
-## three buttons build themselves in below it, logo skew follows the cursor.
-## After 60s idle the buttons fade out and the logo tweens back to the center.
+## pulsing "MOVE THE CURSOR TO START" prompt below it. Active (cursor moved):
+## logo tweens up below the top edge, three buttons build themselves in below
+## it. After 60s idle the buttons fade out and the logo tweens back to center.
 ##
-## The logo is a single TextureRect whose shader composites three layers
-## (front, 25%-darker echo, 50%-darker echo, shifted bottom-right) into one
-## image and skews the whole image as a unit.
+## The logo is a plain TextureRect with a Hotline-Miami-style echo: a
+## darkened copy behind it that slides right -> left -> right continuously,
+## independent of the idle/active state.
 
 const IDLE_TIMEOUT := 60.0
 const LOGO_TOP_MARGIN := 100.0
@@ -19,14 +18,11 @@ const BUTTON_STAGGER := 0.18
 const LOGO_TWEEN_TIME := 0.5
 const BUTTON_WIDTH := 256.0  # must match PixelMenuButton.FINAL_SIZE.x
 
-# Skew: gentle left-right oscillation when idle, follows cursor when active.
-const IDLE_SKEW_AMOUNT := 0.10
-const IDLE_SKEW_SPEED := 1.6
-const ACTIVE_MAX_SKEW := 0.25
-const SKEW_LERP_SPEED := 8.0
-# The logo rect is padded by this UV fraction on every side so the shear
-# never samples outside the texture (which would cut the logo off).
-const LOGO_PAD := 0.25
+# Hotline-Miami-style echo behind the logo: a darkened copy that slides
+# right -> left -> right continuously, independent of idle/active state.
+const ECHO_DARKEN := 0.5
+const ECHO_AMOUNT := 24.0  # max horizontal offset of the echo, px
+const ECHO_SPEED := 2.0
 
 enum State { IDLE, ACTIVE }
 
@@ -40,8 +36,8 @@ var idle_time := 0.0
 var pulse_t := 0.0
 var dismissed := false
 var _known_logo_texture: Texture2D
-var _logo_skew := 0.0
-var _logo_material: ShaderMaterial
+var _echo_offset := 0.0
+var _logo_echo: TextureRect
 var _stagger_running := false
 
 func _ready() -> void:
@@ -49,39 +45,14 @@ func _ready() -> void:
 	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_known_logo_texture = logo.texture
 
-	# One shader composites the three logo layers into a single image and
-	# shears the whole image (CanvasItem has no skew property in 4.7).
-	var shader := Shader.new()
-	shader.code = """
-shader_type canvas_item;
-uniform sampler2D logo_tex : source_color;
-uniform vec2 tex_size = vec2(1.0, 1.0);
-uniform float skew_amount : hint_range(-1.0, 1.0) = 0.0;
-const float PAD = 0.25;
-const vec2 MID_OFF = vec2(8.0, 8.0);
-const vec2 BACK_OFF = vec2(16.0, 16.0);
-float in_bounds(vec2 uv) {
-	return step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
-}
-void fragment() {
-	// Map the padded layer rect onto the texture, then shear in texture space.
-	vec2 tuv = UV * (1.0 + 2.0 * PAD) - PAD;
-	tuv.x += (0.5 - tuv.y) * skew_amount;
-	vec2 layer_px = tex_size * (1.0 + 2.0 * PAD);
-	// Composite back -> mid -> front ("over" operator), echoes shifted
-	// bottom-right and darkened.
-	vec4 back = texture(logo_tex, tuv - BACK_OFF / layer_px) * in_bounds(tuv - BACK_OFF / layer_px) * vec4(0.5, 0.5, 0.5, 1.0);
-	vec4 mid = texture(logo_tex, tuv - MID_OFF / layer_px) * in_bounds(tuv - MID_OFF / layer_px) * vec4(0.75, 0.75, 0.75, 1.0);
-	vec4 front = texture(logo_tex, tuv) * in_bounds(tuv);
-	vec4 c = back;
-	c = mid + c * (1.0 - mid.a);
-	c = front + c * (1.0 - front.a);
-	COLOR = c * COLOR;
-}
-"""
-	_logo_material = ShaderMaterial.new()
-	_logo_material.shader = shader
-	logo.material = _logo_material
+	# Echo layer behind the logo (added first, so the logo draws on top).
+	_logo_echo = TextureRect.new()
+	_logo_echo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_logo_echo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_logo_echo.modulate = Color(ECHO_DARKEN, ECHO_DARKEN, ECHO_DARKEN)
+	_logo_echo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_logo_echo)
+	root.move_child(logo, root.get_child_count() - 1)
 	_sync_logo()
 
 	for label in ["Play", "Options", "Exit"]:
@@ -96,10 +67,10 @@ void fragment() {
 	call_deferred("_on_resized")
 
 func _sync_logo() -> void:
-	var s := _logo_size() * (1.0 + 2.0 * LOGO_PAD)
+	var s := _logo_size()
 	logo.size = s
-	_logo_material.set_shader_parameter("logo_tex", logo.texture)
-	_logo_material.set_shader_parameter("tex_size", _logo_size())
+	_logo_echo.texture = logo.texture
+	_logo_echo.size = s
 
 func _input(event: InputEvent) -> void:
 	if dismissed:
@@ -118,7 +89,7 @@ func _process(delta: float) -> void:
 	if state == State.IDLE and prompt.visible:
 		# Slowly fading in and out.
 		prompt.modulate.a = 0.45 + 0.45 * sin(pulse_t * 2.0)
-	_update_logo_skew(delta)
+	_update_logo_echo()
 	if state == State.ACTIVE and not dismissed:
 		# Watchdog: make sure the buttons always finish unfolding, even if
 		# activation raced the first layout.
@@ -130,19 +101,10 @@ func _process(delta: float) -> void:
 		if idle_time >= IDLE_TIMEOUT:
 			_enter_idle()
 
-func _update_logo_skew(delta: float) -> void:
-	var target_skew := 0.0
-	if not dismissed:
-		if state == State.IDLE:
-			# Skew from left to right and back.
-			target_skew = sin(pulse_t * IDLE_SKEW_SPEED) * IDLE_SKEW_AMOUNT
-		else:
-			# Skew according to the horizontal cursor position.
-			var vp := get_viewport().get_visible_rect().size
-			var mx := get_viewport().get_mouse_position().x
-			target_skew = clamp((mx - vp.x / 2.0) / (vp.x / 2.0), -1.0, 1.0) * ACTIVE_MAX_SKEW
-	_logo_skew = lerpf(_logo_skew, target_skew, minf(1.0, delta * SKEW_LERP_SPEED))
-	_logo_material.set_shader_parameter("skew_amount", _logo_skew)
+func _update_logo_echo() -> void:
+	# Echo slides right -> left -> right, always (idle or active).
+	_echo_offset = sin(pulse_t * ECHO_SPEED) * ECHO_AMOUNT
+	_logo_echo.position = logo.position + Vector2(_echo_offset, 0)
 
 func _on_cursor_activity() -> void:
 	if state == State.IDLE:
@@ -203,10 +165,10 @@ func _logo_target_pos() -> Vector2:
 		return _logo_idle_pos()
 	return _logo_active_pos()
 
-## p is the visual top-left of the logo texture; the rect is padded by
-## LOGO_PAD, so shift it back by that amount.
+## p is the visual top-left of the logo texture.
 func _set_logo_pos(p: Vector2) -> void:
-	logo.position = p - _logo_size() * LOGO_PAD
+	logo.position = p
+	_logo_echo.position = p + Vector2(_echo_offset, 0)
 
 func _tween_logo(target: Vector2) -> void:
 	var from := logo.position
