@@ -188,10 +188,11 @@ func _physics_process(delta: float) -> void:
 			var blood := BloodSystem.find(self)
 			if blood:
 				blood.shake(2.0)
-		_roll = _roll.bounce(hit.get_normal()) * 0.35
+		var normal := hit.get_normal()
+		_roll = (_roll.bounce(normal) if normal.is_normalized() else -_roll) * 0.35
 		if sprite:
-			_hit_feedback(-hit.get_normal())
-	_roll *= pow(0.12, delta)
+			_hit_feedback(-normal if normal.is_normalized() else -_roll.normalized())
+	_roll *= pow(0.25, delta)
 
 
 func update_navigation() -> void:
