@@ -1,77 +1,116 @@
-# Tileset art brief
+# Honeypot Miami: level art brief
 
-Top-down shooter in the style of Hotline Miami. The sheets in this folder are **placeholder art in the final
-layout**. Paint over them, keeping every tile in its spot, and send them back as PNGs with the same names.
+Top-down shooter in the style of Hotline Miami. The whole game is one building, drawn **twice**:
+
+- **HIVE**: what the Runner believes. A beehive. **Monochrome.** This is what the player sees almost all the time.
+- **REAL**: what is actually there. A **maternity hospital**, in full colour. It shows up in glitches, and it
+  spreads through the level in the ending replay.
+
+The game switches between the two versions **tile by tile**, even halfway through a room. So every slot is
+**the same object seen two ways**: the brood cell *is* the crib, and the honey ichor *is* blood.
+
+The sheets in this folder are **placeholder art in the final layout**. Paint over them, keep every tile in its
+spot, and send back PNGs with the same names.
 
 | File | What it is | Size |
 |---|---|---|
-| `floors.png` | Floor tiles | 128 × 32 |
-| `walls.png` | Thin walls, windows | 128 × 80 |
-| `props.png` | Furniture and breakables | 128 × 32 |
-| `decals.png` | Rug, blood, cracks, dirt | 128 × 32 |
-| `tile_sheets_guide.png` | All sheets at 5× with every tile named | reference |
-| `example_level.png` | How the sheets combine into a level | reference |
+| `hive/floors.png` and `real/floors.png` | Floors | 128 × 32 |
+| `hive/walls.png` and `real/walls.png` | Thin walls, windows, wall details | 128 × 80 |
+| `hive/props.png` and `real/props.png` | Furniture and breakables | 128 × 32 |
+| `hive/decals.png` and `real/decals.png` | Mats, splats, cracks, dirt | 128 × 32 |
+| `tile_sheets_guide.png` | Both worlds side by side at 4×, every tile named | reference |
+| `example_level.png` | A test room in hive, mid-transition and real | reference |
 
-## Basics
+## Art direction
 
-- **Tile size is 16 × 16 px.** Sheets are 8 tiles wide.
-- **Pure top-down view**, no perspective. Pick one light direction (for example, top-left) and use it everywhere.
-- **The game draws at 640 × 360** and scales up 2× or 3× with no smoothing, so this is crisp pixel art.
-- Keep floors calmer and darker than characters, props and blood, so the action stays readable.
-- **Export as PNG with transparency.** No anti-aliasing against the background, because edges must be clean
-  pixels. Soft alpha is fine only for glass, shadows and decals.
+**Hive (the delusion)**
+- **Greys only**, neutral and untinted.
+- **Floors mid-to-dark** (roughly 60–130 out of 255), so characters stand out. **Walls light** (200+), so room
+  shapes read at a glance.
+- The shapes tell you it's a hive: hexagon comb, wax, capped brood cells, propolis, bark at the exit.
+- **The only colour is honey gold** (around `#D79B23`): honey, ichor, honey jars, the honey tap. Keep it rare.
+  It's a signal, and the honeypot and characters must still be the brightest things on screen.
+
+**Real (the hospital)**
+- A believable maternity ward: pale plaster walls, linoleum, white tiles, a pastel nursery, brick outside.
+- Colour comes back and **blood is red**. Keep it slightly muted and clinical: the shock should come from
+  *what things are* (cribs, incubators, blood), not from bright colour.
+
+**Both**
+- Pure top-down, no perspective. Light comes from the **top-left**.
+- **16 × 16 px tiles**, pixel art at 1:1. The game draws at 640 × 360 and scales up with no smoothing.
+- **Export as PNG with transparency.** No soft anti-aliasing against transparent areas. Soft alpha is fine
+  only for glass, membranes, puddles and shadows.
 
 ## Rules that keep the game working
 
-1. **Never move or reorder tiles.** Levels remember each tile by its spot in the sheet, so moving a tile
-   changes every level already built.
-2. **Need more tiles? Add new rows at the bottom.** Keep 8 columns and the 16 px grid. Tell the programmers
-   what you added.
-3. **Don't leave a slot empty if it has a name.** Slots marked `spare` are free to use.
+1. **Never move or reorder tiles.** Levels remember tiles by their spot in the sheet.
+2. **Hive and real must match slot for slot.** Same object role, same **footprint** (props share one collision
+   shape between both worlds), and the same wall band.
+3. **Need more tiles? Add rows at the bottom of both versions**, keeping 8 columns and the 16 px grid. Tell
+   the programmers what you added. Slots named `spare` are free to use.
 
-## floors.png
+## Floors (opaque, seamless, no collision)
 
-- **Fully opaque** and **seamless**: each tile must tile with itself and with its `alt` variant, in every
-  direction.
-- Each floor sits next to its variant (`wood`, `wood alt`). Variants get mixed randomly to break up repetition,
-  so keep them subtle.
-- You never need floor edges or transitions. Floors meet under walls and in doorways.
+Each floor has an `alt` variant next to it that gets mixed in randomly. Keep the variant subtle. Every tile
+must tile with itself and with its alt. Floors never need edges or transitions, because they meet under walls
+and in doorways.
 
-## walls.png: thin walls (the important one)
+| Slot | Real | Hive |
+|---|---|---|
+| row 0: 1–2 | corridor (linoleum) | wax tunnel |
+| row 0: 3–4 | ward (cream tiles) | comb |
+| row 0: 5–6 | nursery (pastel) | brood comb (capped cells) |
+| row 0: 7–8 | lobby (terrazzo) | propolis slabs |
+| row 1: 1–2 | bathroom (small white tiles) | wet wax |
+| row 1: 3–4 | staff room (wood) | pollen-dusted comb |
+| row 1: 5–6 | office (carpet) | dark comb |
+| row 1: 7–8 | entrance (concrete) | bark (outside the hive) |
 
-![walls](tile_sheets_guide.png)
+## Walls (the important one)
+
+![guide](tile_sheets_guide.png)
 
 - The wall is a **band 6 px thick through the middle of the tile**: pixels **5 to 10** (counting from 0),
-  across and down. Everything outside the band stays **transparent**, so the floor shows through.
-- The game picks the right piece automatically from the walls around it. Each 4×4 block holds **all 16
-  possible pieces**: the **column** says which sides connect left/right (none, right, both, left), and the
-  **row** says which connect up/down (none, down, both, up).
-- **Arms reach the tile edge** on connected sides, so pieces join seamlessly. **Ends stop 3 px past the
-  centre.** Keep the band in exactly the same place on every piece, because the collision shapes match it.
-- **Left block = interior walls, right block = exterior walls.** Two styles don't join each other. For
-  another style (a fence, for example), add a new 4×4 block below.
-- **Bottom row = variants** (`window H/V`, `variant H/V`). They have **exactly the same shape as the straight
-  pieces**, with different art, so they drop into a wall line. Use the `variant` slots for posters, vents,
-  cracks and so on.
-- Anything outside the band, like a drop shadow, must line up where pieces join. When in doubt, leave it out.
+  across and down. Everything else stays **transparent**.
+- The game picks the right piece from the walls around it. Each 4×4 block holds **all 16 pieces**: the
+  **column** says which sides connect left/right (none, right, both, left), and the **row** says up/down (none,
+  down, both, up).
+- **Arms reach the tile edge** on connected sides. **Ends stop 3 px past the centre.** Keep the band in exactly
+  the same place on every piece, in both worlds.
+- **Left block = interior wall** (real: painted plaster; hive: wax). **Right block = exterior wall** (real:
+  brick; hive: bark or propolis). The two styles don't join each other.
+- **Row 4 = special pieces with exactly the same shape as the straight walls:**
+  - `window H/V`: real glass, hive membrane. Players can't walk through, bullets go through, and they break.
+  - `detail H/V`: real sign or fire extinguisher, hive wax drip. Solid like a wall, there only to break up
+    long walls.
 
-## props.png
+## Props (one tile each, seen from straight above)
 
-- Each prop fits inside one 16 × 16 tile, viewed from straight above.
-- **Top row: low objects** (railings, tables, counters, sofa, desk, bed). Players can't walk through them, but
-  bullets fly over.
-- **Bottom row: breakables** (bottles, lamp, crate, plant, barrel, TV, vase, box). These block bullets until
-  they're shot.
-- `counter H` / `counter V` and `railing H` / `railing V` repeat in a line, so their ends must join
-  seamlessly.
+**Top row: low.** Players can't walk through them, but bullets fly over.
 
-## decals.png
+| real | counter H | counter V | bed | crib | incubator | chairs | gurney | desk |
+|---|---|---|---|---|---|---|---|---|
+| **hive** | wax ledge H | wax ledge V | brood cell | larva cell | royal cell | wax stools | drone cot | comb slab |
 
-- **Transparent background.** These are painted on top of floors: blood, cracks, debris, puddles, bullet
-  holes, scorch marks, paper.
-- The **rug is 2 × 2 tiles** (`rug TL/TR/BL/BR`) and must join into one rug.
-- More blood variety is always welcome. Add rows.
+**Bottom row: breakables.** These block bullets until they're shot.
+
+| real | IV stand | monitor | cabinet | trolley | plant | water cooler | boxes | vending machine |
+|---|---|---|---|---|---|---|---|---|
+| **hive** | nectar drip | glow pod | honey jars | pollen cart | flower | nectar bulb | wax blocks | honey tap |
+
+The hive names are suggestions. Reinterpret them freely, as long as each one fills the same footprint and does
+the same job. `counter H/V` repeat in a line, so their ends must join seamlessly.
+
+## Decals (transparent, painted over floors, no collision)
+
+| real | mat (2×2) | blood ×4 | crack ×2 | debris | puddle | bullet hole | scorch | papers | footprints |
+|---|---|---|---|---|---|---|---|---|---|
+| **hive** | pollen patch (2×2) | honey ichor ×4 | crack ×2 | debris | honey puddle | bullet hole | scorch | petals | sticky prints |
+
+The 2×2 mat is four tiles (`TL/TR/BL/BR`) that must join into one. More splat variety is always welcome: add
+rows.
 
 ## Not in this brief
 
-Characters, weapons, the honey pot, UI and effects. Those get their own brief.
+Characters, the honeypot, weapons, effects and UI. Those get their own brief.
