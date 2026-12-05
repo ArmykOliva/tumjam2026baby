@@ -283,6 +283,8 @@ func update_sprites(_delta: float) -> void:
 func _show_body(texture: Texture2D, frames: int = 1, frame: int = 0) -> void:
 	if texture == null:
 		return
+	if carried_pot == null:
+		texture = _without_pot(texture)
 	if look:
 		look.show_body(texture, frames, frame)  # with its normal map
 		return
@@ -290,6 +292,20 @@ func _show_body(texture: Texture2D, frames: int = 1, frame: int = 0) -> void:
 	sprite.texture = texture
 	sprite.hframes = frames
 	sprite.frame = frame
+
+
+## His drawings have the honeypot on his shoulder. Without it (before he picks it up, after he
+## throws it) each one has a copy next to it with the shoulder bare: <name>_nopot.png.
+static var _no_pot_cache: Dictionary = {}
+
+static func _without_pot(texture: Texture2D) -> Texture2D:
+	var path := texture.resource_path
+	if path.is_empty() or not path.ends_with(".png"):
+		return texture
+	if not _no_pot_cache.has(path):
+		var bare := path.trim_suffix(".png") + "_nopot.png"
+		_no_pot_cache[path] = load(bare) if ResourceLoader.exists(bare) else texture
+	return _no_pot_cache[path]
 
 
 # --- Guns --------------------------------------------------------------------
@@ -577,6 +593,8 @@ func heal(amount: int) -> void:
 
 ## `reason` is "shot", or "captured" when the enemies caught him holding the pot up.
 func die(reason: String = "shot") -> void:
+	if is_dead:
+		return  # shot and caught in the same frame: one death, one body
 	is_dead = true
 	velocity = Vector2.ZERO
 
