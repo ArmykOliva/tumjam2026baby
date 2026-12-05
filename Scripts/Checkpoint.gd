@@ -238,8 +238,7 @@ func _restore(scene: Node) -> void:
 	# the music picks up at its layer, without counting the old kills again
 	Music.set("_kills_seen", Music.call("_kill_count"))
 	Music.set("_pending_flashes", 0)
-	for i in int(saved.get("music_layer", -1)) + 1:
-		Music.layer_up()
+	Music.set_layer(int(saved.get("music_layer", -1)))
 
 	# the lights: on at once if he had the pot (no dark start, no wave)
 	if player.has_had_pot:
