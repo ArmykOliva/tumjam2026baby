@@ -47,6 +47,7 @@ var _built := false
 var _building := false
 var _hovered := false
 var _active_tween: Tween
+var _anim_generation := 0  # bumped on every play_build/fade_out to cancel stale tweens
 
 func _ready() -> void:
 	custom_minimum_size = FINAL_SIZE
@@ -163,6 +164,7 @@ func play_build() -> void:
 		return
 	_building = true
 	_built = false
+	_anim_generation += 1
 	_kill_active_tween()
 	visible = true
 	modulate = Color.WHITE  # everything appears white while building
@@ -207,10 +209,14 @@ func fade_out() -> void:
 	_building = false
 	_built = false
 	_hovered = false
+	_anim_generation += 1
+	var gen := _anim_generation
 	_kill_active_tween()
-	var tw := create_tween()
-	tw.tween_property(self, "modulate:a", 0.0, 0.35).set_trans(Tween.TRANS_SINE)
-	await tw.finished
+	_active_tween = create_tween()
+	_active_tween.tween_property(self, "modulate:a", 0.0, 0.35).set_trans(Tween.TRANS_SINE)
+	await _active_tween.finished
+	if gen != _anim_generation:
+		return  # a play_build started meanwhile; don't hide it
 	visible = false
 	_layout(0.0, 0.0)
 	for diamond in _diamonds:

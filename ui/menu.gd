@@ -27,6 +27,9 @@ const IDLE_SKEW_AMOUNT := 0.10
 const IDLE_SKEW_SPEED := 1.6
 const ACTIVE_MAX_SKEW := 0.25
 const SKEW_LERP_SPEED := 8.0
+# Each logo layer's rect is padded by this UV fraction on every side so the
+# shear never samples outside the texture (which would cut the logo off).
+const LOGO_PAD := 0.25
 
 enum State { IDLE, ACTIVE }
 
@@ -56,10 +59,16 @@ func _ready() -> void:
 	shader.code = """
 shader_type canvas_item;
 uniform float skew_amount : hint_range(-1.0, 1.0) = 0.0;
+const float PAD := 0.25;
 void fragment() {
-	vec2 uv = UV;
-	uv.x += (0.5 - uv.y) * skew_amount;
-	COLOR = texture(TEXTURE, uv) * COLOR;  // keep modulate (layer darkening)
+	// Map the padded layer rect onto the texture, then shear in texture space.
+	vec2 tuv = UV * (1.0 + 2.0 * PAD) - PAD;
+	tuv.x += (0.5 - tuv.y) * skew_amount;
+	if (tuv.x < 0.0 || tuv.x > 1.0 || tuv.y < 0.0 || tuv.y > 1.0) {
+		COLOR = vec4(0.0, 0.0, 0.0, 0.0);
+	} else {
+		COLOR = texture(TEXTURE, tuv) * COLOR;  // keep modulate (layer darkening)
+	}
 }
 """
 	_logo_skew_material = ShaderMaterial.new()
@@ -99,7 +108,7 @@ func _make_logo_layer(darken: float) -> TextureRect:
 func _sync_logo_layers() -> void:
 	_logo_mid.texture = logo.texture
 	_logo_back.texture = logo.texture
-	var s := _logo_size()
+	var s := _logo_size() * (1.0 + 2.0 * LOGO_PAD)
 	logo.size = s
 	_logo_mid.size = s
 	_logo_back.size = s
@@ -187,21 +196,29 @@ func _logo_size() -> Vector2:
 		return logo.texture.get_size()
 	return logo.custom_minimum_size
 
+func _root_size() -> Vector2:
+	if root.size != Vector2.ZERO:
+		return root.size
+	return get_viewport().get_visible_rect().size
+
 func _logo_idle_pos() -> Vector2:
-	return (root.size - _logo_size()) / 2.0
+	return (_root_size() - _logo_size()) / 2.0
 
 func _logo_active_pos() -> Vector2:
-	return Vector2((root.size.x - _logo_size().x) / 2.0, LOGO_TOP_MARGIN)
+	return Vector2((_root_size().x - _logo_size().x) / 2.0, LOGO_TOP_MARGIN)
 
 func _logo_target_pos() -> Vector2:
 	if state == State.IDLE:
 		return _logo_idle_pos()
 	return _logo_active_pos()
 
+## p is the visual top-left of the front logo texture; layer rects are
+## padded by LOGO_PAD, so shift them back by that amount.
 func _set_logo_pos(p: Vector2) -> void:
-	logo.position = p
-	_logo_mid.position = p + LOGO_MID_OFFSET
-	_logo_back.position = p + LOGO_BACK_OFFSET
+	var pad := _logo_size() * LOGO_PAD
+	logo.position = p - pad
+	_logo_mid.position = p + LOGO_MID_OFFSET - pad
+	_logo_back.position = p + LOGO_BACK_OFFSET - pad
 
 func _tween_logo(target: Vector2) -> void:
 	var from := logo.position
@@ -227,18 +244,17 @@ func _on_resized() -> void:
 	_set_logo_pos(_logo_target_pos())
 
 func _layout_static() -> void:
-	if root.size == Vector2.ZERO:
-		return
+	var s := _root_size()
 	# Prompt sits centered below the (idle) logo.
 	prompt.position = Vector2(
-		(root.size.x - prompt.size.x) / 2.0,
+		(s.x - prompt.size.x) / 2.0,
 		_logo_idle_pos().y + _logo_size().y + 32.0
 	)
 	# Buttons in a centered column below the logo area.
-	var start_y := root.size.y * BUTTON_START_Y_RATIO
+	var start_y := s.y * BUTTON_START_Y_RATIO
 	for i in range(buttons.size()):
 		buttons[i].position = Vector2(
-			(root.size.x - BUTTON_WIDTH) / 2.0,
+			(s.x - BUTTON_WIDTH) / 2.0,
 			start_y + i * BUTTON_SPACING
 		)
 
