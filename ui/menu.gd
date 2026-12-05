@@ -25,11 +25,12 @@ var state: State = State.IDLE
 var idle_time := 0.0
 var pulse_t := 0.0
 var dismissed := false
+var _known_logo_texture: Texture2D
 
 func _ready() -> void:
 	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	logo.texture_changed.connect(_on_logo_texture_changed)
+	_known_logo_texture = logo.texture
 
 	for label in ["START", "OPTIONS", "EXIT"]:
 		var button := MenuButton.new()
@@ -50,6 +51,8 @@ func _input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	pulse_t += delta
+	if logo.texture != _known_logo_texture:
+		_on_logo_texture_changed()
 	if state == State.IDLE and prompt.visible:
 		# Slowly fading in and out.
 		prompt.modulate.a = 0.45 + 0.45 * sin(pulse_t * 2.0)
@@ -111,6 +114,7 @@ func _logo_active_pos() -> Vector2:
 func _on_logo_texture_changed() -> void:
 	# Assign the game logo to the Logo node's texture in the editor;
 	# once set, the layout adapts to its real size.
+	_known_logo_texture = logo.texture
 	if logo.texture != null:
 		logo.custom_minimum_size = logo.texture.get_size()
 	logo.size = _logo_size()
