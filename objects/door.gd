@@ -39,6 +39,12 @@ var angular_velocity: float = 0.0
 var last_baked_angle: float = 0.0
 var navigation_dirty: bool = false
 
+## Sounds (Sfx): it swings open from rest, flaps back through the frame, bangs against its stop,
+## takes a hit, splinters. Quiet for a moment after each so a wobble doesn't chatter.
+const SOUND_GAP := 0.22
+var _sound_left: float = 0.0
+var _still: bool = true
+
 
 func _ready() -> void:
 	health = max_health
@@ -58,6 +64,7 @@ func _physics_process(delta: float) -> void:
 		return
 	
 	var angle = leaf.rotation_degrees
+	_sound_left -= delta
 
 	# Spring force towards closed position
 	var spring_force = -angle * spring_strength
@@ -80,12 +87,25 @@ func _physics_process(delta: float) -> void:
 	var next_angle = angle + angular_velocity * delta
 
 	# Limit maximum opening angle
+	var speed := absf(angular_velocity)
+	if _still and speed > 60.0:
+		_door_sound("door_swing", linear_to_db(clampf(speed / 250.0, 0.4, 1.0)))
+	elif signf(next_angle) != signf(angle) and angle != 0.0 and speed > 110.0:
+		_door_sound("door_swing", linear_to_db(clampf(speed / 300.0, 0.25, 0.7)))
+	_still = speed < 15.0
+
 	if next_angle > max_open_angle:
 		next_angle = max_open_angle
+		if angular_velocity > 90.0:
+			_sound_left = 0.0  # a bang isn't swallowed by the swing that led to it
+			_door_sound("door_slam", linear_to_db(clampf(angular_velocity / max_angular_velocity, 0.35, 1.0)))
 		angular_velocity = 0.0
 
 	elif next_angle < -max_open_angle:
 		next_angle = -max_open_angle
+		if angular_velocity < -90.0:
+			_sound_left = 0.0
+			_door_sound("door_slam", linear_to_db(clampf(-angular_velocity / max_angular_velocity, 0.35, 1.0)))
 		angular_velocity = 0.0
 
 	# Stop small oscillations
@@ -161,7 +181,21 @@ func take_damage(damage: int) -> void:
 
 	if health <= 0:
 		is_destroyed = true
+		_sound_left = 0.0
+		_door_sound("door_break")
 		destroy.call_deferred()
+	else:
+		_sound_left = 0.0
+		_door_sound("door_hit")
+
+
+func _door_sound(sound: String, volume_db := 0.0) -> void:
+	if _sound_left > 0.0:
+		return
+	_sound_left = SOUND_GAP
+	var sfx := get_node_or_null("/root/Sfx")
+	if sfx:
+		sfx.play(sound, leaf.global_position if is_instance_valid(leaf) else global_position, volume_db)
 
 
 func destroy() -> void:

@@ -31,11 +31,11 @@ texture = ExtResource("3_tex")
 [node name="Pistol" parent="." index="2"]
 position = Vector2(234.4, 90)
 rotation = -0.121
-fire_cooldown = 0.85
+fire_cooldown = 0.6
 magazine_size = 6
 reload_time = 1.6
-inaccuracy_degrees = 3.0
-bullet_speed = Vector2(460, 500)
+inaccuracy_degrees = 2.0
+bullet_speed = Vector2(600, 660)
 
 [node name="Look" type="Node2D" parent="."]
 script = ExtResource("look_script")

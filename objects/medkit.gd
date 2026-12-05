@@ -33,6 +33,7 @@ func _draw() -> void:
 func _on_body_entered(body: Node2D) -> void:
 	if body is PlayerController and body.has_method("heal"):
 		body.heal(amount)
+		Sfx.play("pickup_medkit", global_position)
 		_burst()
 		queue_free()
 

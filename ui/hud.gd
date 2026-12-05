@@ -147,6 +147,8 @@ func _hide_all() -> void:
 func _show_kind(kind: String, gun: Pistol = null) -> void:
 	if kind == _shown_kind:
 		return
+	if _shown_kind != "" and kind != "" and gun:
+		Sfx.play("ui_gun_slide")  # a switch from one gun to another
 	if _widgets.has(_shown_kind):
 		_slide(_widgets[_shown_kind], false)
 	_shown_kind = kind

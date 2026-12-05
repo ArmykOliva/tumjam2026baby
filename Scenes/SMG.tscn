@@ -5,12 +5,13 @@
 
 [node name="SMG" instance=ExtResource("1_pistol")]
 fire_cooldown = 0.075
-magazine_size = 30
+magazine_size = 25
+reserve_max = 50
 reload_time = 1.6
 kind = "smg"
 display_name = "SMG"
 automatic = true
-inaccuracy_degrees = 4.0
+inaccuracy_degrees = 6.0
 player_body = ExtResource("2_body")
 
 [node name="Sprite2D" parent="." index="0"]

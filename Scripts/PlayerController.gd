@@ -340,6 +340,15 @@ func give_gun(kind: String) -> bool:
 	return true
 
 
+## The gun in his hand is spent (no rounds, no reserve): it's thrown aside and he's back to the
+## pistol, which never runs out.
+func _drop_spent_gun() -> void:
+	var spent := gun
+	guns.erase(spent)
+	_equip(pistol, true)
+	Sfx.play("gun_drop", global_position)
+
+
 ## Puts the gun of that kind in his hand, if he has it.
 func switch_to(kind: String) -> void:
 	var found := gun_node(kind)
@@ -373,6 +382,9 @@ func _equip(new_gun: Pistol, force: bool = false) -> void:
 
 
 func handle_attack() -> void:
+	# A big gun with nothing left in it or in reserve: he drops it and goes back to the pistol.
+	if gun and gun != pistol and gun.is_spent():
+		_drop_spent_gun()
 	# The raised pot takes both hands.
 	if is_pot_raised():
 		return

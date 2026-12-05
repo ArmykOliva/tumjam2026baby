@@ -39,6 +39,22 @@ const T := 16
 const ROW_INTACT := 1
 const ROW_BROKEN := 2
 
+## Sounds (audio/sfx, through the Sfx autoload): a hit per material, a break per kind.
+const HIT_SOUND := {
+	Kind.IV_STAND: "obj_hit_metal", Kind.MONITOR: "obj_hit_plastic", Kind.PLANT: "obj_hit_ceramic",
+	Kind.WATER_COOLER: "obj_hit_plastic", Kind.BOXES: "obj_hit_wood", Kind.TROLLEY: "obj_hit_metal",
+	Kind.OXYGEN_TANK: "obj_hit_metal", Kind.EXTINGUISHER: "obj_hit_metal", Kind.VENDING: "obj_hit_metal",
+	Kind.AQUARIUM: "obj_hit_glass", Kind.MED_SHELF: "obj_hit_glass", Kind.TV: "obj_hit_plastic",
+	Kind.DESK_LAMP: "obj_hit_metal", Kind.GURNEY: "obj_hit_metal",
+}
+const BREAK_SOUND := {
+	Kind.IV_STAND: "obj_break_iv", Kind.MONITOR: "obj_break_monitor", Kind.PLANT: "obj_break_plant",
+	Kind.WATER_COOLER: "obj_break_cooler", Kind.BOXES: "obj_break_boxes", Kind.TROLLEY: "obj_break_wheelchair",
+	Kind.OXYGEN_TANK: "obj_break_oxygen", Kind.EXTINGUISHER: "obj_break_extinguisher",
+	Kind.VENDING: "obj_break_vending", Kind.AQUARIUM: "obj_break_aquarium", Kind.MED_SHELF: "obj_break_medshelf",
+	Kind.TV: "obj_break_tv", Kind.DESK_LAMP: "obj_break_lamp", Kind.GURNEY: "obj_break_gurney",
+}
+
 const SHAKE_ON_HIT := 1.0
 const SHAKE_ON_BREAK := 3.5
 const HIT_STOP_ON_BREAK := 0.045
@@ -63,6 +79,8 @@ var _roll := Vector2.ZERO
 var _rolled := 0.0
 var _light: PointLight2D
 var _static: Node2D
+## The wheels' rumble while it rolls (gurney, wheelchair).
+var _roll_sound: AudioStreamPlayer2D
 
 
 func _ready() -> void:
@@ -92,6 +110,8 @@ func _add_extras() -> void:
 			_light.position = Vector2(0, 4)
 			_static = TvStatic.new()
 			add_child(_static)
+			# the static hisses until the set bursts (freed with _static)
+			Debris.loop_sound(_static, "obj_tv_static_loop", -6.0, 220.0)
 			var sprite := get_node_or_null("Sprite2D") as Sprite2D
 			if sprite:
 				_static.material = sprite.material
@@ -127,12 +147,15 @@ func take_damage(damage: int) -> void:
 	var direction := _hit_direction()
 
 	if hp > 0:
+		_sound(HIT_SOUND.get(kind, ""))
 		_hit_feedback(direction)
 		if _rolls():
 			push(direction * 150.0)
 		return
 
 	is_broken = true
+	_sound(BREAK_SOUND.get(kind, ""))
+	_roll_rumble(0.0)
 
 	$CollisionShape2D.set_deferred("disabled", true)
 
@@ -170,6 +193,7 @@ func _physics_process(delta: float) -> void:
 				if _roll.length() < want.length():
 					_roll = want
 					collision_mask = 1 | 8 | 256
+	_roll_rumble(_roll.length())
 	if _roll.length() < 4.0:
 		_roll = Vector2.ZERO
 		if _rolled > 4.0:
@@ -188,11 +212,36 @@ func _physics_process(delta: float) -> void:
 			var blood := BloodSystem.find(self)
 			if blood:
 				blood.shake(2.0)
+		if _roll.length() > 40.0:
+			_sound(HIT_SOUND.get(kind, ""), linear_to_db(clampf(_roll.length() / 200.0, 0.2, 1.0)))
 		var normal := hit.get_normal()
 		_roll = (_roll.bounce(normal) if normal.is_normalized() else -_roll) * 0.35
 		if sprite:
 			_hit_feedback(-normal if normal.is_normalized() else -_roll.normalized())
 	_roll *= pow(0.25, delta)
+
+
+## Plays one of the sounds (the Sfx autoload) at this object.
+func _sound(sound: String, volume_db := 0.0) -> void:
+	var sfx := get_node_or_null("/root/Sfx")
+	if sfx and sound != "":
+		sfx.play(sound, global_position, volume_db)
+
+
+## The rolling rumble follows the speed: louder and higher the faster it goes, off when it stops.
+func _roll_rumble(speed: float) -> void:
+	if speed < 4.0:
+		if _roll_sound and _roll_sound.playing:
+			_roll_sound.stop()
+		return
+	if _roll_sound == null:
+		_roll_sound = Debris.loop_sound(self, "obj_roll_loop", -80.0, 400.0, false)
+		if _roll_sound == null:
+			return
+	_roll_sound.volume_db = linear_to_db(clampf(speed / 160.0, 0.05, 1.0)) - 2.0
+	_roll_sound.pitch_scale = clampf(0.75 + speed / 400.0, 0.75, 1.3)
+	if not _roll_sound.playing:
+		_roll_sound.play()
 
 
 func update_navigation() -> void:

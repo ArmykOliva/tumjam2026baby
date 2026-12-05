@@ -6,11 +6,12 @@
 [node name="Shotgun" instance=ExtResource("1_pistol")]
 fire_cooldown = 0.7
 magazine_size = 6
+reserve_max = 10
 reload_time = 1.8
 kind = "shotgun"
 display_name = "Shotgun"
-pellets = 7
-spread_degrees = 24.0
+pellets = 5
+spread_degrees = 30.0
 inaccuracy_degrees = 2.5
 bullet_speed = Vector2(850, 1100)
 bullet_lifetime = 0.28
