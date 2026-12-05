@@ -141,6 +141,12 @@ func trigger(id: String) -> bool:
 			whisper("don't look at them", "player")
 			whisper("they're sick. they don't matter", "edge", false, 1.6)
 			whisper("they want it too", "edge", false, 3.6)
+		"gallery":
+			whisper("they're waiting at the end", "edge")
+			whisper("keep your head down", "player", false, 1.4)
+		"pharmacy":
+			whisper("so many little bottles...", "edge")
+			whisper("big ones. careful", "player", false, 1.5)
 		"exit_near":
 			whisper("almost there...", "edge")
 			whisper("bring it to me", "center", true, 0.8)

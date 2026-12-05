@@ -8,12 +8,12 @@ extends Area2D
 ##
 ## Ids used in the hospital (keep them in sync with Scripts/Story.gd):
 ##   enter_hospital, pickup_room, penguins_door, after_penguins, pigs_arrive, smg_room,
-##   patients_room, exit_near
+##   patients_room, gallery, pharmacy, exit_near
 
 signal triggered(id: String)
 
 const IDS := ["enter_hospital", "pickup_room", "penguins_door", "after_penguins", "pigs_arrive",
-	"smg_room", "patients_room", "exit_near"]
+	"smg_room", "patients_room", "gallery", "pharmacy", "exit_near"]
 
 @export var id: String = "":
 	set(value):
