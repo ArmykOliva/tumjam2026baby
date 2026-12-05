@@ -65,6 +65,13 @@ const GLOW_EMPTY := 0.12
 const GLOW_FULL := 1.15
 const GLOW_REACH := 46.0
 
+## Lying in a crib (the nursery): the crib's rails are drawn over it and it's a little smaller,
+## until he first picks it up.
+@export var in_crib := true
+const CRIB_RAILS := preload("res://tiles/crib_rails.png")
+const IN_CRIB_SCALE := 0.65
+var _crib: Sprite2D
+
 @export var max_hp: int = 10
 @export var splash_radius: float = 60.0
 @export var magnet_radius: float = 28.0
@@ -143,6 +150,12 @@ func _ready() -> void:
 	hp = max_hp
 	add_to_group("honeypot")
 	sprite.texture = pot_texture
+	if in_crib:
+		_crib = Sprite2D.new()
+		_crib.name = "CribRails"
+		_crib.texture = CRIB_RAILS
+		_crib.z_index = 1
+		add_child(_crib)
 	_circle = CircleShape2D.new()
 	_circle.radius = RADIUS
 	_hit_circle = CircleShape2D.new()
@@ -649,6 +662,12 @@ func _update_sprite(delta: float) -> void:
 	# raised pot stops a bullet.
 	sprite.visible = not carried or _flash_left > 0.0
 	sprite.scale = _squash * (0.6 if carried else 1.0)
+	if _crib:
+		if pot_state != PotState.GROUND:
+			_crib.queue_free()  # taken out of the crib: the crib tile stays, the rails go with the pot
+			_crib = null
+		else:
+			sprite.scale *= IN_CRIB_SCALE
 	if carried:
 		var t := _flash_left / BLOCK_FLASH_TIME
 		sprite.modulate = Color(1.0 + 3.0 * t, 1.0 + 3.0 * t, 1.0 + 3.0 * t, t)

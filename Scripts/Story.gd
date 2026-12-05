@@ -26,19 +26,19 @@ const CALM: Array[String] = [
 	"it's waiting for you", "sweet, sweet honey", "honey... honey...",
 ]
 const CARRYING: Array[String] = [
-	"it's yours", "hold it close", "don't let them take it", "they want to take it from you",
-	"nobody has to get hurt", "walk. just walk", "you're doing so well", "sweet honey",
+	"it's yours", "don't let them take it", "they want to take it from you",
+	"walk. just walk", "you're doing so well", "sweet honey",
 ]
 const FIGHTING: Array[String] = [
 	"don't let them", "they want to take it from you", "you're doing so well", "keep going",
-	"it's yours", "nobody takes it from you", "faster", "they're only animals", "don't stop",
+	"it's yours", "nobody takes it from you", "faster", "don't stop",
 	"they want it too",
 ]
-const LEAKING: Array[String] = ["it's leaking", "careful", "don't spill it", "shh... shh..."]
+const LEAKING: Array[String] = ["it's leaking", "careful", "don't spill it"]
 
 ## Seconds between ambient whispers (calm, fighting).
-const AMBIENT_CALM := Vector2(7.0, 14.0)
-const AMBIENT_FIGHT := Vector2(5.0, 10.0)
+const AMBIENT_CALM := Vector2(12.0, 22.0)
+const AMBIENT_FIGHT := Vector2(9.0, 16.0)
 ## Reactions to the same kind of thing come no closer together than this.
 const REACTION_GAP := 2.5
 
@@ -67,6 +67,10 @@ var _groups_seen: Dictionary = {}
 var _throws: int = 0
 var _blocks: int = 0
 var _raised_for: float = 0.0
+## Prompts waiting for their turn ([id, seconds]), and the breather between two prompts.
+const PROMPT_GAP := 0.8
+var _waiting: Array = []
+var _prompt_gap: float = 0.0
 var _pending: Dictionary = {}  # prompt id -> true while it waits for him to carry the pot
 var _prompt_left: Dictionary = {}  # prompt id -> seconds before it goes by itself
 var _fade_next: Color = Color(0, 0, 0, 0)
@@ -107,7 +111,7 @@ func fade_in_next_scene(color: Color) -> void:
 ##                   their bullets with the pot (goes once a bullet is blocked)
 ##   smg_room        a bigger gun lies here
 ##   patients_room   the patients' ward: the voices keep him from looking at them
-##   exit_near       nearly out: "bring it to me. in one piece"
+##   exit_near       nearly out: "bring it to me"
 func trigger(id: String) -> bool:
 	_check_scene()
 	_fired[id] = true
@@ -138,9 +142,7 @@ func trigger(id: String) -> bool:
 			whisper("a bigger gun...", "player")
 			whisper("take it. they deserve it", "edge", false, 1.5)
 		"patients_room":
-			whisper("don't look at them", "player")
-			whisper("they're sick. they don't matter", "edge", false, 1.6)
-			whisper("they want it too", "edge", false, 3.6)
+			whisper("they want it too", "edge")
 		"gallery":
 			whisper("they're waiting at the end", "edge")
 			whisper("keep your head down", "player", false, 1.4)
@@ -150,9 +152,6 @@ func trigger(id: String) -> bool:
 		"exit_near":
 			whisper("almost there...", "edge")
 			whisper("bring it to me", "center", true, 0.8)
-			whisper("in one piece", "center", true, 3.2)
-			if _pot and _pot.hp <= 0:
-				whisper("you broke this one too", "player", false, 5.2)
 		_:
 			push_warning("Story: no beat called '%s'" % id)
 			return false
@@ -194,7 +193,6 @@ func _teach_pot() -> void:
 		return
 	_fired["_pot_lesson"] = true
 	_queue_prompt("throw", 25.0)
-	_queue_prompt("hold", 25.0)
 
 
 # --- Voices --------------------------------------------------------------------------------
@@ -355,9 +353,16 @@ const PROMPTS := {
 }
 
 
-## Shows a prompt now; it goes by itself after `seconds` if he never does it.
+## Shows a prompt; it goes by itself after `seconds` if he never does it. Only one at a time:
+## if another is up (or one just went), this one waits its turn (_waiting).
 func _show(id: String, seconds: float) -> void:
-	if learned.has(id):
+	if learned.has(id) or _prompt_left.has(id):
+		return
+	if not _prompt_left.is_empty() or _prompt_gap > 0.0:
+		for w in _waiting:
+			if w[0] == id:
+				return
+		_waiting.append([id, seconds])
 		return
 	var t := tutorial()
 	if t == null:
@@ -378,14 +383,20 @@ func _queue_prompt(id: String, seconds: float) -> void:
 func _learn(id: String) -> void:
 	learned[id] = true
 	_pending.erase(id)
+	if _prompt_left.has(id):
+		_prompt_gap = PROMPT_GAP
 	_prompt_left.erase(id)
+	_waiting = _waiting.filter(func(w: Array) -> bool: return w[0] != id)
 	if _tutorial and is_instance_valid(_tutorial):
 		_tutorial.hide_prompt(id, true)
 
 
 func _drop_prompt(id: String) -> void:
 	_pending.erase(id)
+	if _prompt_left.has(id):
+		_prompt_gap = PROMPT_GAP
 	_prompt_left.erase(id)
+	_waiting = _waiting.filter(func(w: Array) -> bool: return w[0] != id)
 	if _tutorial and is_instance_valid(_tutorial):
 		_tutorial.hide_prompt(id, false)
 
@@ -395,6 +406,10 @@ func prompt_showing(id: String) -> bool:
 
 
 func _update_tutorial(delta: float) -> void:
+	_prompt_gap = maxf(0.0, _prompt_gap - delta)
+	if _prompt_left.is_empty() and _prompt_gap <= 0.0 and not _waiting.is_empty():
+		var next: Array = _waiting.pop_front()
+		_show(next[0], next[1])
 	var carrying := _player != null and _player.carried_pot != null
 	for id in _pending.keys():
 		if carrying:
@@ -464,6 +479,8 @@ func _check_scene() -> void:
 	_groups_seen.clear()
 	_pending.clear()
 	_prompt_left.clear()
+	_waiting.clear()
+	_prompt_gap = 0.0
 	_last_lines.clear()
 	_had_pot = false
 	_kills = 0
@@ -503,7 +520,7 @@ func _watch_player() -> void:
 	if _player.carried_pot and not _had_pot:
 		_had_pot = true
 		whisper("yes... yes", "player")
-		whisper(["it's yours", "sweet honey", "hold it close"].pick_random(), "edge", false, 1.2)
+		whisper(["it's yours", "sweet honey"].pick_random(), "edge", false, 1.2)
 
 
 func _watch_pot() -> void:
@@ -521,9 +538,9 @@ func _watch_pot() -> void:
 		_raised_for = 0.0
 	var hp: int = _pot.hp
 	if hp <= 0:
-		_low_once("empty", "you broke it. again.")
+		_low_once("empty", "no... no...")
 	elif hp <= maxi(1, _pot.max_hp / 4):
-		_low_once("quiet", "it's so quiet now...")
+		_low_once("quiet", "careful...")
 	elif hp <= _pot.max_hp / 2:
 		_low_once("leaking", "it's leaking...")
 
@@ -553,8 +570,7 @@ func _watch_patients() -> void:
 		whisper("they were in the way", "player")
 		whisper("only the honey matters", "edge", false, 1.4)
 	else:
-		_react("patient", ["they don't matter", "only the honey matters", "they would have taken it",
-			"quiet now", "don't look at them"], "player", 0.7)
+		_react("patient", ["only the honey matters", "they would have taken it"], "player", 0.7)
 
 
 # --- Reactions ---------------------------------------------------------------------------------
@@ -581,10 +597,9 @@ func _on_enemy_died(_enemy: Node) -> void:
 	_kills += 1
 	if _kills == 1:
 		whisper("good.", "player")
-		whisper("you already know how", "edge", false, 1.3)
 		_reaction_at["kill"] = Time.get_ticks_msec() / 1000.0
 	else:
-		_react("kill", ["another one", "good", "keep going", "they're only animals", "more"], "player", 0.35)
+		_react("kill", ["another one", "good", "keep going", "more"], "player", 0.35)
 
 
 func _on_pot_blocked() -> void:
@@ -597,7 +612,7 @@ func _on_pot_blocked() -> void:
 		whisper("careful! don't spill it", "player")
 		_reaction_at["block"] = Time.get_ticks_msec() / 1000.0
 	else:
-		_react("block", ["careful", "it's leaking", "don't let it break", "shh... shh..."], "player", 0.4)
+		_react("block", ["careful", "it's leaking"], "player", 0.4)
 
 
 func _on_pot_thrown() -> void:
@@ -607,7 +622,7 @@ func _on_pot_thrown() -> void:
 	if _throws == 1:
 		_react("throw", ["careful with it!"], "player")
 	else:
-		_react("throw", ["not like that", "you'll break it", "pick it up. pick it up"], "player", 0.3)
+		_react("throw", ["not like that", "pick it up. pick it up"], "player", 0.3)
 
 
 func _on_pot_splashed(_at: Vector2, killed: int) -> void:
@@ -620,13 +635,14 @@ func _on_game_over() -> void:
 		return
 	_pending.clear()
 	_prompt_left.clear()
+	_waiting.clear()
+	_prompt_gap = 0.0
 	if _tutorial and is_instance_valid(_tutorial):
 		_tutorial.hide_all()
 	if GameManager.game_over_reason in ["shot", "captured"]:
 		if _voices and is_instance_valid(_voices):
 			_voices.hush(0.3)
 		whisper("again.", "center", true, 0.6)
-		whisper("you already know how", "player", false, 2.0)
 
 
 func _on_escaped(_ending: String) -> void:
@@ -634,6 +650,8 @@ func _on_escaped(_ending: String) -> void:
 		return
 	_pending.clear()
 	_prompt_left.clear()
+	_waiting.clear()
+	_prompt_gap = 0.0
 	if _tutorial and is_instance_valid(_tutorial):
 		_tutorial.hide_all()
 	# The voices stop dead, mid-word (the ending reveal, ui/ending/ending_reveal.gd). From
@@ -665,33 +683,28 @@ func _watch_controls(delta: float) -> void:
 	_level_time += delta
 	if _start_position == Vector2.INF:
 		_start_position = _player.global_position
-	# WASD first, then SPACE once he walks
+	# WASD first
 	if not learned.has("move"):
 		if _player.global_position.distance_to(_start_position) > 48.0:
 			_learn("move")
 		elif _level_time > 1.5 and not prompt_showing("move"):
 			_show("move", 30.0)
-	elif not learned.has("dash"):
+	# SPACE once it's useful: the first time he gets hurt (after he has learned to shoot)
+	if not learned.has("dash"):
 		if _player.is_dashing():
 			_learn("dash")
-		elif not prompt_showing("dash") and not _dash_shown:
+		elif not _dash_shown and learned.has("shoot") and _player.health < _player.max_health:
 			_dash_shown = true  # only once per level
-			_show("dash", 14.0)
-	# E: someone (or a body) within reach
-	if not learned.has("strike"):
+			_show("dash", 12.0)
+	# E: once he can shoot, when someone (or a body) is within reach
+	if not learned.has("strike") and learned.has("shoot"):
 		if Input.is_action_just_pressed("Melee"):
 			_learn("strike")
 		elif not prompt_showing("strike") and _someone_near(_player.global_position, 56.0):
 			_show("strike", 10.0)
-	# R: the first time the magazine runs dry
+	# the wheel: once he owns a second gun (reloading is automatic: no prompt for it)
 	var gun = _player.get("gun")
 	if gun and _player.get("has_had_pot"):
-		if not learned.has("reload"):
-			if gun.is_reloading and prompt_showing("reload"):
-				_learn("reload")
-			elif gun.ammo <= 0 and not gun.is_reloading and not prompt_showing("reload"):
-				_show("reload", 12.0)
-		# the wheel: once he owns a second gun
 		var kind: String = gun.kind
 		if not learned.has("switch"):
 			if prompt_showing("switch") and _gun_kind != "" and kind != _gun_kind:
