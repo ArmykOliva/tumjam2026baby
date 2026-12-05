@@ -3,6 +3,8 @@ extends CharacterBody2D
 ## Base for every enemy. A Chaser is peaceful until alert() is called (the player's first shot,
 ## or a Chaser getting hit), then it stays hostile. The enemy types fill in _hostile().
 ##
+## Up close, any hostile Chaser punches instead (see _melee).
+##
 ## Each Chaser scene needs: Sprite2D, Pistol (with is_enemy_weapon on) and NavigationAgent2D.
 ## The level needs a NavigationRegion2D so they can walk around walls.
 
@@ -21,6 +23,15 @@ const SIGHT_MASK := 1
 ## How long it has to see the player before it fires, so it never shoots on the first frame.
 @export var reaction_time: float = 0.35
 
+@export_group("Melee")
+## When the player comes this close (centre to centre), the Chaser stops and hits instead of shooting.
+@export var melee_range: float = 24.0
+## The visible wind-up before the hit lands. Long enough to dash or step away.
+@export var melee_windup: float = 0.35
+@export var melee_cooldown: float = 1.0
+@export var melee_damage: int = 1
+@export var melee_arc_degrees: float = 100.0
+
 var hp: int
 var state: State = State.PEACEFUL
 var player: PlayerController
@@ -32,6 +43,9 @@ var seen_for: float = 0.0
 @onready var sprite: Sprite2D = $Sprite2D
 
 var _flash_tween: Tween
+var _melee_left: float = 0.0
+var _melee_cooldown_left: float = 0.0
+var _windup_fx: SwingEffect
 
 
 func _ready() -> void:
@@ -41,18 +55,23 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	player = get_tree().get_first_node_in_group("player") as PlayerController
+	_melee_cooldown_left = maxf(0.0, _melee_cooldown_left - delta)
 
 	if player == null or player.is_dead:
 		velocity = Vector2.ZERO
+		_cancel_melee()
 		_on_no_target()
 	else:
 		sees_player = can_see(player.global_position)
 		seen_for = seen_for + delta if sees_player else 0.0
 		var pot := Honeypot.find(get_tree())
 		if pot and pot.is_raised:
+			_cancel_melee()
 			_surround(delta, pot)
 		elif state == State.PEACEFUL:
 			_peaceful(delta)
+		elif _melee_left > 0.0 or _wants_melee():
+			_melee(delta)
 		else:
 			_hostile(delta)
 
@@ -78,6 +97,47 @@ func _surround(delta: float, pot: Honeypot) -> void:
 	else:
 		hold_still()
 	turn_toward(player.global_position, delta)
+
+
+## The player is close: stop, wind up (shown as a filling wedge), then hit. Up close the
+## Chaser only punches, it doesn't shoot.
+func _melee(delta: float) -> void:
+	hold_still()
+	_on_hold_fire()
+	turn_toward(player.global_position, delta)
+	var arc := deg_to_rad(melee_arc_degrees)
+
+	if _melee_left <= 0.0:
+		if _melee_cooldown_left > 0.0:
+			return  # between swings
+		_melee_left = melee_windup
+		_windup_fx = SwingEffect.spawn(self, global_position, rotation, melee_range, arc,
+			Color(1.0, 0.3, 0.3), melee_windup, true)
+		return
+
+	_melee_left -= delta
+	if _melee_left > 0.0:
+		return
+
+	_melee_left = 0.0
+	_melee_cooldown_left = melee_cooldown
+	SwingEffect.spawn(self, global_position, rotation, melee_range, arc, Color(1.0, 0.3, 0.3, 0.8), 0.12)
+	# The player can step out of reach or behind the Chaser during the wind-up.
+	var to_player := player.global_position - global_position
+	var in_reach := to_player.length() <= melee_range + 4.0
+	var in_front := absf(angle_difference(rotation, to_player.angle())) <= arc / 2.0 + 0.2
+	if in_reach and in_front and can_see(player.global_position):
+		player.take_damage(melee_damage)
+
+
+func _wants_melee() -> bool:
+	return sees_player and global_position.distance_to(player.global_position) <= melee_range
+
+
+func _cancel_melee() -> void:
+	_melee_left = 0.0
+	if is_instance_valid(_windup_fx):
+		_windup_fx.queue_free()
 
 
 ## Override in each enemy type.
@@ -123,6 +183,7 @@ func die() -> void:
 	remove_from_group("chasers")
 	velocity = Vector2.ZERO
 	set_physics_process(false)
+	_cancel_melee()
 	# The body stays as a corpse that bullets and people pass through.
 	set_deferred("collision_layer", 0)
 	set_deferred("collision_mask", 0)
@@ -139,6 +200,7 @@ func die() -> void:
 ## The pot is raised for too long: jump onto the player.
 func jump_at(target: Vector2) -> void:
 	set_physics_process(false)
+	_cancel_melee()
 	_on_hold_fire()
 	var stop := target - global_position.direction_to(target) * 9.0
 	var tween := create_tween()
