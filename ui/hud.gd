@@ -34,7 +34,8 @@ func _input_state() -> String:
 	for action in ["MoveUp", "MoveLeft", "MoveDown", "MoveRight", "Shoot", "RaisePot", "Reload"]:
 		if Input.is_action_pressed(action):
 			held.append(action)
-	return "input: " + (", ".join(held) if held.size() > 0 else "-")
+	# The frame count shows whether the game is running at all (it stops if the editor pauses it).
+	return "frame %d   input: %s" % [Engine.get_process_frames(), ", ".join(held) if held.size() > 0 else "-"]
 
 
 func _message(player: PlayerController, pot: Honeypot, chasers: Array[Node]) -> String:
