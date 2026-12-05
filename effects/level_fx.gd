@@ -4,7 +4,7 @@ extends Node
 ##   - The void: behind the level, wherever there's no building, bands and rings pump with the
 ##     music (faster and brighter with every music layer), flash on every kill and send a ring
 ##     out from where the body fell. In the real world it goes dark and still.
-##   - The kill kick: a short warm flash, a vignette and a small zoom punch. Kills close together
+##   - The kill kick: a faint warm flash, the screen edges pulsing dark red and a small zoom punch. Kills close together
 ##     stack up.
 
 const BACKDROP_SHADER := preload("res://effects/backdrop.gdshader")
@@ -84,7 +84,7 @@ func _on_kill(world_position: Vector2) -> void:
 	_combo_left = COMBO_TIME
 	var power := minf(1.0, 0.6 + 0.15 * _combo)
 	_flash = power
-	_vignette = minf(0.55, 0.25 + 0.08 * _combo)
+	_vignette = minf(0.6, 0.3 + 0.08 * _combo)
 	_screen_flash = 0.05 + 0.015 * minf(_combo, 3)
 	_add_ripple(get_viewport().get_canvas_transform() * world_position, power)
 	_punch(0.04 + 0.01 * minf(_combo, 4))
