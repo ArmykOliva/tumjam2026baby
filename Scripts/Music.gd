@@ -1,10 +1,10 @@
 extends Node
 ## The music, and the beat everything else can pulse to (autoload "Music").
 ##   - Menu (and the intro): the menu theme, looping.
-##   - A level: quiet at first. The first kill starts the theme; every kill after it moves one
-##     layer up. Each layer is the same loop with more instruments (audio/music/theme/0..4.wav),
-##     so the layers play together, locked to the same sample, and a kill only crossfades to
-##     the next one: the music never jumps in time.
+##   - A level: quiet at first. The alarm (GameManager.combat_started) starts the theme; every
+##     KILLS_PER_LAYER kills move it one layer up. Each layer is the same loop with more
+##     instruments (audio/music/theme/0..4.wav), so the layers play together, locked to the same
+##     sample, and a step up only crossfades to the next one: the music never jumps in time.
 ##   - The player dies: the music gets muffled. A restart goes back to quiet.
 ##   - After an escape the music fades out under the ending text; the real-world replay plays
 ##     the ending theme.
@@ -37,6 +37,8 @@ const ENDING_DB := -3.0
 const SILENT_DB := -80.0
 ## Crossfade when a kill moves the theme a layer up.
 const LAYER_FADE := 0.25
+## Kills it takes to move the theme a layer up.
+const KILLS_PER_LAYER := 3
 ## The theme's loop has 8 strong hits (every half bar at 83 bpm), the first one at 0.
 const HITS_PER_LOOP := 8
 ## The muffle when the player dies.
@@ -61,6 +63,7 @@ var _loop_seconds: float = 1.0
 var _scene: Node
 var _kills_seen: int = 0
 var _pending_flashes: int = 0
+var _kills_toward_layer: int = 0
 var _last_hit: int = -1
 var _recent_bodies: Array[Vector2] = []
 var _tweens: Dictionary = {}
@@ -78,6 +81,7 @@ func _ready() -> void:
 	get_tree().node_added.connect(_on_node_added)
 	GameManager.game_over_started.connect(_on_game_over)
 	GameManager.escaped.connect(_on_escaped)
+	GameManager.combat_started.connect(_on_combat_started)
 
 
 func _process(delta: float) -> void:
@@ -106,6 +110,13 @@ func intensity() -> float:
 
 
 ## Starts the theme or moves it a layer up (what a kill does).
+## Jumps straight to a layer (a checkpoint's respawn): starts the theme if it's quiet.
+func set_layer(target: int) -> void:
+	target = mini(target, THEME_LAYERS.size() - 1)
+	while layer < target:
+		layer_up()
+
+
 func layer_up() -> void:
 	if layer >= THEME_LAYERS.size() - 1:
 		return
@@ -158,6 +169,7 @@ func _enter_level(scene: Node) -> void:
 	mode = Mode.LEVEL
 	layer = -1
 	_kills_seen = _kill_count()
+	_kills_toward_layer = 0
 	_fade_out(_menu, 1.5, true)
 	_fade_out(_theme, 0.3, true)
 	_fade_out(_ending, 0.3, true)
@@ -183,8 +195,14 @@ func _count_kills() -> void:
 		_kills_seen += 1
 		if GameManager.is_game_over:
 			continue
-		layer_up()
 		_pending_flashes += 1
+		if layer < 0 or not _theme.playing:
+			layer_up()  # a kill before any alarm: the theme starts now
+			continue
+		_kills_toward_layer += 1
+		if _kills_toward_layer >= KILLS_PER_LAYER:
+			_kills_toward_layer = 0
+			layer_up()
 
 
 func _player_position() -> Vector2:
@@ -201,6 +219,13 @@ func _on_node_added(node: Node) -> void:
 		_recent_bodies.append((node as Sprite2D).global_position)
 		if _recent_bodies.size() > 8:
 			_recent_bodies.pop_front()
+
+
+## The alarm goes: the theme starts.
+func _on_combat_started() -> void:
+	if mode == Mode.LEVEL and (layer < 0 or not _theme.playing):
+		_kills_toward_layer = 0
+		layer_up()
 
 
 func _on_game_over() -> void:
