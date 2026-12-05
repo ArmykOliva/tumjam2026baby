@@ -103,7 +103,7 @@ func save(id: String) -> void:
 	data["has_had_pot"] = player.has_had_pot
 	var guns := []
 	for gun in player.guns:
-		guns.append({"kind": gun.kind, "ammo": gun.ammo})
+		guns.append({"kind": gun.kind, "ammo": gun.ammo, "reserve": gun.reserve})
 	data["guns"] = guns
 	data["gun"] = player.gun.kind if player.gun else "pistol"
 
@@ -217,6 +217,7 @@ func _restore(scene: Node) -> void:
 		var gun := player.gun_node(entry.kind)
 		if gun:
 			gun.ammo = entry.ammo
+			gun.reserve = entry.get("reserve", gun.reserve)
 	player.switch_to(saved.get("gun", "pistol"))
 	player.has_had_pot = saved.get("has_had_pot", false)
 

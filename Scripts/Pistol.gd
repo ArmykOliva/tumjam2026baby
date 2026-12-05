@@ -13,6 +13,8 @@ extends Node2D
 @export var damage: int = 1
 @export var fire_cooldown: float = 0.2
 @export var magazine_size: int = 6
+## Spare rounds beyond the magazine: reloads take from them. -1 = endless (the pistol).
+@export var reserve_max: int = -1
 @export var reload_time: float = 1.5
 
 @export var bullet_scene: PackedScene
@@ -46,6 +48,7 @@ extends Node2D
 @onready var muzzle: Marker2D = $Muzzle
 
 var ammo: int
+var reserve: int = -1
 var cooldown_remaining: float = 0.0
 var is_reloading: bool = false
 ## Seconds left until the reload is done.
@@ -58,6 +61,7 @@ var _reload_step: int = -1
 
 func _ready() -> void:
 	ammo = magazine_size
+	reserve = reserve_max
 
 
 func _process(delta: float) -> void:
@@ -68,7 +72,10 @@ func _process(delta: float) -> void:
 		reload_left -= delta
 		_advance_reload()
 		if reload_left <= 0.0:
-			ammo = magazine_size
+			var take := magazine_size - ammo if reserve < 0 else mini(magazine_size - ammo, reserve)
+			ammo += take
+			if reserve >= 0:
+				reserve -= take
 			is_reloading = false
 			reload_left = 0.0
 
@@ -117,11 +124,11 @@ func shoot() -> bool:
 
 
 func reload() -> void:
-	if is_reloading or ammo == magazine_size:
+	if is_reloading or ammo == magazine_size or reserve == 0:
 		return
 	is_reloading = true
 	reload_left = reload_time
-	_reload_steps = reload_steps(magazine_size - ammo)
+	_reload_steps = reload_steps(magazine_size - ammo if reserve < 0 else mini(magazine_size - ammo, reserve))
 	_reload_step = -1
 	# the empty mag drops out and stays on the floor (the shotgun has none)
 	if kind != "shotgun" and is_inside_tree():
@@ -189,6 +196,12 @@ func reload_progress() -> float:
 func refill() -> void:
 	cancel_reload()
 	ammo = magazine_size
+	reserve = reserve_max
+
+
+## Out of everything: an empty magazine and no spare rounds (never for an endless gun).
+func is_spent() -> bool:
+	return reserve == 0 and ammo <= 0
 
 
 func spawn_bullet(angle_offset: float = 0.0) -> Bullet:

@@ -30,9 +30,9 @@ texture = ExtResource("3_tex")
 
 [node name="Pistol" parent="." index="2"]
 position = Vector2(60, 60)
-fire_cooldown = 1.2
+fire_cooldown = 0.95
 magazine_size = 3
-inaccuracy_degrees = 6.0
+inaccuracy_degrees = 4.0
 reload_time = 1.8
 
 [node name="Shield" type="AnimatableBody2D" parent="."]

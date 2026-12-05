@@ -13,7 +13,7 @@ collision_mask = 343
 motion_mode = 1
 script = ExtResource("1_q773n")
 move_speed = 100.0
-detection_range = 230.0
+detection_range = 280.0
 attack_range = 130.0
 max_health = 1
 
@@ -27,9 +27,9 @@ shape = SubResource("CircleShape2D_ob4pf")
 position = Vector2(100, 0)
 scale = Vector2(0.4, 0.4)
 is_enemy_weapon = true
-fire_cooldown = 0.75
-inaccuracy_degrees = 4.0
-bullet_speed = Vector2(420, 460)
+fire_cooldown = 0.55
+inaccuracy_degrees = 2.5
+bullet_speed = Vector2(540, 600)
 
 [node name="RayCast2D" type="RayCast2D" parent="." unique_id=279925831]
 collision_mask = 259

@@ -53,7 +53,7 @@ var has_navigation_target: bool = false
 @export var hear_range: float = 260.0
 @export var hear_through_walls: float = 120.0
 ## How long it takes to react once it notices him (random between x and y), in seconds.
-@export var notice_time: Vector2 = Vector2(0.35, 0.5)
+@export var notice_time: Vector2 = Vector2(0.22, 0.32)
 ## Out of sight this long, it gives up the chase and searches.
 @export var lose_time: float = 3.0
 ## How long it searches where it lost him before it walks back.

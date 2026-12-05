@@ -10,7 +10,7 @@ extends Enemy
 ## How fast it turns to aim, in radians per second.
 @export var turn_speed: float = 5.0
 ## How long it has to see the player before it fires, so it never shoots on the first frame.
-@export var reaction_time: float = 0.3
+@export var reaction_time: float = 0.22
 
 ## What stops a bullet before it reaches the player: walls (layer 1), and low furniture and the
 ## other enemies (layer 3). Sight ignores those, so seeing the player doesn't mean the shot is clear.
