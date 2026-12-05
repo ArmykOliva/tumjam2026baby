@@ -24,12 +24,14 @@ const ECHO_DARKEN := 0.5
 const ECHO_AMOUNT := 8.0  # max horizontal offset of the echo, px
 const ECHO_SPEED := 2.0
 const ECHO_VERTICAL_OFFSET := 30.0  # fixed vertical offset of the echo, px
+const ECHO_HORIZONTAL_OFFSET := 0.0  # fixed horizontal offset of the echo, px
 # Second echo underneath: darker, wider swing, own timing (trailing look).
 const ECHO2_DARKEN := 0.25
 const ECHO2_AMOUNT := 16.0
 const ECHO2_VERTICAL_OFFSET := 40.0
 const ECHO2_SPEED := 2.0   # oscillation speed, rad/s (independent of ECHO_SPEED)
-const ECHO2_PHASE := PI     # phase shift; PI = opposite direction to echo1
+const ECHO2_PHASE := PI /12    # phase shift; PI = opposite direction to echo1
+const ECHO2_HORIZONTAL_OFFSET := 0.0  # fixed horizontal offset of echo2, px
 
 enum State { IDLE, ACTIVE }
 
@@ -121,8 +123,8 @@ func _update_logo_echo() -> void:
 	# Echo slides right -> left -> right, always (idle or active).
 	_echo_offset = sin(pulse_t * ECHO_SPEED) * ECHO_AMOUNT
 	_echo2_offset = sin(pulse_t * ECHO2_SPEED + ECHO2_PHASE) * ECHO2_AMOUNT
-	_logo_echo.position = logo.position + Vector2(_echo_offset, ECHO_VERTICAL_OFFSET)
-	_logo_echo2.position = logo.position + Vector2(_echo2_offset, ECHO2_VERTICAL_OFFSET)
+	_logo_echo.position = logo.position + Vector2(_echo_offset + ECHO_HORIZONTAL_OFFSET, ECHO_VERTICAL_OFFSET)
+	_logo_echo2.position = logo.position + Vector2(_echo2_offset + ECHO2_HORIZONTAL_OFFSET, ECHO2_VERTICAL_OFFSET)
 
 func _on_cursor_activity() -> void:
 	if state == State.IDLE:
@@ -186,8 +188,8 @@ func _logo_target_pos() -> Vector2:
 ## p is the visual top-left of the logo texture.
 func _set_logo_pos(p: Vector2) -> void:
 	logo.position = p
-	_logo_echo.position = p + Vector2(_echo_offset, ECHO_VERTICAL_OFFSET)
-	_logo_echo2.position = p + Vector2(_echo2_offset, ECHO2_VERTICAL_OFFSET)
+	_logo_echo.position = p + Vector2(_echo_offset + ECHO_HORIZONTAL_OFFSET, ECHO_VERTICAL_OFFSET)
+	_logo_echo2.position = p + Vector2(_echo2_offset + ECHO2_HORIZONTAL_OFFSET, ECHO2_VERTICAL_OFFSET)
 
 func _tween_logo(target: Vector2) -> void:
 	var from := logo.position
