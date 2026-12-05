@@ -18,6 +18,10 @@
 [ext_resource type="Texture2D" path="res://aseprite/playerReloadSMG.png" id="41_reload_smg"]
 [ext_resource type="Texture2D" path="res://aseprite/playerReloadShotgun.png" id="42_reload_shotgun"]
 [ext_resource type="Texture2D" path="res://aseprite/playerGunLowered.png" id="43_lowered"]
+[ext_resource type="Texture2D" path="res://aseprite/playerStrikePistol.png" id="44_strike_pistol"]
+[ext_resource type="Texture2D" path="res://aseprite/playerStrikeLowered.png" id="45_strike_lowered"]
+[ext_resource type="Texture2D" path="res://aseprite/playerStrikeSMG.png" id="46_strike_smg"]
+[ext_resource type="Texture2D" path="res://aseprite/playerStrikeShotgun.png" id="47_strike_shotgun"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_ob4pf"]
 radius = 70.0
@@ -32,6 +36,10 @@ body_plain = ExtResource("4_plain")
 body_gun = ExtResource("4_plain")
 body_pot = ExtResource("6_pot")
 body_lowered = ExtResource("43_lowered")
+strike_pistol = ExtResource("44_strike_pistol")
+strike_lowered = ExtResource("45_strike_lowered")
+strike_smg = ExtResource("46_strike_smg")
+strike_shotgun = ExtResource("47_strike_shotgun")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1865255658]
 shape = SubResource("CircleShape2D_ob4pf")
