@@ -32,6 +32,10 @@ extends Node2D
 ## Each foot stays under its own side of the body whatever the angle (see _place_feet), so even
 ## a full sideways turn keeps them attached: they step sideways, under the shoulders.
 @export_range(0.0, 90.0) var legs_turn_limit: float = 90.0
+## How long the steps are when walking sideways to where the body faces, as a share of a full step.
+## The body is narrow front to back, and a full step sideways would put a foot past the shoulders,
+## off on its own (the art is just feet). Walking diagonally to the aim is in between.
+@export_range(0.0, 1.0) var sidestep_length: float = 0.6
 @export var category_material: Material
 ## The body left on the floor when the character dies (head toward +X). It stays for the rest of the run,
 ## lying along the killing shot, with a pool spreading under it (blood system). In the "bodies" group.
@@ -54,6 +58,8 @@ var _foot_straight: Array[Texture2D] = []
 var _foot_diagonal: Array[Texture2D] = []
 ## How far each foot sits to the side of the centre in the legs art, in pixels (its hip).
 var _hips: Array[float] = []
+## Per foot, per frame: how far the foot is ahead of (+) or behind (-) the hip in that frame.
+var _steps: Array[PackedFloat32Array] = []
 ## Split sheets, shared by every character that uses the same art: "path|side|diagonal|grid" -> Image.
 static var _halves := {}
 var _poses := {}  # sheet -> its texture with the normal map
@@ -79,6 +85,7 @@ func _ready() -> void:
 			_foot_straight.append(straight)
 			_foot_diagonal.append(_texture_from(_half(legs_sheet_45, side, true), _half(legs_normal_45, side, true)) if legs_sheet_45 else null)
 			_hips.append(_hip(_half(legs_sheet, side, false)))
+			_steps.append(_step_offsets(_half(legs_sheet, side, false)))
 		legs = feet[0]
 	body = _sprite("Body", body_sheet, body_normal, body_frames, 1)
 
@@ -195,6 +202,17 @@ func _hip(half: Image) -> float:
 	return total / count if count > 0 else 0.0
 
 
+## How far the foot is ahead of the centre in each frame of the (straight) legs art.
+func _step_offsets(half: Image) -> PackedFloat32Array:
+	var cell := Vector2i(half.get_width() / legs_columns, half.get_height() / legs_rows)
+	var offsets := PackedFloat32Array()
+	for frame in legs_columns * legs_rows:
+		var origin := Vector2i(frame % legs_columns * cell.x, frame / legs_columns * cell.y)
+		var used := half.get_region(Rect2i(origin, cell)).get_used_rect()
+		offsets.append(used.get_center().x - cell.x / 2.0 if used.size != Vector2i.ZERO else 0.0)
+	return offsets
+
+
 ## Face the legs toward one of 8 directions, turning only in 90-degree steps (see legs_sheet_45).
 ## Returns the angle they now show.
 func _face_legs(angle: float) -> float:
@@ -219,11 +237,16 @@ func _face_legs(angle: float) -> float:
 ## feet around the centre, and walking sideways they'd end up in front of and behind the body
 ## (which is narrow front to back). So each foot is moved back to its hip: the stride turns where
 ## the character goes, the hips stay where the body faces.
+## Steps sideways to the body are also shortened (sidestep_length): the foot is pulled back toward
+## its hip along the walking direction.
 func _place_feet(shown: float) -> void:
 	var turn := shown - global_rotation
+	var shorten := (1.0 - sidestep_length) * absf(sin(turn))
 	for side in feet.size():
 		var hip := Vector2(0.0, _hips[side])
-		feet[side].position = hip - hip.rotated(turn)
+		var foot := feet[side]
+		var step := Vector2(_steps[side][foot.frame] if foot.frame < _steps[side].size() else 0.0, 0.0)
+		foot.position = hip - hip.rotated(turn) - (step * shorten).rotated(turn)
 
 
 func _is_dead() -> bool:
