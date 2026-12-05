@@ -12,6 +12,8 @@
 [ext_resource type="Texture2D" path="res://Sprites/player/legs_45_n.png" id="12_legs45_n"]
 [ext_resource type="Texture2D" path="res://aseprite/playerDead.png" id="13_dead"]
 [ext_resource type="Texture2D" path="res://aseprite/playerDead_n.png" id="14_dead_n"]
+[ext_resource type="PackedScene" path="res://Scenes/SMG.tscn" id="15_smg"]
+[ext_resource type="PackedScene" path="res://Scenes/Shotgun.tscn" id="16_shotgun"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_ob4pf"]
 radius = 70.0
@@ -43,6 +45,14 @@ scale = Vector2(0.4, 0.4)
 
 [node name="Sprite2D" parent="Pistol" index="0"]
 visible = false
+
+[node name="SMG" parent="." instance=ExtResource("15_smg")]
+position = Vector2(284.4, 100)
+scale = Vector2(0.4, 0.4)
+
+[node name="Shotgun" parent="." instance=ExtResource("16_shotgun")]
+position = Vector2(284.4, 70)
+scale = Vector2(0.4, 0.4)
 
 [node name="Look" type="Node2D" parent="."]
 script = ExtResource("8_look")

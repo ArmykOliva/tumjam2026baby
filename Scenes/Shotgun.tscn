@@ -1,0 +1,21 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" uid="uid://cqahfqfwtwx22" path="res://Scenes/Pistol.tscn" id="1_pistol"]
+[ext_resource type="Texture2D" path="res://aseprite/playerHoldingShotgun.png" id="2_body"]
+
+[node name="Shotgun" instance=ExtResource("1_pistol")]
+fire_cooldown = 0.7
+magazine_size = 6
+reload_time = 1.8
+kind = "shotgun"
+display_name = "Shotgun"
+pellets = 7
+spread_degrees = 24.0
+inaccuracy_degrees = 2.5
+bullet_speed = Vector2(850, 1100)
+bullet_lifetime = 0.28
+recoil_push = 130.0
+player_body = ExtResource("2_body")
+
+[node name="Sprite2D" parent="." index="0"]
+visible = false

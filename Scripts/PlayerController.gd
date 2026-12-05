@@ -1,8 +1,20 @@
 class_name PlayerController
 extends CharacterBody2D
+## The player.
+##   - WASD walk, Space dash, the body turns to the cursor.
+##   - Guns: he starts with the pistol and keeps every gun he picks up (WeaponPickup). LMB fires
+##     (held down for the SMG), R reloads, the mouse wheel or 1 / 2 / 3 switch guns.
+##   - The honeypot (RMB, or Shift on a touchpad): a short tap throws it at the cursor; held, it is
+##     raised as a shield for as long as it's held, and lowered when let go. No shooting while
+##     it's raised.
+##   - E punches whatever is in front of him, and makes a mess of any body on the floor there.
+
+## A gun was put in his hand (picked up or switched to).
+signal gun_changed(gun: Pistol)
 
 @export var move_speed: float = 300.0
 
+## The pistol he starts with. `gun` is the one in his hand.
 @onready var pistol: Pistol = $Pistol
 ## The look (Look: body, legs, dead body) and its drawn body; the placeholder sprite without one.
 @onready var look: CharacterLook = get_node_or_null("Look") as CharacterLook
@@ -10,6 +22,9 @@ extends CharacterBody2D
 @onready var body_shape: CollisionShape2D = $CollisionShape2D
 
 @export var max_health: int = 5
+
+## The gun slots in order: keys 1, 2, 3, and the order the wheel goes through them.
+const GUN_SLOTS: Array[String] = ["pistol", "smg", "shotgun"]
 
 ## What a punch can hit: walls and breakables (layer 1) and enemies (Enemy.tscn uses value 4,
 ## the enemies layer is 8).
@@ -31,8 +46,18 @@ const TOUCH_MASK := 4 | 8
 @export var melee_arc_degrees: float = 100.0
 @export var melee_cooldown: float = 0.35
 
+@export_group("Guns")
+## A moment to bring a gun up after switching to it, before it can fire (s).
+@export var switch_time: float = 0.12
+## How fast the shove of a gun's recoil dies away (px/s per second).
+@export var recoil_damping: float = 2000.0
+
+@export_group("Honeypot")
+## RMB / Shift let go before this (s) throws the pot; held longer, the pot is raised as a shield.
+@export var pot_tap_time: float = 0.2
+
 @export_group("Sprites")
-## Before the pot is picked up (the gun in hand).
+## Before the pot is picked up (the gun in hand). Guns with their own player_body use that instead.
 @export var body_plain: Texture2D
 ## Carrying the pot on the shoulder, gun in hand.
 @export var body_gun: Texture2D
@@ -44,6 +69,10 @@ var health: int
 var is_dead: bool = false
 ## The honeypot while the player carries it, otherwise null. Set by the Honeypot.
 var carried_pot: Honeypot = null
+## The gun in his hand.
+var gun: Pistol
+## The guns he has, in slot order (GUN_SLOTS).
+var guns: Array[Pistol] = []
 
 var dash_left: float = 0.0
 var dash_cooldown_left: float = 0.0
@@ -51,9 +80,20 @@ var invulnerable_left: float = 0.0
 var dash_direction: Vector2 = Vector2.RIGHT
 var melee_cooldown_left: float = 0.0
 var _trail_wait: float = 0.0
+## The shove of the last shot, added to his movement until it dies away.
+var _recoil: Vector2 = Vector2.ZERO
+## How long RMB / Shift has been held with the pot on his shoulder (s); negative when it isn't.
+var _pot_hold: float = -1.0
+
 
 func _ready() -> void:
 	health = max_health
+	for child in get_children():
+		if child is Pistol:
+			(child as Pistol).visible = false
+	guns = [pistol]
+	_equip(pistol)
+
 
 func _physics_process(delta: float) -> void:
 	if is_dead:
@@ -68,12 +108,29 @@ func _physics_process(delta: float) -> void:
 		velocity = dash_direction * move_speed * dash_speed_multiplier
 	else:
 		handle_movement()
+	velocity += _recoil
+	_recoil = _recoil.move_toward(Vector2.ZERO, recoil_damping * delta)
 	handle_rotation()
 	move_and_slide()
 	handle_door_collisions(velocity, delta)
-	handle_pot()
+	handle_pot(delta)
 	handle_attack()
 	update_sprites(delta)
+
+
+## The mouse wheel and 1 / 2 / 3 switch guns. (Handled as events: a wheel click is pressed and
+## let go in the same frame.)
+func _unhandled_input(event: InputEvent) -> void:
+	if is_dead:
+		return
+	if event.is_action_pressed("NextWeapon"):
+		cycle_gun(1)
+	elif event.is_action_pressed("PrevWeapon"):
+		cycle_gun(-1)
+	else:
+		for i in GUN_SLOTS.size():
+			if event.is_action_pressed("Weapon%d" % (i + 1)):
+				switch_to(GUN_SLOTS[i])
 
 
 func handle_movement() -> void:
@@ -115,12 +172,17 @@ func is_dashing() -> bool:
 	return dash_left > 0.0
 
 
+## A shove, e.g. the shotgun's recoil (GunFx calls it). Dies away by itself.
+func recoil(push: Vector2) -> void:
+	_recoil += push
+
+
 ## Faces the cursor. The gun is held in the right hand, beside the centre, so the player turns a
 ## little further for the barrel (not his centre) to point at the cursor.
 func handle_rotation() -> void:
 	var to_mouse := get_global_mouse_position() - global_position
 	var angle := to_mouse.angle()
-	var barrel := (pistol.muzzle.global_position - global_position).rotated(-global_rotation).y
+	var barrel := (gun.muzzle.global_position - global_position).rotated(-global_rotation).y
 	if to_mouse.length() > absf(barrel) + 1.0:
 		angle -= asin(barrel / to_mouse.length())
 	rotation = angle
@@ -128,10 +190,12 @@ func handle_rotation() -> void:
 
 ## Picks the body pose for what he holds.
 func update_sprites(_delta: float) -> void:
-	if carried_pot == null:
-		_show_body(body_plain)
-	elif is_pot_raised():
+	if is_pot_raised():
 		_show_body(body_pot, 2, 1)
+	elif gun and gun.player_body:
+		_show_body(gun.player_body)
+	elif carried_pot == null:
+		_show_body(body_plain)
 	else:
 		_show_body(body_gun)
 
@@ -150,36 +214,126 @@ func _show_body(texture: Texture2D, frames: int = 1, frame: int = 0) -> void:
 	sprite.frame = frame
 
 
-## Hold RMB (or Shift on a touchpad) to raise the pot. While it is raised the gun is put away.
-func handle_pot() -> void:
+# --- Guns --------------------------------------------------------------------
+
+## The gun of that kind ("pistol", "smg", "shotgun") he can hold, had or not, or null.
+func gun_node(kind: String) -> Pistol:
+	for child in get_children():
+		if child is Pistol and (child as Pistol).kind == kind:
+			return child
+	return null
+
+
+func has_gun(kind: String) -> bool:
+	var found := gun_node(kind)
+	return found != null and guns.has(found)
+
+
+## Picks up a gun: he has it from now on, with a full magazine, and it goes in his hand.
+## Picking up one he has already refills it. False if he can't hold that kind of gun.
+func give_gun(kind: String) -> bool:
+	var found := gun_node(kind)
+	if found == null or is_dead:
+		return false
+	if not guns.has(found):
+		guns.append(found)
+		guns.sort_custom(func(a: Pistol, b: Pistol) -> bool:
+			return GUN_SLOTS.find(a.kind) < GUN_SLOTS.find(b.kind))
+	found.refill()
+	_equip(found, true)
+	return true
+
+
+## Puts the gun of that kind in his hand, if he has it.
+func switch_to(kind: String) -> void:
+	var found := gun_node(kind)
+	if found and guns.has(found) and found != gun:
+		_equip(found)
+
+
+## The next (+1) or previous (-1) of his guns, round and round.
+func cycle_gun(step: int) -> void:
+	if guns.size() < 2:
+		return
+	var index := guns.find(gun)
+	_equip(guns[posmod(index + step, guns.size())])
+
+
+func _equip(new_gun: Pistol, force: bool = false) -> void:
+	if new_gun == gun and not force:
+		return
+	if gun and gun != new_gun:
+		gun.cancel_reload()  # put away half reloaded: the reload starts over next time
+		gun.visible = false
+	gun = new_gun
+	gun.visible = not is_pot_raised()
+	gun.cooldown_remaining = maxf(gun.cooldown_remaining, switch_time)
+	if gun.ammo <= 0:
+		gun.reload()
+	if look and is_inside_tree():
+		look.kick(-1.5)  # brought up: a little jolt forward
+	update_sprites(0.0)
+	gun_changed.emit(gun)
+
+
+func handle_attack() -> void:
+	# The raised pot takes both hands.
+	if is_pot_raised():
+		return
+
+	var trigger := Input.is_action_pressed("Shoot") if gun.automatic else Input.is_action_just_pressed("Shoot")
+	if trigger:
+		gun.shoot()
+
+	if Input.is_action_just_pressed("Reload"):
+		gun.reload()
+
+	if Input.is_action_just_pressed("Melee") and melee_cooldown_left <= 0.0:
+		punch()
+
+
+# --- Honeypot ------------------------------------------------------------------
+
+## RMB (or Shift on a touchpad) with the pot on his shoulder: a tap throws it at the cursor,
+## held past pot_tap_time it goes up as a shield until let go. While it is up the gun is put away.
+func handle_pot(delta: float) -> void:
+	if carried_pot == null:
+		_pot_hold = -1.0
+	else:
+		var held := Input.is_action_pressed("RaisePot")
+		if Input.is_action_just_pressed("RaisePot"):
+			_pot_hold = 0.0
+		if _pot_hold >= 0.0:
+			if held:
+				_pot_hold += delta
+				if _pot_hold >= pot_tap_time:
+					carried_pot.set_raised(true)
+			else:
+				# let go: after a tap it flies, after a hold it comes down
+				if _pot_hold < pot_tap_time and not carried_pot.is_raised:
+					throw_pot()
+				elif carried_pot:
+					carried_pot.set_raised(false)
+				_pot_hold = -1.0
+		elif not held and carried_pot.is_raised:
+			carried_pot.set_raised(false)
+	gun.visible = not is_pot_raised()
+
+
+## Throws the pot he carries at the cursor.
+func throw_pot() -> void:
 	if carried_pot:
-		carried_pot.set_raised(Input.is_action_pressed("RaisePot"))
-	pistol.visible = not is_pot_raised()
+		carried_pot.throw_to(get_global_mouse_position())
 
 
 func is_pot_raised() -> bool:
 	return carried_pot != null and carried_pot.is_raised
 
 
-func handle_attack() -> void:
-	if Input.is_action_just_pressed("Shoot"):
-		if is_pot_raised():
-			carried_pot.throw_to(get_global_mouse_position())
-		else:
-			pistol.shoot()
+# --- Melee ---------------------------------------------------------------------
 
-	# The raised pot takes both hands.
-	if is_pot_raised():
-		return
-
-	if Input.is_action_just_pressed("Reload"):
-		pistol.reload()
-
-	if Input.is_action_just_pressed("Melee") and melee_cooldown_left <= 0.0:
-		punch()
-
-
-## E: hits whatever is right in front of the player. A wall in the way takes the hit.
+## E: hits whatever is right in front of the player. A wall in the way takes the hit. A body
+## lying there gets messier with every punch (Scripts/gore.gd).
 func punch() -> void:
 	melee_cooldown_left = melee_cooldown
 	var arc := deg_to_rad(melee_arc_degrees)
@@ -191,6 +345,9 @@ func punch() -> void:
 		if blood and target is Node2D:
 			blood.hit(target, (target as Node2D).global_position, Vector2.from_angle(rotation), melee_damage)
 		target.take_damage(melee_damage)
+	var body := Gore.body_in_reach(self, global_position, rotation, melee_reach + Gore.BODY_RADIUS, arc)
+	if body:
+		Gore.punch_body(body, Vector2.from_angle(rotation))
 
 
 func take_damage(damage: int) -> void:
@@ -291,7 +448,7 @@ func _spawn_trail_ghost() -> void:
 	var tween := ghost.create_tween()
 	tween.tween_property(ghost, "modulate:a", 0.0, 0.2)
 	tween.tween_callback(ghost.queue_free)
-	
+
 func handle_door_collisions(
 	intended_velocity: Vector2,
 	delta: float
