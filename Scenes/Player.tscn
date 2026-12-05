@@ -22,6 +22,16 @@
 [ext_resource type="Texture2D" path="res://aseprite/playerStrikeLowered.png" id="45_strike_lowered"]
 [ext_resource type="Texture2D" path="res://aseprite/playerStrikeSMG.png" id="46_strike_smg"]
 [ext_resource type="Texture2D" path="res://aseprite/playerStrikeShotgun.png" id="47_strike_shotgun"]
+[ext_resource type="Texture2D" path="res://aseprite/humans/playerHoldingGun_real.png" id="rw_0"]
+[ext_resource type="Texture2D" path="res://aseprite/playerHoldingSMG.png" id="rw_src_1"]
+[ext_resource type="Texture2D" path="res://aseprite/humans/playerHoldingSMG_real.png" id="rw_1"]
+[ext_resource type="Texture2D" path="res://aseprite/playerHoldingShotgun.png" id="rw_src_2"]
+[ext_resource type="Texture2D" path="res://aseprite/humans/playerHoldingShotgun_real.png" id="rw_2"]
+[ext_resource type="Texture2D" path="res://aseprite/humans/playerGunLowered_real.png" id="rw_3"]
+[ext_resource type="Texture2D" path="res://aseprite/humans/player_pot_real.png" id="rw_4"]
+[ext_resource type="Texture2D" path="res://aseprite/humans/playerReloadPistol_real.png" id="rw_5"]
+[ext_resource type="Texture2D" path="res://aseprite/humans/playerReloadSMG_real.png" id="rw_6"]
+[ext_resource type="Texture2D" path="res://aseprite/humans/playerReloadShotgun_real.png" id="rw_7"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_ob4pf"]
 radius = 70.0
@@ -77,6 +87,7 @@ scale = Vector2(0.4, 0.4)
 
 [node name="Look" type="Node2D" parent="."]
 script = ExtResource("8_look")
+real_world_swaps = {ExtResource("4_plain"): ExtResource("rw_0"), ExtResource("rw_src_1"): ExtResource("rw_1"), ExtResource("rw_src_2"): ExtResource("rw_2"), ExtResource("43_lowered"): ExtResource("rw_3"), ExtResource("6_pot"): ExtResource("rw_4"), ExtResource("40_reload_pistol"): ExtResource("rw_5"), ExtResource("41_reload_smg"): ExtResource("rw_6"), ExtResource("42_reload_shotgun"): ExtResource("rw_7")}
 body_sheet = ExtResource("4_plain")
 body_normal = ExtResource("9_plain_n")
 legs_sheet = ExtResource("7_legs")

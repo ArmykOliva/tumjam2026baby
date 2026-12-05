@@ -13,6 +13,8 @@ signal finished
 ## Playback speed. A bit slower than the game, so the player can follow.
 const SPEED := 0.8
 const GUARD_TINT := Color(0.55, 0.7, 1.0)
+## The dead in the replay: the person they were, darkened and bloodied.
+const DEAD_TINT := Color(0.55, 0.3, 0.3)
 const KILL_COLOR := Color(1.0, 0.25, 0.25)
 const SPLASH_COLOR := Color(1.0, 0.95, 0.85)
 ## The pot's size while carried (it is drawn at this size on the player's shoulder).
@@ -82,7 +84,7 @@ func _build_stand_ins() -> void:
 	_player.visible = false
 	add_child(_player)
 	for look in recorder.enemy_looks:
-		_enemies.append(_stand_in(look, GUARD_TINT))
+		_enemies.append(_stand_in(look, Color.WHITE))  # people, not tinted guards
 
 	_baby = Sprite2D.new()
 	_baby.texture = EndingReveal.baby_texture(GameManager.harm)
@@ -97,7 +99,8 @@ func _build_stand_ins() -> void:
 
 func _stand_in(look: Dictionary, tint: Color) -> Sprite2D:
 	var sprite := Sprite2D.new()
-	sprite.texture = look.get("texture")
+	# the real world: the human each one really was (CharacterLook.real_world_swaps)
+	sprite.texture = CharacterLook.to_real(look.get("texture"))
 	sprite.scale = look.get("scale", Vector2.ONE)
 	sprite.hframes = look.get("hframes", 1)
 	sprite.vframes = look.get("vframes", 1)
@@ -189,7 +192,7 @@ func _show(t: float) -> void:
 		player_shown = p[3]
 		_player.visible = player_shown
 		_player.frame = 0
-		_player.texture = p[4]
+		_player.texture = CharacterLook.to_real(p[4])  # him, with her in his arms
 		_player.hframes = p[5]
 		_player.vframes = p[6]
 		_player.frame = p[7]
@@ -226,7 +229,7 @@ func _show(t: float) -> void:
 				sprite.global_position = death.pos
 				sprite.global_rotation = death.rot
 				sprite.z_index = -1
-				sprite.modulate = GUARD_TINT.darkened(0.7)
+				sprite.modulate = DEAD_TINT
 			continue
 		var to: Variant = b.enemies[k] if k < b.enemies.size() and b.enemies[k] != null else from
 		sprite.visible = true
@@ -234,7 +237,7 @@ func _show(t: float) -> void:
 		sprite.global_position = (from[0] as Vector2).lerp(to[0], w)
 		sprite.global_rotation = lerp_angle(from[1], to[1], w)
 		sprite.z_index = 0
-		sprite.modulate = GUARD_TINT
+		sprite.modulate = Color.WHITE
 
 	_bullets = a.bullets
 	queue_redraw()
