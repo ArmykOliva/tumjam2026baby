@@ -3,7 +3,9 @@ extends CharacterBody2D
 ## The player.
 ##   - WASD walk, Space dash, the body turns to the cursor.
 ##   - Guns: he starts with the pistol and keeps every gun he picks up (WeaponPickup). LMB fires
-##     (held down for the SMG), R reloads, the mouse wheel or 1 / 2 / 3 switch guns.
+##     (held down for the SMG), R reloads, the mouse wheel or 1 / 2 / 3 switch guns. Until he first
+##     picks up the honeypot the gun stays lowered: no shooting, no reloading.
+##   - Reloading plays the gun's player_reload_body along the reload (Pistol.reload_frame()).
 ##   - The honeypot (RMB, or Shift on a touchpad): a short tap throws it at the cursor; held, it is
 ##     raised as a shield for as long as it's held, and lowered when let go. No shooting while
 ##     it's raised.
@@ -63,12 +65,21 @@ const TOUCH_MASK := 4 | 8
 @export var body_gun: Texture2D
 ## Two frames: the pot on the shoulder with the gun put away (reloading), the pot held up.
 @export var body_pot: Texture2D
+## Before he has had the pot: the gun held low by the hip, not aimed.
+@export var body_lowered: Texture2D
 
 
 var health: int
 var is_dead: bool = false
 ## The honeypot while the player carries it, otherwise null. Set by the Honeypot.
-var carried_pot: Honeypot = null
+var carried_pot: Honeypot = null:
+	set(value):
+		carried_pot = value
+		if value != null:
+			has_had_pot = true
+## He has picked up the pot at least once this run. Before that the gun stays lowered (no shooting,
+## no reloading); from then on it works, also after the pot is thrown away.
+var has_had_pot: bool = false
 ## The gun in his hand.
 var gun: Pistol
 ## The guns he has, in slot order (GUN_SLOTS).
@@ -192,6 +203,12 @@ func handle_rotation() -> void:
 func update_sprites(_delta: float) -> void:
 	if is_pot_raised():
 		_show_body(body_pot, 2, 1)
+	elif not has_had_pot and body_lowered:
+		_show_body(body_lowered)
+	elif gun and gun.is_reloading and gun.player_reload_body:
+		# the reload plays along its progress; a cancelled one is back to the pose below at once
+		var sheet := gun.player_reload_body
+		_show_body(sheet, maxi(1, sheet.get_width() / sheet.get_height()), maxi(0, gun.reload_frame()))
 	elif gun and gun.player_body:
 		_show_body(gun.player_body)
 	elif carried_pot == null:
@@ -281,15 +298,19 @@ func handle_attack() -> void:
 	if is_pot_raised():
 		return
 
+	if Input.is_action_just_pressed("Melee") and melee_cooldown_left <= 0.0:
+		punch()
+
+	# Before he first has the pot, the gun stays lowered: no shooting, no reloading.
+	if not has_had_pot:
+		return
+
 	var trigger := Input.is_action_pressed("Shoot") if gun.automatic else Input.is_action_just_pressed("Shoot")
 	if trigger:
 		gun.shoot()
 
 	if Input.is_action_just_pressed("Reload"):
 		gun.reload()
-
-	if Input.is_action_just_pressed("Melee") and melee_cooldown_left <= 0.0:
-		punch()
 
 
 # --- Honeypot ------------------------------------------------------------------
