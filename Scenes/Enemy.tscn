@@ -8,13 +8,14 @@
 radius = 71.00704
 
 [node name="Enemy" type="CharacterBody2D" unique_id=1698670177]
+z_index = 1
 collision_layer = 8
 collision_mask = 343
 motion_mode = 1
 script = ExtResource("1_q773n")
-move_speed = 100.0
 detection_range = 150.0
 attack_range = 100.0
+move_speed = 100.0
 
 [node name="Sprite2D" type="Sprite2D" parent="." unique_id=1239076227]
 texture = ExtResource("1_2rape")

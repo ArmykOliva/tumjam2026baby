@@ -12,8 +12,8 @@ extends CharacterBody2D
 @export var max_health: int = 5
 
 ## What a punch can hit: walls and breakables (layer 1) and enemies (Enemy.tscn uses value 4,
-## the enemies layer is 8).
-const MELEE_MASK := 1 | 4 | 8
+## the enemies layer is 8), also he can hit doors.
+const MELEE_MASK := 1 | 4 | 8 | 256
 ## Where enemies can touch the player: enemy bodies (layer 3, shared with low furniture) and the
 ## Shield Chaser's shield (layer 4). is_touching_enemy() sorts out the furniture.
 const TOUCH_MASK := 4 | 8
@@ -198,6 +198,9 @@ func punch() -> void:
 			MELEE_MASK, [get_rid()]):
 		if blood and target is Node2D:
 			blood.hit(target, (target as Node2D).global_position, Vector2.from_angle(rotation), melee_damage)
+
+		if target.has_method("set_impact_direction"):
+			target.set_impact_direction(Vector2.from_angle(global_rotation))
 
 		target.take_damage(melee_damage)
 

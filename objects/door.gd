@@ -15,6 +15,17 @@ extends Node2D
 var health: int
 var is_destroyed: bool = false
 
+@export_group("Destruction")
+@export var debris_columns: int = 4
+@export var debris_rows: int = 2
+@export var debris_min_speed: float = 30.0
+@export var debris_max_speed: float = 100.0
+@export var debris_spread_angle: float = 65.0
+
+var impact_direction: Vector2 = Vector2.ZERO
+
+@onready var door_sprite: Sprite2D = $Leaf/Sprite2D
+
 @export_group("Navigation")
 var navigation_region: NavigationRegion2D
 @export var navigation_angle: float = 70.0
@@ -156,6 +167,8 @@ func take_damage(damage: int) -> void:
 func destroy() -> void:
 	angular_velocity = 0.0
 
+	spawn_debris()
+
 	obstacle.affect_navigation_mesh = false
 
 	leaf.queue_free()
@@ -173,3 +186,75 @@ func rebake_after_destruction() -> void:
 	navigation_region.bake_navigation_polygon()
 
 	queue_free()
+	
+
+func spawn_debris() -> void:
+	if door_sprite.texture == null:
+		return
+
+	var source_rect: Rect2
+
+	if door_sprite.region_enabled:
+		source_rect = door_sprite.region_rect
+	else:
+		source_rect = Rect2(
+			Vector2.ZERO,
+			door_sprite.texture.get_size()
+		)
+
+	var piece_size = source_rect.size / Vector2(
+		debris_columns,
+		debris_rows
+	)
+
+	var sprite_rect = door_sprite.get_rect()
+	var level = get_tree().current_scene
+
+	for y in range(debris_rows):
+		for x in range(debris_columns):
+			var debris = Debris.new()
+
+			debris.texture = door_sprite.texture
+			debris.region_enabled = true
+
+			var offset = Vector2(x, y) * piece_size
+
+			debris.region_rect = Rect2(
+				source_rect.position + offset,
+				piece_size
+			)
+
+			level.add_child(debris)
+
+			var local_position = (
+				sprite_rect.position
+				+ offset
+				+ piece_size * 0.5
+			)
+
+			debris.global_transform = door_sprite.global_transform
+
+			debris.global_position = door_sprite.to_global(
+				local_position
+			)
+
+			var direction: Vector2
+
+			if impact_direction.is_zero_approx():
+				direction = Vector2.from_angle(randf_range(0.0, TAU))
+			else:
+				var spread = deg_to_rad(debris_spread_angle)
+
+				direction = impact_direction.rotated(randf_range(-spread, spread))
+
+			debris.velocity = direction * randf_range(
+				debris_min_speed,
+				debris_max_speed
+			)
+
+			debris.angular_velocity = randf_range(
+				-360.0,
+				360.0
+			)
+
+			debris.z_index = 0

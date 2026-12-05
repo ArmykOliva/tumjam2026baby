@@ -2,22 +2,23 @@
 
 [ext_resource type="Script" uid="uid://kd3a3w2ndur0" path="res://Scripts/PlayerController.gd" id="1_kpjcp"]
 [ext_resource type="PackedScene" uid="uid://cqahfqfwtwx22" path="res://Scenes/Pistol.tscn" id="3_kne1u"]
-[ext_resource type="Texture2D" path="res://Sprites/player/player.png" id="4_plain"]
-[ext_resource type="Texture2D" path="res://Sprites/player/player_gun.png" id="5_gun"]
-[ext_resource type="Texture2D" path="res://Sprites/player/player_pot.png" id="6_pot"]
-[ext_resource type="Texture2D" path="res://Sprites/player/legs.png" id="7_legs"]
+[ext_resource type="Texture2D" uid="uid://3sflmcy7337a" path="res://Sprites/player/player.png" id="4_plain"]
+[ext_resource type="Texture2D" uid="uid://kgx83rd67gog" path="res://Sprites/player/player_gun.png" id="5_gun"]
+[ext_resource type="Texture2D" uid="uid://4c7vff7ti83m" path="res://Sprites/player/player_pot.png" id="6_pot"]
+[ext_resource type="Texture2D" uid="uid://btx0a2tjv0l2y" path="res://Sprites/player/legs.png" id="7_legs"]
 [ext_resource type="Script" uid="uid://bd45mny3wwc5p" path="res://Scripts/character_look.gd" id="8_look"]
-[ext_resource type="Texture2D" path="res://Sprites/player/player_n.png" id="9_plain_n"]
-[ext_resource type="Texture2D" path="res://Sprites/player/legs_n.png" id="10_legs_n"]
-[ext_resource type="Texture2D" path="res://Sprites/player/legs_45.png" id="11_legs45"]
-[ext_resource type="Texture2D" path="res://Sprites/player/legs_45_n.png" id="12_legs45_n"]
-[ext_resource type="Texture2D" path="res://aseprite/playerDead.png" id="13_dead"]
-[ext_resource type="Texture2D" path="res://aseprite/playerDead_n.png" id="14_dead_n"]
+[ext_resource type="Texture2D" uid="uid://mfgfibr1mpca" path="res://Sprites/player/player_n.png" id="9_plain_n"]
+[ext_resource type="Texture2D" uid="uid://bqimrbdvgjdie" path="res://Sprites/player/legs_n.png" id="10_legs_n"]
+[ext_resource type="Texture2D" uid="uid://b112a28d53xdd" path="res://Sprites/player/legs_45.png" id="11_legs45"]
+[ext_resource type="Texture2D" uid="uid://d357g5ww188l6" path="res://Sprites/player/legs_45_n.png" id="12_legs45_n"]
+[ext_resource type="Texture2D" uid="uid://dtc0vfcvhubpn" path="res://aseprite/playerDead.png" id="13_dead"]
+[ext_resource type="Texture2D" uid="uid://cxtb2t0jdikq6" path="res://aseprite/playerDead_n.png" id="14_dead_n"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_ob4pf"]
 radius = 70.0
 
 [node name="Player" type="CharacterBody2D" unique_id=1830762025]
+z_index = 2
 scale = Vector2(0.1, 0.1)
 collision_layer = 2
 collision_mask = 365
@@ -42,10 +43,7 @@ texture = ExtResource("4_plain")
 position = Vector2(274.4, 100)
 scale = Vector2(0.4, 0.4)
 
-[node name="Sprite2D" parent="Pistol" index="0"]
-visible = false
-
-[node name="Look" type="Node2D" parent="."]
+[node name="Look" type="Node2D" parent="." unique_id=364237480]
 script = ExtResource("8_look")
 body_sheet = ExtResource("4_plain")
 body_normal = ExtResource("9_plain_n")
