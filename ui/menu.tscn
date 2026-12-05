@@ -1,12 +1,12 @@
-[gd_scene load_steps=3 format=4 uid="uid://b7menu0ui0scn"]
+[gd_scene load_steps=3 format=3 uid="uid://b7menu0ui0scn"]
 
 [ext_resource type="Script" path="res://ui/menu.gd" id="1_menu"]
 [ext_resource type="Script" path="res://ui/pixel_label.gd" id="2_pxl"]
 
-[node name="Menu" type="CanvasLayer" parent="."]
+[node name="Menu" type="CanvasLayer"]
 script = ExtResource("1_menu")
 
-[node name="MenuRoot" type="Control" parent="Menu"]
+[node name="MenuRoot" type="Control" parent="."]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -15,13 +15,13 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="Logo" type="TextureRect" parent="Menu/MenuRoot"]
+[node name="Logo" type="TextureRect" parent="MenuRoot"]
 layout_mode = 0
 offset_right = 320.0
 offset_bottom = 160.0
 custom_minimum_size = Vector2(320, 160)
 
-[node name="Prompt" type="Control" parent="Menu/MenuRoot"]
+[node name="Prompt" type="Control" parent="MenuRoot"]
 layout_mode = 0
 script = ExtResource("2_pxl")
 text = "MOVE THE CURSOR TO START"
