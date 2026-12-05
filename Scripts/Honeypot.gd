@@ -244,6 +244,7 @@ func set_raised(raised: bool) -> void:
 	is_raised = raised
 	if raised:
 		was_raised_once = true
+		Sfx.play("pot_pickup", null, -5.0, 0.85)  # heaved up as a shield: the pickup's lift, lower
 	else:
 		_closing_in.clear()
 	_update_shield()
