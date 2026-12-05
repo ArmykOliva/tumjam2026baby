@@ -106,6 +106,9 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseMotion:
 		_on_cursor_activity()
+	# Debug: force the menu back to the idle state.
+	if event is InputEventKey and event.pressed and event.keycode == KEY_I:
+		_enter_idle()
 
 func _process(delta: float) -> void:
 	pulse_t += delta
