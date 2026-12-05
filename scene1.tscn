@@ -12,8 +12,9 @@
 [ext_resource type="PackedScene" uid="uid://cfrb44uxklck0" path="res://objects/medkit.tscn" id="10_mhfj7"]
 [ext_resource type="PackedScene" uid="uid://bkqnvpwbrfdy4" path="res://objects/exit.tscn" id="11_m63tb"]
 [ext_resource type="PackedScene" uid="uid://dgx3x8iye1ga4" path="res://objects/alarm_light.tscn" id="12_gnuvk"]
-[ext_resource type="PackedScene" uid="uid://cjo6q1furnc2k" path="res://Player.tscn" id="13_aqq5a"]
-[ext_resource type="Script" uid="uid://dvgacfak1k5ev" path="res://scripts/two_worlds.gd" id="14_pxlpg"]
+[ext_resource type="PackedScene" uid="uid://cjo6q1furnc2k" path="res://Scenes/Player.tscn" id="13_aqq5a"]
+[ext_resource type="Script" uid="uid://dvgacfak1k5ev" path="res://Scripts/two_worlds.gd" id="14_pxlpg"]
+[ext_resource type="PackedScene" path="res://ui/hud.tscn" id="hud_scene"]
 
 [node name="Node2D" type="Node2D" unique_id=1296358279]
 
@@ -96,9 +97,11 @@ position = Vector2(144, 192)
 [node name="AlarmLight" parent="Objects" unique_id=2027446168 instance=ExtResource("12_gnuvk")]
 position = Vector2(208, 0)
 
-[node name="Player" parent="." unique_id=1830762025 instance=ExtResource("13_aqq5a")]
+[node name="Player" parent="." unique_id=1830762025 groups=["player"] instance=ExtResource("13_aqq5a")]
 position = Vector2(56, 72)
 move_speed = 100.0
 
 [node name="TwoWorlds" type="Node" parent="." unique_id=856294796]
 script = ExtResource("14_pxlpg")
+
+[node name="HUD" parent="." instance=ExtResource("hud_scene")]
