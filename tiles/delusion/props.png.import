@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ba1tno885lg4q"
-path="res://.godot/imported/objects.png-61787aec98731837727c6f07cc8d7045.ctex"
+uid="uid://b1yvxv60a7r54"
+path="res://.godot/imported/props.png-4e76c081903df0361278d16df262030c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://tiles/hive/objects.png"
-dest_files=["res://.godot/imported/objects.png-61787aec98731837727c6f07cc8d7045.ctex"]
+source_file="res://tiles/delusion/props.png"
+dest_files=["res://.godot/imported/props.png-4e76c081903df0361278d16df262030c.ctex"]
 
 [params]
 
