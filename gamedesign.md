@@ -21,7 +21,7 @@ The player enters a monochrome hospital. At first, the security guards and polic
 - **Story synopsis:** The player sneaks into a hospital to steal a honeypot. The hospital is drained of colour, so the whole world looks monochrome. Once he grabs the pot, the security guards and police turn on him, and he has to fight his way out. As he escapes, the world starts glitching: the pot flickers and colour briefly flashes back. When he reaches the exit, the illusion falls away. The hospital was a maternity home, and the honeypot was a baby he stole.
 - **Game elements:** holding and throwing the honeypot, running, dashing, shooting, melee
 - **Player's controls:** Move (WASD), Aim (mouse), Shoot (left click), Reload (R), Dash (Space), Raise the pot (hold right click or Shift), Throw the pot (left click while holding), Lower the pot (release right click or Shift), Melee (E)
-- **Losing:** The Chasers kill you, or capture you when you hold the pot for more than 5 seconds
+- **Losing:** The Chasers kill you, or capture you: while you hold the pot up they close in, and the first one to touch you catches you
 
 ## 3. Basic run
 
@@ -31,13 +31,13 @@ The player enters a monochrome hospital. At first, the security guards and polic
 
 **Player (Runner):** Find an escape door -> aim and shoot enemies from range -> reposition to move toward the exit. Hold the honeypot to make the Chasers gather around you, then throw it to take out the group.
 
-**Enemy AI (Chasers):** Track the player -> coordinate to block escape routes -> shoot from a distance or use a melee attack if the player approaches. When the player raises the honeypot, stop shooting and surround him, blocking the escape route. If he holds it for more than 5 seconds, jump in and capture him. After a throw, the Chasers outside the AoE go back to shooting right away.
+**Enemy AI (Chasers):** Track the player -> coordinate to block escape routes -> shoot from a distance or use a melee attack if the player approaches. When the player raises the honeypot, stop shooting, surround him (blocking the escape route) and close in. The first one to touch him captures him. After a throw, the Chasers outside the AoE go back to shooting right away.
 
 ## 5. Rules and player controls
 
 **Primary combat:** Runner and Chasers use ranged weapons as primary weapons. Melee attacks (the player’s melee attack is a punch) are also possible but aren’t the main combat style.
 
-**Special weapon (The Honeypot):** The main player objective is to carry the honeypot to the exit and leave the building. However, the player can use the honeypot as a weapon. Holding right-click (or Shift, for touchpad players) raises the pot: the Chasers stop shooting and start surrounding the player, blocking the escape route. If he holds it for more than 5 seconds, they jump in and capture him, ending the run. While it is raised, left-click throws the pot and one-shots every Chaser in the AoE. Releasing it lowers the pot without throwing. The player then has to pick the pot up again.
+**Special weapon (The Honeypot):** The main player objective is to carry the honeypot to the exit and leave the building. However, the player can use the honeypot as a weapon. Holding right-click (or Shift, for touchpad players) raises the pot: the Chasers stop shooting and start surrounding the player, blocking the escape route, and close in. If one of them touches him, they capture him, ending the run. While it is raised, left-click throws the pot and one-shots every Chaser in the AoE. Releasing it lowers the pot without throwing. The player then has to pick the pot up again.
 
 ### Controls
 
@@ -48,7 +48,7 @@ The player enters a monochrome hospital. At first, the security guards and polic
 | **Fire** | Left click (LMB) | - |
 | **Reload** | R | 1 second duration |
 | **Dash** | Space | In the movement direction or aim if standing still. The player is invulnerable during the dash. 5s cooldown |
-| **Raise / throw the Honeypot** | Hold right-click (RMB) or Shift to raise, left-click (LMB) to throw, release to lower | While held, the Chasers stop shooting and surround the player. Held for more than 5 s, they capture him (game over). Left-click throws the pot toward the cursor (aim). Releasing RMB lowers it without throwing. |
+| **Raise / throw the Honeypot** | Hold right-click (RMB) or Shift to raise, left-click (LMB) to throw, release to lower | While held, the Chasers stop shooting, surround the player and close in. When one touches him, he's captured (game over). Left-click throws the pot toward the cursor (aim). Releasing RMB lowers it without throwing. |
 | **Melee** | E | - |
 | **Pick up the Honeypot** | Walk over it (magnet) | - |
 
@@ -59,7 +59,7 @@ The player enters a monochrome hospital. At first, the security guards and polic
 | **Revolver shot/Melee** | 1 damage |
 | **Enemy HP** | Shield Chaser: 4 HP shield, 2 HP unit itself<br>Rifle Chaser: 3 HP<br>Sniper Chaser: 2 HP |
 | **Honeypot Throw** | Kills every Chaser in AoE in one hit |
-| **Honeypot Hold** | Chasers hold fire and move to surround the player. After 5 s of holding, they jump in and capture him: game over |
+| **Honeypot Hold** | Chasers hold fire and surround the player. Their ring shrinks from 64 px to nothing over 5 s. The first Chaser to touch him captures him: game over |
 | **Dash** | 0.25s dash at 3x base movement speed.<br>0.3s invulnerability |
 | **Damage Recovery** | 0.4s recovery after taking damage |
 
@@ -95,7 +95,7 @@ The player enters a monochrome hospital. At first, the security guards and polic
 | **Rifle Chaser** | Aims and shoots from medium range. Moves to see the player when it takes cover. |
 | **Sniper Chaser** | Finds a position for a long-range shot, fires once and retreats to cover to reload. |
 
-When the Runner raises the honeypot, all Chasers stop shooting and move to surround him, blocking the route to the exit. They see he isn't holding a gun, so if he holds the pot for more than 5 seconds, they jump in and capture him (in the real world, to save the baby). This ends the run. After a throw, the Chasers outside the AoE go back to shooting right away.
+When the Runner raises the honeypot, all Chasers stop shooting and move to surround him, blocking the route to the exit. They see he isn't holding a gun, so they close in, and the first one to touch him captures him (in the real world, to save the baby). This ends the run. After a throw, the Chasers outside the AoE go back to shooting right away.
 
 ## 8. Endings
 
