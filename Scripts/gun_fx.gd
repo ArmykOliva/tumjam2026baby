@@ -9,7 +9,6 @@ extends RefCounted
 ## Pistol.spawn_bullet() calls shot(), Bullet calls impact(). Hits on people are the blood system's job.
 
 const FLASH := preload("res://fx/muzzle_flash.png")
-const TRACER := preload("res://fx/tracer.png")
 const CASING := preload("res://fx/casing.png")
 const WALLS := 1
 ## Casings stay on the floor; past this many the oldest ones go.
@@ -46,17 +45,13 @@ static func shot(pistol: Node2D, muzzle: Node2D, bullet: Node2D, by_player: bool
 	# a flash of light that lights up the room for a moment
 	_flash_light(level, at, Color(1.0, 0.78, 0.42), 1.5, 0.6, 0.09, true)
 
-	# tracer: the bullet's placeholder icon goes, a bright streak with a small light comes
+	# tracer: a glowing streak behind the bullet (Scripts/bullet_tracer.gd) and a small light on it
 	var icon := bullet.get_node_or_null("Sprite2D") as CanvasItem
 	if icon:
 		icon.visible = false
-	var tracer := Sprite2D.new()
-	tracer.texture = TRACER
-	tracer.material = glow()
-	tracer.offset = Vector2(-4, 0)
-	bullet.add_child(tracer)
-	tracer.global_scale = Vector2.ONE
-	var bullet_light := _light(Color(1.0, 0.85, 0.55), 0.45, 0.22, false)
+	BulletTracer.attach(bullet, by_player)
+	var light_color := Color(1.0, 0.85, 0.55) if by_player else Color(1.0, 0.45, 0.25)
+	var bullet_light := _light(light_color, 0.6, 0.26, false)
 	bullet.add_child(bullet_light)
 	bullet_light.global_scale = Vector2.ONE
 
@@ -89,7 +84,13 @@ static func impact(from: Node, at: Vector2, direction: Vector2, body: Node) -> v
 	dust.z_index = 19
 	level.add_child(dust)
 	dust.global_position = back
-	_flash_light(level, back, Color(1.0, 0.85, 0.6), 0.9, 0.3, 0.06, false)
+	var star := ImpactStar.new()
+	star.z_index = 21
+	star.material = BulletTracer.flat()  # additive would vanish on the white floors
+	star.rotation = randf() * TAU
+	level.add_child(star)
+	star.global_position = back
+	_flash_light(level, back, Color(1.0, 0.85, 0.6), 1.2, 0.35, 0.08, false)
 
 
 ## Additive, unaffected by the level's lights: flashes and sparks glow.
@@ -162,6 +163,31 @@ static func _eject_casing(level: Node, pistol: Node2D, at: Vector2, aim: float) 
 	_casings.append(casing)
 	while _casings.size() > MAX_CASINGS:
 		_casings.pop_front().queue_free()
+
+
+## A white-hot starburst where a bullet hits a wall: four rays that shrink away in a few frames.
+class ImpactStar extends Node2D:
+	const LIFE := 0.07
+	var _age: float = 0.0
+
+	func _process(delta: float) -> void:
+		_age += delta
+		if _age >= LIFE:
+			queue_free()
+			return
+		queue_redraw()
+
+	func _draw() -> void:
+		var t := _age / LIFE
+		var long := lerpf(6.0, 2.0, t)
+		var short := long * 0.55
+		var color := Color(1.0, 0.85, 0.25, 1.0 - t * 0.5)
+		var edge := Color(BulletTracer.EDGE, BulletTracer.EDGE.a * (1.0 - t))
+		for ray in [Vector2(long, 0), Vector2(0, long), Vector2(short, short) * 0.7, Vector2(short, -short) * 0.7]:
+			draw_line(-ray, ray, edge, 3.0)
+		for ray in [Vector2(long, 0), Vector2(0, long), Vector2(short, short) * 0.7, Vector2(short, -short) * 0.7]:
+			draw_line(-ray, ray, color, 1.0)
+		draw_rect(Rect2(-1, -1, 2, 2), Color.WHITE)
 
 
 ## Pixel sparks (bright, fast) or dust (grey, slow) flying back off a wall.
