@@ -4,8 +4,8 @@
 
 [resource]
 shader = ExtResource("1_m3jsf")
-shader_parameter/delusion_light = Color(0.92156863, 0.23529412, 0.19607843, 1)
-shader_parameter/delusion_dark = Color(0.50980395, 0.078431375, 0.05882353, 1)
+shader_parameter/delusion_light = Color(0.666667, 0.882353, 1.0, 1)
+shader_parameter/delusion_dark = Color(0.2, 0.470588, 0.698039, 1)
 shader_parameter/use_delusion_tex = false
 shader_parameter/real_amount = 0.0
 shader_parameter/reveal_origin = Vector2(0, 0)

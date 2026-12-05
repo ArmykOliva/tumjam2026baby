@@ -3,6 +3,10 @@
 [ext_resource type="PackedScene" uid="uid://cmhvrbkv01l7c" path="res://Scenes/Enemy.tscn" id="1_base"]
 [ext_resource type="Script" path="res://Scripts/SniperChaser.gd" id="2_script"]
 [ext_resource type="Texture2D" path="res://Sprites/enemies/sniper_chaser.svg" id="3_tex"]
+[ext_resource type="Script" uid="uid://bd45mny3wwc5p" path="res://Scripts/character_look.gd" id="look_script"]
+[ext_resource type="Material" uid="uid://7tlgxr1rqbvu" path="res://materials/enemies.tres" id="look_mat"]
+[ext_resource type="Texture2D" path="res://aseprite/animals/owl_sniper.png" id="b"]
+[ext_resource type="Texture2D" path="res://aseprite/animals/owl_sniper_n.png" id="bn"]
 
 [node name="SniperChaser" instance=ExtResource("1_base")]
 script = ExtResource("2_script")
@@ -17,6 +21,8 @@ scale = Vector2(10, 10)
 texture = ExtResource("3_tex")
 
 [node name="Pistol" parent="." index="2"]
+position = Vector2(279.4, 75)
+rotation = -0.028
 fire_cooldown = 0.2
 magazine_size = 1
 reload_time = 2.0
@@ -24,3 +30,9 @@ reload_time = 2.0
 [node name="Laser" type="Line2D" parent="."]
 width = 10.0
 default_color = Color(1, 0.15, 0.15, 0.85)
+
+[node name="Look" type="Node2D" parent="."]
+script = ExtResource("look_script")
+category_material = ExtResource("look_mat")
+body_sheet = ExtResource("b")
+body_normal = ExtResource("bn")
