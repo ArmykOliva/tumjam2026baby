@@ -38,7 +38,7 @@ func handle_attack() -> void:
 	_snipe(get_physics_process_delta_time())
 
 
-## Raised pot: drop the aim (no shot) and close in like everyone else.
+## Near the player with the pot raised: drop the aim (no shot) and close in like the others.
 func handle_surround(delta: float, pot: Honeypot) -> void:
 	laser.visible = false
 	if phase == Phase.AIM:
