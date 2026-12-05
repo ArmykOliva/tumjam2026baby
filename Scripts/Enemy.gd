@@ -9,6 +9,26 @@ enum State {
 	DEAD
 }
 
+enum AttackType {
+	RANGED,
+	MELEE
+}
+
+@export_group("Attack")
+@export var attack_type: AttackType = AttackType.RANGED
+
+@export var detection_range: float = 400.0
+
+@export var melee_range: float = 18.0
+@export var melee_damage: int = 1
+@export var melee_cooldown: float = 0.8
+
+@export var attack_range: float = 250.0
+
+@export var max_health: int = 3
+
+var melee_cooldown_remaining: float = 0.0
+
 @onready var navigation_agent: NavigationAgent2D = $NavigationAgent2D
 
 @export_group("Navigation")
@@ -18,11 +38,8 @@ var path_update_remaining: float = 0.0
 var has_navigation_target: bool = false
 
 @export var move_speed: float = 180.0
-@export var detection_range: float = 400.0
-@export var attack_range: float = 250.0
-@export var max_health: int = 3
 
-@onready var pistol: Pistol = $Pistol
+@onready var pistol: Pistol = get_node_or_null("Pistol") as Pistol
 @onready var raycast: RayCast2D = $RayCast2D
 
 var current_state: State = State.PEACEFUL
@@ -36,6 +53,9 @@ func _ready() -> void:
 
 	player = get_tree().get_first_node_in_group("player") as Node2D
 	
+	if attack_type == AttackType.MELEE and pistol != null:
+		pistol.hide()
+	
 	GameManager.combat_started.connect(_on_combat_started)
 
 	if GameManager.is_combat_active:
@@ -48,26 +68,26 @@ func _physics_process(delta: float) -> void:
 
 	if not is_instance_valid(player):
 		return
+		
+	melee_cooldown_remaining = maxf(0.0, melee_cooldown_remaining - delta)
 
 	# The player raised the honeypot: everyone holds fire and closes in (Honeypot.gd).
 	var pot := Honeypot.find(get_tree())
 	if pot and pot.is_raised:
 		handle_surround(delta, pot)
-		move_and_slide()
-		return
+	else:
+		match current_state:
+			State.PEACEFUL:
+				handle_peaceful()
 
-	match current_state:
-		State.PEACEFUL:
-			handle_peaceful()
+			State.IDLE:
+				handle_idle()
 
-		State.IDLE:
-			handle_idle()
+			State.CHASE:
+				handle_chase(delta)
 
-		State.CHASE:
-			handle_chase(delta)
-
-		State.ATTACK:
-			handle_attack()
+			State.ATTACK:
+				handle_attack()
 
 	var intended_velocity = velocity
 
@@ -107,7 +127,7 @@ func handle_chase(delta: float) -> void:
 		player.global_position
 	)
 
-	if distance <= attack_range and can_see_player():
+	if distance <= get_attack_range() and can_see_player():
 		velocity = Vector2.ZERO
 		has_navigation_target = false
 		current_state = State.ATTACK
@@ -125,11 +145,17 @@ func handle_attack() -> void:
 		player.global_position
 	)
 
-	if distance > attack_range or not can_see_player():
+	if distance > get_attack_range() or not can_see_player():
 		current_state = State.CHASE
 		return
 
-	pistol.shoot()
+	match attack_type:
+		AttackType.RANGED:
+			if is_instance_valid(pistol):
+				pistol.shoot()
+
+		AttackType.MELEE:
+			melee_attack()
 
 
 func can_see_player() -> bool:
@@ -222,4 +248,18 @@ func handle_door_collisions(
 						intended_velocity,
 						delta
 					)
-					
+
+func get_attack_range() -> float:
+	if attack_type == AttackType.MELEE:
+		return melee_range
+
+	return attack_range
+	
+func melee_attack() -> void:
+	if melee_cooldown_remaining > 0.0:
+		return
+
+	melee_cooldown_remaining = melee_cooldown
+
+	if player.has_method("take_damage"):
+		player.take_damage(melee_damage)

@@ -47,6 +47,7 @@ colours = [Color(0.3764706, 0.023529412, 0.03137255, 1), Color(0.53333336, 0.047
 
 [node name="Player" parent="." unique_id=1830762025 groups=["player"] instance=ExtResource("13_aqq5a")]
 position = Vector2(56, 72)
+scale = Vector2(0.06, 0.06)
 move_speed = 100.0
 body_plain = null
 body_gun = null
@@ -56,10 +57,6 @@ body_pot = null
 script = ExtResource("14_pxlpg")
 
 [node name="HUD" parent="." unique_id=193929313 instance=ExtResource("hud_scene")]
-
-[node name="Enemy" parent="." unique_id=1698670177 instance=ExtResource("10_417ge")]
-position = Vector2(200, 50)
-scale = Vector2(0.1, 0.1)
 
 [node name="NavigationRegion2D" type="NavigationRegion2D" parent="." unique_id=893585913 groups=["navigation_region"]]
 navigation_polygon = SubResource("NavigationPolygon_ob4pf")
@@ -133,3 +130,8 @@ position = Vector2(144, 192)
 
 [node name="AlarmLight" parent="NavigationRegion2D/Objects" unique_id=2027446168 instance=ExtResource("12_gnuvk")]
 position = Vector2(208, 0)
+
+[node name="Enemy" parent="." unique_id=1698670177 instance=ExtResource("10_417ge")]
+position = Vector2(200, 50)
+scale = Vector2(0.1, 0.1)
+attack_type = 1

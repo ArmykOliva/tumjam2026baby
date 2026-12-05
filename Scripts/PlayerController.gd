@@ -184,14 +184,21 @@ func handle_attack() -> void:
 ## E: hits whatever is right in front of the player. A wall in the way takes the hit.
 func punch() -> void:
 	melee_cooldown_left = melee_cooldown
+
+	GameManager.start_combat()
+
 	var arc := deg_to_rad(melee_arc_degrees)
 	var level := get_tree().current_scene if get_tree().current_scene else get_parent()
+
 	SwingEffect.spawn(level, global_position, rotation, melee_reach, arc, Color(1, 1, 1, 0.8), 0.12)
+
 	var blood := BloodSystem.find(self)
+
 	for target in Melee.swing(get_world_2d(), global_position, rotation, melee_reach, arc,
 			MELEE_MASK, [get_rid()]):
 		if blood and target is Node2D:
 			blood.hit(target, (target as Node2D).global_position, Vector2.from_angle(rotation), melee_damage)
+
 		target.take_damage(melee_damage)
 
 
