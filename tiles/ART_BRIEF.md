@@ -73,9 +73,9 @@ Row 1: bathroom (small white tiles), staff room (wood), office (carpet), entranc
 
 ## Furniture (`props.png`, one tile each, seen from straight above)
 
-- **Top row, low:** counter H, counter V, bed, **crib**, **incubator**, chairs, gurney, desk.
-- **Bottom row, tall cover** (blocks bullets): cabinet, vending machine, lockers, shelves, wardrobe, fridge,
-  supply rack, pillar.
+- **Top row, low:** counter H, counter V, bed, **crib**, **incubator**, sofa, gurney, desk.
+- **Bottom row, tall cover** (blocks bullets): cabinet, vending machine, lockers, shelves, cupboard, fridge,
+  sink, pillar.
 - **`delusion/props.png`:** the crib and incubator would give away that this is a maternity home, so in the
   delusion they're something harmless (placeholders: a honey crate and a honey jar). Same footprint.
 
@@ -94,7 +94,7 @@ The game cuts frames out of this sheet by fixed rectangles, so **keep every fram
 | 32, 0, 32 × 16 | **Exit** | Fills a 26 px gap in an outer wall, centred in the box. It must read as "the way out". |
 | 64, 0, 16 × 16 | **Medkit** | Pickup that heals 1 HP. |
 | 80, 0 and 96, 0 | **Alarm off / on** | Wall-mounted, blinks when the building turns hostile. |
-| row 1 (y 16) | **Breakables, intact**: IV stand, monitor, plant, water cooler, boxes, trolley | Block bullets until shot. Collision is a centred 12 × 12 px box. |
+| row 1 (y 16) | **Breakables, intact**: IV stand, monitor, plant, water cooler, boxes, wheelchair | Block bullets until shot. Collision is a centred 12 × 12 px box. |
 | row 2 (y 32) | **The same breakables, broken** | Debris you can walk over, in the same column. |
 
 ## Not in this brief
