@@ -17,7 +17,7 @@ const ESCAPE_LEAD_IN := 2.0
 
 ## Each frame: {t,
 ##   player: [pos, rot, alive, visible, texture, hframes, vframes, frame],
-##   pot: [pos, rot, scale, state] or missing,
+##   pot: [pos, rot, scale, state, harm] or missing (harm: how hurt the baby is by then, 0..4),
 ##   enemies: [[pos, rot, frame], ...] in the order of `enemies` (null once gone or not yet
 ##   there; frame is its body's frame: gun lowered or drawn),
 ##   bullets: [[pos, dir], ...]}.
@@ -77,7 +77,8 @@ func _sample() -> void:
 	if pot:
 		if not pot.splashed.is_connected(_on_splashed):
 			pot.splashed.connect(_on_splashed)
-		frame.pot = [pot.global_position, pot.global_rotation, pot.scale.x, pot.pot_state]
+		frame.pot = [pot.global_position, pot.global_rotation, pot.scale.x, pot.pot_state,
+			GameManager.harm_level()]
 		if pickup_time < 0.0 and pot.pot_state == Honeypot.PotState.CARRIED:
 			pickup_time = time
 
