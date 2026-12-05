@@ -5,6 +5,8 @@ signal game_over_started
 signal escaped(ending: String)
 ## An enemy died (the replay records it before it's freed).
 signal enemy_died(enemy: Enemy)
+## An innocent patient died (Patient.gd, just before it's freed). Patients nearby panic.
+signal patient_died(patient: Node2D)
 
 var is_combat_active: bool = false
 ## True once the player has died, until the level restarts.
@@ -14,6 +16,8 @@ var is_game_over: bool = false
 var game_over_reason: String = ""
 ## How many enemies died this run. The secret ending needs none.
 var enemies_killed: int = 0
+## How many innocent patients died this run (they are not enemies).
+var patients_killed: int = 0
 ## After an escape: "secret", "good" or "bad" (design doc, Endings).
 var ending: String = ""
 
@@ -59,6 +63,12 @@ func enemy_killed(enemy: Enemy) -> void:
 	enemy_died.emit(enemy)
 
 
+## A patient calls this when it dies.
+func patient_killed(patient: Node2D) -> void:
+	patients_killed += 1
+	patient_died.emit(patient)
+
+
 ## Placeholder text for the endings (design doc, Endings). The HUD and the replay show it.
 func ending_text(the_ending: String) -> String:
 	match the_ending:
@@ -77,6 +87,7 @@ func restart() -> void:
 	is_game_over = false
 	game_over_reason = ""
 	enemies_killed = 0
+	patients_killed = 0
 	ending = ""
 	get_tree().paused = false
 	get_tree().reload_current_scene()
