@@ -106,7 +106,7 @@ func _play_replay(final_text: String, on_done: Callable = Callable(), commentato
 	replay = ReplayPlayer.new()
 	get_tree().current_scene.add_child(replay)
 	if commentator:
-		commentator.commentate(replay)  # he says it, instead of the captions
+		commentator.narrate(replay)  # their talk over it, timed to fill it
 	if on_done.is_valid():
 		replay.finished.connect(func() -> void:
 			if final_text != "":

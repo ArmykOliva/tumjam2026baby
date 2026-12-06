@@ -30,9 +30,6 @@ uniform float waver = 1.0;
 // whites in this uv rect (x0, y0, x1, y1) stay white: the grin's teeth. Empty: none.
 uniform vec4 keep_white = vec4(0.0);
 uniform vec3 cold = vec3(0.93, 0.97, 1.06);
-// the picture magnified (1 = as drawn) about this point (uv): the end leans into his grin
-uniform float zoom = 1.0;
-uniform vec2 zoom_centre = vec2(0.51, 0.6);
 
 const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
 // the close-ups' own greys, light to dark, and two deeper ones for the shadow
@@ -146,8 +143,8 @@ void fragment() {
 	vec2 size = 1.0 / tps;
 	float frame = floor(TIME * fps);
 	float t = frame / fps;
-	// where in the art (in art pixels, not yet whole) this screen pixel is, magnified about the grin
-	vec2 f = (zoom_centre + (UV - zoom_centre) / max(zoom, 0.01)) * size;
+	// where in the art (in art pixels, not yet whole) this screen pixel is
+	vec2 f = UV * size;
 	// Four looks inside the screen pixel: at any size (he grows, the focus scales him) an art pixel
 	// that only partly covers this screen pixel blends in, so the art keeps even pixels instead of
 	// some rows and columns coming out doubled.

@@ -1,22 +1,28 @@
 class_name Confrontation
 extends CanvasLayer
 ## The end (narrative.md, Ending). He walks out of the exit with the pot, and the other (his alter
-## ego) is standing out there in the void, waiting under one cold light.
-##   1. meet() (LevelExit): he walks out and stops in front of him, the camera closes in, they talk.
-##      He still thinks it's honey. "Look at what you're holding." Then the reveal plays
-##      (EndingReveal: the real world breaks through, the trail of the dead, the close-up of her).
-##   2. The replay (Run): the other says each moment to his face, in the dialogue box with his
-##      close-up, instead of the captions (commentate()).
-##   3. resume() (Run): outside again, in the real world. The last talk: the other's close-up grows,
-##      solid and sharp, leaning into his grin; the player's shrinks into the dark, out of focus. He
-##      sets her down; the other raises a gun on him: "You won't fail us again." "I'm sorry..."
-##      The scene flickers and the other is gone: he is alone with the gun at his own head. The
-##      bulb pops. The shot: black, only the blood, running down; it turns to honey; the title;
-##      the menu (outro()).
+## ego) is standing out there in the void under one cold light. Two endings with him:
+##   bad (she is dead): "I'm sorry. The honeypot, it's..." "YOU IDIOT!" ... "HAHAHA! You have NO
+##     idea what you've done!" The reveal, then the replay, and over it he tears into him ("You
+##     are pathetic!" ... "And all of that for nothing."). After it he raises a gun on him: "You
+##     won't fail us again." "I'm sorry..." The scene flickers and the other is gone: he is alone
+##     with the gun at his own head. The bulb pops. The shot, the blood turning to honey, the title.
+##   neutral (she lives, others don't): police cars and officers behind the other (the pigs he
+##     fought, until the real world shows them). "I did it! I got the honeypot!" "Good... I'm proud
+##     of you." ... "No. Not after what you've done." The reveal, the replay, over it "They tried to
+##     take him from you..." After it: "It didn't have to end this way." "Don't leave me... Not
+##     now!" The other flickers out: he stands alone with the baby in his arms, the police closing
+##     in round him. The title.
+## And on top, by what he did (judge()): every mother dead, the replay jumps at him at each of them
+## and the other starts with "What the fuck is wrong with you?"; everyone dead and the place
+## smashed, he isn't sent off with the gun at first: "You are hungry.", and he eats her.
+##   meet() (LevelExit) is the walk out and the first talk; narrate() (Run) puts the talk over the
+##   replay, timed to fill it (no skipping); resume() (Run) is after it.
+## The good ending (nobody hurt) has no other: Run plays the reveal and the replay, then outro().
 ## The other is the plain art through ui/ending/alter_ego.gdshader (his dark and dither move, a
 ## haze drifts through him, smoke rises off him); the player's close-up through
-## ui/ending/player_closeup.gdshader (the glints in his eyes won't sit still).
-## The secret ending has no other: Run plays the reveal and the replay, then calls outro().
+## ui/ending/player_closeup.gdshader (the glints in his eyes won't sit still). His close-up grows
+## with every line he says over the replay and after it, the player's shrinks into the dark.
 ## Runs while the game is paused (the reveal and the replay pause it).
 
 const GROUP := "confrontation"
@@ -29,6 +35,16 @@ const HIM_GUN_RAISE := preload("res://ui/ending/player_gun_raise.png")  # on the
 const HIM_GUN_HEAD := preload("res://ui/ending/player_gun_head.png")
 const OTHER_BODY := preload("res://ui/ending/other_topdown.png")
 const OTHER_AIMING := preload("res://aseprite/playerHoldingGun_nopot.png")  # through his shader too
+## The neutral ending's police: the pigs he fought until the real world shows who they are.
+const POLICE_PIG := preload("res://aseprite/animals/pig_police.png")
+const POLICE_REAL := preload("res://aseprite/humans/police.png")
+const POLICE_CAR := preload("res://ui/ending/police_car.png")
+## The talk over the replay: its lines spread over this much of the tape, the last one up till the
+## end; a line needs at least LINE_BASE + LINE_PER_CHAR * its length (s) to be read.
+const LINE_BASE := 1.2
+const LINE_PER_CHAR := 0.06
+## A short replay plays down to this speed so the talk fits; then it holds its last frame.
+const MIN_TAPE_SPEED := 0.55
 const ALTER_EGO := preload("res://ui/ending/alter_ego.gdshader")
 const PLAYER_LOOK := preload("res://ui/ending/player_closeup.gdshader")
 const LOGO := preload("res://ui/GameLogo.png")
@@ -62,7 +78,7 @@ var ending: String = "good"
 var verdict: String = ""
 ## Debug (F8, Run): the next ending plays as this verdict.
 static var force_verdict: String = ""
-## He met the other at the door (meet()): the rest is commentate() and resume().
+## He met the other at the door (meet()): the rest is narrate() and resume().
 var met: bool = false
 var harm: int = 0
 
@@ -83,13 +99,19 @@ var _talk_box: Node  # the dialogue on screen now
 var _other_face: ShaderMaterial
 var _player_face: ShaderMaterial
 var _lean: int = 0
-var _commentary: Node
 var _moments: Array = []
-var _commentary_text: String = ""
 var _replay: ReplayPlayer
-var _comment_at: int = -1
-var _comment_want: int = 0
+var _narration: Node  # the talk over the replay
+var _narration_at: Array[float] = []  # when each of its lines starts (s from its first)
+var _narration_end: float = 0.0  # when its last line has been up long enough
+var _narration_clock: float = -1.0  # running while it's up (-1: not yet / over)
+var _line_at: int = 0
 var _advancing: bool = false
+var _worlds: TwoWorlds
+var _police: Array[Sprite2D] = []
+var _police_real: bool = false
+var _sirens: Array[Sprite2D] = []
+var _siren_t: float = 0.0
 
 
 static func find(tree: SceneTree) -> Confrontation:
@@ -130,6 +152,23 @@ func _audio(stream: AudioStream, db: float) -> AudioStreamPlayer:
 
 
 func _process(delta: float) -> void:
+	_siren_t += delta
+	var red_now := int(_siren_t * 5.0) % 2 == 0
+	for i in _sirens.size():
+		_sirens[i].visible = (i % 2 == 0) == red_now
+	if _worlds and not _police.is_empty() and _worlds.is_real() != _police_real:
+		_set_police_real(_worlds.is_real())
+	if _narration_clock >= 0.0 and is_instance_valid(_narration) and is_instance_valid(_replay):
+		_narration_clock += delta
+		var want := 0
+		for i in _narration_at.size():
+			if _narration_clock >= _narration_at[i]:
+				want = i
+		if want > _line_at and not _advancing:
+			_advance_narration(want)
+		if _narration_clock >= _narration_end:
+			_narration_clock = -1.0
+			_replay.release()  # the talk is over: the replay may end (or ends when it gets there)
 	if not _beating:
 		return
 	_beat_left -= delta
@@ -177,6 +216,10 @@ func meet(player: PlayerController, pot: Node2D, exit: Node2D) -> void:
 	_other.rotation = (-out).angle()
 	_other.scale = body_scale
 	level.add_child(_other)
+	for w in level.find_children("*", "TwoWorlds", true, false):
+		_worlds = w as TwoWorlds
+	if ending != "bad":
+		_spawn_police(level, door, out, body_scale)
 	# one cold light over the two of them
 	_light = PointLight2D.new()
 	_light.texture = _pool_texture(Color.WHITE, 128)
@@ -269,48 +312,114 @@ func _hide_hud() -> void:
 
 # --- 2. the replay --------------------------------------------------------------------------------
 
-## The replay's words are his: each moment's line in the dialogue box with his close-up, moved on
-## by the footage (a click skips a moment there, and his line with it).
-func commentate(replay: ReplayPlayer) -> void:
-	replay.captions = false
-	replay.skippable = false  # it plays as it is: clicking only broke it
-	replay.rewind = false  # straight into the first moment, no run backwards over the dead
-	var moments := RunRecorder.best_moments()
-	var text := "<define_R " + OTHER_FACE % 1 + ">"
-	for i in moments.size():
-		var line := String(moments[i].get("comment", ""))
-		if line == "":
-			line = "..."
-		var face := 3 if moments[i].get("worst", false) else (1 if i == 0 else 2)
-		text += "<person R><name THE OTHER>" + _face(face) + line
-		text += "<end>" if i == moments.size() - 1 else "<next>"
-	_commentary_text = text
-	_moments = moments
+## The replay as it always was (the footage, the cold captions, the tags), with their talk over it:
+## not about the moments, a conversation of its own. Every line is up long enough to be read, and
+## the lines spread out to fill a long replay; a short one plays slower and holds its last frame
+## until the talk is over. Nothing skips. The captions go to the top.
+func narrate(replay: ReplayPlayer) -> void:
 	_replay = replay
-	_comment_at = -1
-	_comment_want = 0
-	replay.comment_due.connect(_on_comment_due)
+	replay.captions = true
+	replay.caption_top = true
+	replay.skippable = false
+	replay.rewind = false
+	replay.caption_due.connect(_on_caption_due)
+	_moments = RunRecorder.best_moments()
+	var lines := _replay_lines()
+	var weights: Array[float] = []
+	var need := 0.0
+	for line: Array in lines:
+		var w: float = LINE_BASE + LINE_PER_CHAR * String(line[1]).length()
+		weights.append(w)
+		need += w
+	var have := ReplayPlayer.estimate(_moments)
+	if have > 0.0 and have < need:
+		replay.speed_scale = maxf(MIN_TAPE_SPEED, have / need)
+	replay.hold_at_end = true
+	# the lines fill the replay as it will play, never shorter than they need
+	var stretch := maxf(1.0, (have / replay.speed_scale) / need)
+	_narration_at.clear()
+	var at := 0.0
+	for w in weights:
+		_narration_at.append(at)
+		at += w * stretch
+	_narration_end = at
+	print("Confrontation: %d lines over a %.1f s replay (they need %.1f s), tape speed x%.2f" % [lines.size(),
+		have, need, replay.speed_scale])
+	_line_at = 0
+	_narration = _dialogue(_script_of(lines, 1), false)
+	# after the replay has started: it hides every layer in the level as it starts
+	replay.add_child.call_deferred(_narration)
+	_narration.ready.connect(func() -> void: _narration_clock = 0.0, CONNECT_ONE_SHOT)
+	_talk_box = _narration
 
 
-func _on_comment_due(_comment: String, index: int) -> void:
-	_comment_want = maxi(_comment_want, index)
-	if _advancing or not is_instance_valid(_replay):
-		return
+## Their lines over the replay: [side, text], side "L" (him) or "R" (the other).
+func _replay_lines() -> Array:
+	var lines: Array = []
+	if verdict != "":
+		lines.append(["R", "What the fuck is wrong with you?"])
+	if ending == "bad":
+		lines.append_array([
+			["R", "You are pathetic!"],
+			["R", "Useless!"],
+			["R", "Incapable of protecting the ones we love."],
+			["L", "I..."],
+			["R", "You couldn't bear the weight\nof your own suffering,"],
+			["R", "so you spilled it onto\neveryone around you."],
+			["R", "And all of that for nothing."],
+			["L", "..."],
+		])
+	else:
+		lines.append_array([
+			["R", "They tried to take him from you..."],
+			["R", "...and you did everything in your power\nto protect him."],
+			["L", "What are you talking about..."],
+			["R", "In your desperate pursuit\nof happiness,"],
+			["R", "you painted the walls\nwith the blood of innocents."],
+			["L", "..."],
+		])
+	return lines
+
+
+## Lines as the dialogue's script: the speakers' names, his face growing into the grin from
+## first_face, and every line of his leaning in.
+func _script_of(lines: Array, first_face: int) -> String:
+	var t := _cast(first_face)
+	var his := 0
+	var count := 0
+	for line: Array in lines:
+		count += 1 if line[0] == "R" else 0
+	var side := ""
+	for i in lines.size():
+		var line: Array = lines[i]
+		if line[0] != side:
+			side = line[0]
+			t += "<person %s><name %s>" % [side, "THE OTHER" if side == "R" else "YOU"]
+		if side == "R":
+			var face := first_face + roundi(float(4 - first_face) * his / maxf(1.0, count - 1.0))
+			t += "<event lean>" + _face(face)
+			his += 1
+		t += String(line[1])
+		t += "<end>" if i == lines.size() - 1 else "<next>"
+	return t
+
+
+## The talk over the replay moves on to line `want` (the tape has got there).
+func _advance_narration(want: int) -> void:
 	_advancing = true
-	if _commentary == null:
-		# his first word: the box comes up (in the replay: it hides the level's layers, and this
-		# one goes with it)
-		_commentary = _dialogue(_commentary_text, false)
-		_replay.add_child(_commentary)
-		_comment_at = 0
-	while _comment_at < _comment_want and is_instance_valid(_commentary):
-		await _next_line(_commentary)
-		_comment_at += 1
+	while _line_at < want and is_instance_valid(_narration):
+		await _next_line(_narration)
+		_line_at += 1
 	_advancing = false
-	if verdict != "" and index < _moments.size():
-		var key: Dictionary = _moments[index].get("key", {})
-		if key.get("type", "") == "kill" and key.get("kind", "") == "patient":
-			_jumpscare()
+
+
+## A mother dies in the replay (her caption shows): when every mother is dead, he jumps at him.
+func _on_caption_due(index: int) -> void:
+	if verdict == "" or index >= _moments.size():
+		return
+	var key: Dictionary = _moments[index].get("key", {})
+	if key.get("type", "") == "kill" and key.get("kind", "") == "patient":
+		_jumpscare()
 
 
 ## A mother dies in the replay and he is in his face: his grin fills the screen, red, shaking,
@@ -333,7 +442,7 @@ func _jumpscare() -> void:
 	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	face.stretch_mode = TextureRect.STRETCH_SCALE
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	face.material = _alter_ego({"keep_white": TEETH, "zoom": 1.3, "fray": 0.0, "mist": 0.0, "smoke": 0.0,
+	face.material = _alter_ego({"keep_white": TEETH, "fray": 0.0, "mist": 0.0, "smoke": 0.0,
 			"waver": 2.0, "haze": 0.5})
 	face.size = Vector2.ONE * view.y * 1.5
 	var home := (view - face.size) / 2.0 + Vector2(0.0, face.size.y * 0.06)
@@ -368,7 +477,8 @@ func _next_line(d: Node) -> void:
 
 # --- 3. after the replay --------------------------------------------------------------------------
 
-## Outside again, in the real world: the last talk, the gun, the shot, the end.
+## Outside again, in the real world. Bad: the gun on him, the flicker, alone with it, the shot.
+## Neutral: he leaves him, the police close in. Everyone dead: he eats her first, then the gun.
 func resume() -> void:
 	visible = true
 	_black.color = Color.BLACK
@@ -384,11 +494,19 @@ func resume() -> void:
 	fade.tween_property(_black, "color:a", 0.0, 1.2)
 	await fade.finished
 	await _wait(0.4)
-	await _talk(_last_talk())
 	if verdict == "massacre":
+		await _talk(_massacre_talk())
 		await _eat_her()
-	await _alone_with_the_gun()
-	await _the_shot()
+		await _alone_with_the_gun()
+		await _the_shot()
+	elif ending == "bad":
+		await _talk(_gun_talk())
+		await _alone_with_the_gun()
+		await _the_shot()
+	else:
+		await _talk(_parting_talk())
+		await _left_alone()
+		await outro()
 
 
 ## What the replay hid comes back, the way it is now. He and she are drawn here from now on.
@@ -449,7 +567,9 @@ func _dialogue(text: String, clicks: bool) -> Node:
 		right.material = _other_face
 		_player_face = ShaderMaterial.new()
 		_player_face.shader = PLAYER_LOOK
-		left.material = _player_face, CONNECT_ONE_SHOT)
+		left.material = _player_face
+		if _lean > 0:
+			_apply_lean(d, float(_lean), 0.0), CONNECT_ONE_SHOT)
 	return d
 
 
@@ -545,6 +665,79 @@ func _shake(amount: float) -> void:
 	_cam.offset = Vector2.ZERO
 
 
+## Neutral: police behind the other, guns on him; two cars parked behind them, their lights going.
+func _spawn_police(level: Node, door: Vector2, out: Vector2, body_scale: Vector2) -> void:
+	var side := out.orthogonal()
+	for j in 2:
+		var car := Sprite2D.new()
+		car.texture = POLICE_CAR
+		car.light_mask = 0
+		car.global_position = door + out * 162.0 + side * (50.0 if j == 0 else -46.0)
+		car.rotation = side.angle() * (1.0 if j == 0 else -1.0) + (0.5 if j == 0 else -0.4)
+		level.add_child(car)
+		for k in 2:
+			# the light bar's glow: red one side, blue the other, taking turns
+			var glow := Sprite2D.new()
+			glow.texture = _pool_texture(Color.WHITE, 48)
+			var add := CanvasItemMaterial.new()
+			add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+			glow.material = add
+			glow.modulate = Color(1.0, 0.15, 0.15, 0.85) if k == 0 else Color(0.2, 0.35, 1.0, 0.85)
+			glow.position = Vector2(-3.0, -4.0 if k == 0 else 4.0)
+			glow.scale = Vector2(1.1, 1.1)
+			car.add_child(glow)
+			_sirens.append(glow)
+	for i in 4:
+		var cop := Sprite2D.new()
+		cop.texture = POLICE_PIG
+		cop.hframes = 2
+		cop.frame = 0
+		cop.light_mask = 0
+		cop.scale = body_scale
+		cop.global_position = door + out * (114.0 + (i % 2) * 6.0) + side * (-36.0 + 24.0 * i)
+		cop.rotation = (door - cop.global_position).angle()
+		level.add_child(cop)
+		_police.append(cop)
+
+
+## The police as the pigs he saw, or as who they are.
+func _set_police_real(real: bool) -> void:
+	_police_real = real
+	for cop in _police:
+		cop.texture = POLICE_REAL if real else POLICE_PIG
+		cop.hframes = 2
+		cop.frame = 0
+
+
+## Neutral, the end: the other flickers out, and he stands there alone with her in his arms. The
+## police close in round him, guns on him.
+func _left_alone() -> void:
+	var push := create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	push.tween_property(_cam, "global_position", _him.global_position, 1.2)
+	push.tween_property(_cam, "zoom", Vector2.ONE * 3.0, 1.2)
+	await push.finished
+	await _wait(0.4)
+	for step: Array in [[false, 0.07], [true, 0.14], [false, 0.06], [true, 0.05], [false, 0.1], [true, 0.04],
+			[false, 0.0]]:
+		_other.visible = step[0]
+		_light.energy = 1.1 if step[0] else 0.3
+		if step[1] > 0.0:
+			await _wait(step[1])
+	_light.energy = 1.1
+	await _wait(0.8)
+	var him := _him.global_position
+	var facing := Vector2.from_angle(_him.rotation)
+	var ring := create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	for i in _police.size():
+		var cop := _police[i]
+		var at := him + facing.rotated(-1.1 + 2.2 * i / maxf(1.0, _police.size() - 1.0)) * 44.0
+		ring.tween_property(cop, "global_position", at, 1.8)
+		ring.tween_property(cop, "rotation", _turn_to(cop.rotation, (him - at).angle()), 0.7)
+	await ring.finished
+	_beat_every = 0.6
+	await _wait(2.8)
+
+
 ## The other holds the gun on him, and the scene flickers: the other blinks out, and the gun was in
 ## his own hand all along, coming up to his own head. He is alone under the light. The camera
 ## closes in on him. Then the bulb pops.
@@ -582,28 +775,33 @@ func _alone_with_the_gun() -> void:
 
 
 ## One step closer to him: his close-up grows and comes into focus, solid now (the holes, the
-## smoke, the mist and the waver go), and leans into the grin; the player's shrinks and goes dark and soft.
+## smoke, the mist and the waver go); the player's shrinks and goes dark and soft. The picture is
+## only made bigger, never zoomed inside its frame (that cut his head and doubled his eyes). It carries over into the next dialogue (_dialogue puts it back at once).
 func _lean_in() -> void:
-	if _talk_box == null:
+	if _talk_box == null or not is_instance_valid(_talk_box):
 		return
 	_lean += 1
-	var k := float(_lean)
-	_talk_box.call("set_person_look", "R", minf(1.35, 1.0 + 0.07 * k), 1.0, 1.4)
-	_talk_box.call("set_person_look", "L", maxf(0.7, 1.0 - 0.06 * k), maxf(0.35, 1.0 - 0.14 * k), 1.4)
+	_apply_lean(_talk_box, float(_lean), 1.4)
+
+
+## The lean at step k on this dialogue, eased over `time` s (from step k - 1).
+func _apply_lean(box: Node, k: float, time: float) -> void:
+	box.call("set_person_look", "R", minf(1.35, 1.0 + 0.07 * k), 1.0, time)
+	box.call("set_person_look", "L", maxf(0.7, 1.0 - 0.06 * k), maxf(0.35, 1.0 - 0.14 * k), time)
+	var from := k - 1.0 if time > 0.05 else k
 	var t := create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	# from the shader's own values to solid in three steps
 	for u: Array in [["fray", 0.4, 0.0], ["smoke", 0.8, 0.0], ["mist", 0.9, 0.0], ["haze", 1.1, 0.35],
 			["waver", 1.0, 0.0]]:
-		_ease_uniform(t, _other_face, u[0], lerpf(u[1], u[2], minf(1.0, (k - 1.0) / 3.0)),
-				lerpf(u[1], u[2], minf(1.0, k / 3.0)))
-	_ease_uniform(t, _other_face, "zoom", minf(1.6, 1.0 + 0.12 * (k - 1.0)), minf(1.6, 1.0 + 0.12 * k))
-	_ease_uniform(t, _player_face, "blur", minf(1.0, 0.22 * (k - 1.0)), minf(1.0, 0.22 * k))
+		_ease_uniform(t, _other_face, u[0], lerpf(u[1], u[2], minf(1.0, from / 3.0)),
+				lerpf(u[1], u[2], minf(1.0, k / 3.0)), time)
+	_ease_uniform(t, _player_face, "blur", minf(1.0, 0.22 * from), minf(1.0, 0.22 * k), time)
 
 
-func _ease_uniform(t: Tween, mat: ShaderMaterial, uniform: String, from: float, to: float) -> void:
+func _ease_uniform(t: Tween, mat: ShaderMaterial, uniform: String, from: float, to: float, time: float) -> void:
 	if mat == null:
 		return
-	t.tween_method(func(v: float) -> void: mat.set_shader_parameter(uniform, v), from, to, 1.4)
+	t.tween_method(func(v: float) -> void: mat.set_shader_parameter(uniform, v), from, to, maxf(time, 0.01))
 
 
 # --- what they say --------------------------------------------------------------------------------
@@ -619,43 +817,46 @@ func _cast(other_face: int) -> String:
 ## Outside the door. He still thinks it's honey.
 func _first_talk() -> String:
 	var t := _cast(0)
-	if harm >= 4:
+	if ending == "bad":
 		t += "<person L><name YOU>I... I'm sorry.\nThe honeypot, it's...<next>"
 		t += "<person R><name THE OTHER>" + _face(1) + "<event flicker>YOU IDIOT!\nTHIS WAS OUR ONLY CHANCE!<next>"
 		t += "<person L><name YOU>Let me try again!\nThis time I'll-<next>"
-		t += "<person R><name THE OTHER>" + _face(3) + "<event flicker>HAHAHA!\nYou have NO idea what you've done.<end>"
+		t += "<person R><name THE OTHER>" + _face(3) + "<event flicker>HAHAHA!\nYou have NO idea what you've done!<end>"
 	else:
-		t += "<person R><name THE OTHER>There you are.<next>"
-		t += "<person R>" + _face(1) + "And you brought it back.\nIn one piece, this time.<next>"
-		t += "<person L><name YOU>I did what you said.<next>"
-		t += "<person R><name THE OTHER>" + _face(2) + "You always do.<next>"
-		t += "<person R>" + _face(3) + "<event flicker>HAHAHA.\nYou have NO idea what you've done.<end>"
+		t += "<person L><name YOU>I did it! I got the honeypot!<next>"
+		t += "<person R><name THE OTHER>" + _face(1) + "Good...\nI'm proud of you.<next>"
+		t += "<person L><name YOU>What now? I really like this honeypot...\nI think we should take him home, and...<next>"
+		t += "<person L>...and it won't be like last time!<next>"
+		t += "<person L>I can take care of it and... and-<next>"
+		t += "<person R><name THE OTHER>" + _face(0) + "<event flicker>No.\nNot after what you've done.<end>"
 	return t
 
 
-## After the replay: he leans in with every line, raises a gun on him, and the player gives in.
-func _last_talk() -> String:
-	var t := _cast(2)
-	t += "<person L><name YOU>I...<next>"
-	if verdict != "":
-		t += "<person R><name THE OTHER>" + _face(0) + "<event flicker>What the fuck is wrong with you?<next>"
-	if verdict == "massacre":
-		t += "<person R><event lean>" + _face(1) + "You're absolutely insane.<next>"
-		t += "<person R><event lean>You killed everyone.\nEvery single one of them.<next>"
-		t += "<person R><event lean>" + _face(2) + "And you destroyed everything.<next>"
-		t += "<person L><name YOU>...<next>"
-		t += "<person R><name THE OTHER><event lean>" + _face(3) + "Look at her.<event baby_down><next>"
-		t += "<person R><event lean>" + _face(4) + "You are hungry.<end>"
-		return t
-	t += "<person R><name THE OTHER><event lean>" + _face(3) + "You couldn't bear your own suffering.\nSo you spilled it onto everyone around you.<next>"
-	if harm >= 4:
-		t += "<person R><event lean>And all of that for nothing.<event baby_down>\nLook at her.<next>"
-	else:
-		t += "<person R><event lean>And all of that for nothing.<event baby_down>\nShe'll grow up anyway. Just not with you.<next>"
-	t += "<person L><name YOU>You did this.\nYou and that pill.<next>"
-	t += "<person R><name THE OTHER><event lean>" + _face(4) + "I'm not even here.\nI'm the part of you that wanted it.<next>"
-	t += "<person R><event lean><event other_aims>You won't fail us again.<next>"
+## Bad, after the replay: he raises a gun on him.
+func _gun_talk() -> String:
+	var t := _cast(4)
+	t += "<person R><name THE OTHER><event other_aims><event baby_down>You won't fail us again.<next>"
 	t += "<person L><name YOU>I'm sorry...<end>"
+	return t
+
+
+## Neutral, after the replay: he leaves him.
+func _parting_talk() -> String:
+	var t := _cast(3)
+	t += "<person R><name THE OTHER>It didn't have to end this way.<next>"
+	t += "<person L><name YOU>Don't leave me...\nNot now!<end>"
+	return t
+
+
+## Everyone dead, everything smashed, after the replay.
+func _massacre_talk() -> String:
+	var t := _cast(2)
+	t += "<person R><name THE OTHER><event lean>You're absolutely insane.<next>"
+	t += "<person R><event lean>You killed everyone.\nEvery single one of them.<next>"
+	t += "<person R><event lean>" + _face(3) + "And you destroyed everything.<next>"
+	t += "<person L><name YOU>...<next>"
+	t += "<person R><name THE OTHER><event lean>Look at her.<event baby_down><next>"
+	t += "<person R><event lean>" + _face(4) + "You are hungry.<end>"
 	return t
 
 

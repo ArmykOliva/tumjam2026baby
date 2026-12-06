@@ -16,12 +16,19 @@ extends Node2D
 ## the first moment (see "the rewind" below).
 
 signal finished
-## The moment's words are due (when its caption would show): the ending's other says them in his
-## dialogue box (ui/ending/confrontation.gd). index: the moment's place in `moments`.
-signal comment_due(comment: String, index: int)
+## A moment's caption shows (its worst event is on screen). index: its place in `moments`. The
+## ending's other jumps at him on the mothers (ui/ending/confrontation.gd).
+signal caption_due(index: int)
 
-## The cold captions under the footage. Off: only comment_due (the other speaks instead).
+## The cold captions on the footage ("A mother. She was hiding.").
 var captions: bool = true
+## The captions at the top of the screen instead of the bottom (the ending's dialogue box is there).
+var caption_top: bool = false
+## Plays this much faster (or slower): the ending stretches a short replay so its talk fits.
+var speed_scale: float = 1.0
+## The last frame stays up after the last moment until release() (the ending's talk isn't over).
+var hold_at_end: bool = false
+var _held: bool = false
 ## A click (or Space) skips to the next moment. Off in the ending: it plays as it is.
 var skippable: bool = true
 ## The rewind before the first moment (the run backwards over the dead). Off in the ending: the
@@ -222,12 +229,39 @@ func _label(scale: int, color: Color) -> PixelLabel:
 
 func _place_caption() -> void:
 	var view := get_viewport().get_visible_rect().size
-	_caption.position = Vector2(roundf((view.x - _caption.size.x) * 0.5), view.y - BAR - _caption.size.y - 10.0)
+	var y := BAR + 10.0 if caption_top else view.y - BAR - _caption.size.y - 10.0
+	_caption.position = Vector2(roundf((view.x - _caption.size.x) * 0.5), y)
+
+
+## Lets it end (hold_at_end): at once if it is already waiting on its last frame.
+func release() -> void:
+	hold_at_end = false
+	if _held:
+		_held = false
+		_next_moment()
+
+
+## How long these moments take to play (s, at speed_scale 1): the tape at SPEED, the worst moment's
+## slow part at SLOW.
+static func estimate(the_moments: Array) -> float:
+	var seconds := 0.0
+	for m in the_moments:
+		var length: float = maxf(0.0, float(m.end) - float(m.start))
+		seconds += length / SPEED
+		var key: Dictionary = m.get("key", {})
+		if m.get("worst", false) and not key.is_empty():
+			var slow_from := maxf(float(m.start), float(key.t) - SLOW_BEFORE)
+			var slow_to := minf(float(m.end), float(key.t) + SLOW_AFTER)
+			seconds += maxf(0.0, slow_to - slow_from) * (1.0 / SLOW - 1.0 / SPEED)
+	return seconds
 
 
 # --- the moments ------------------------------------------------------------------------------
 
 func _next_moment() -> void:
+	if hold_at_end and _moment >= 0 and _moment + 1 >= moments.size():
+		_held = true  # the last frame stays up until release()
+		return
 	_moment += 1
 	if _moment >= moments.size():
 		_done = true
@@ -356,13 +390,13 @@ func _process(delta: float) -> void:
 	if _rewinding:
 		_rewind_step(delta)
 		return
-	if _done or _moment < 0:
+	if _done or _moment < 0 or _held:
 		return
 	var key: Dictionary = _m.key
 	var slow: bool = _m.worst and not key.is_empty() \
 		and _t > key.t - SLOW_BEFORE and _t < key.t + SLOW_AFTER
 	var before := _t
-	_t += delta * (SLOW if slow else SPEED)
+	_t += delta * (SLOW if slow else SPEED) * speed_scale
 	var zoom := ZOOM_WORST if slow else ZOOM
 	_camera.zoom = _camera.zoom.lerp(zoom, 1.0 - exp(-(3.0 if slow else 1.5) * delta))
 	if _t >= _m.end:
@@ -373,7 +407,7 @@ func _process(delta: float) -> void:
 		_caption_shown = true
 		if captions:
 			create_tween().tween_property(_caption, "modulate:a", 1.0, 0.25)
-		comment_due.emit(String(_m.get("comment", "")), _moment)
+		caption_due.emit(_moment)
 	_show(_t)
 	_camera.global_position = _camera.global_position.lerp(_player.global_position, 1.0 - exp(-6.0 * delta))
 	for index in _flash.keys():
