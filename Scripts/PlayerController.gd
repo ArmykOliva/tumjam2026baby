@@ -43,6 +43,11 @@ const TOUCH_MASK := 4 | 8
 @export var dash_invulnerable_time: float = 0.3
 @export var dash_cooldown: float = 0.7
 
+@export_group("Hit")
+## After a hit nothing can hurt him for this long (s): an SMG burst takes one heart, not three.
+## He blinks while it lasts.
+@export var hit_grace: float = 3.0
+
 @export_group("Melee")
 @export var melee_damage: int = 1
 ## HP a kill with the strike gives back.
@@ -131,6 +136,8 @@ var guns: Array[Pistol] = []
 var dash_left: float = 0.0
 var dash_cooldown_left: float = 0.0
 var invulnerable_left: float = 0.0
+## The grace after a hit (s): he blinks while it lasts.
+var hit_grace_left: float = 0.0
 var dash_direction: Vector2 = Vector2.RIGHT
 var melee_cooldown_left: float = 0.0
 var _trail_wait: float = 0.0
@@ -145,8 +152,6 @@ var _strike_sheet: Texture2D
 var _strike_landed: bool = false
 ## Soft footsteps while he walks: seconds until the next one (audio/sfx footstep).
 const STEP_TIME := 0.27
-## After a hit he can't be hit again for this long (s).
-const HIT_GRACE := 0.15
 ## The H cheat raises his hearts up to this many.
 const CHEAT_MAX_HEALTH := 10
 var _step_wait: float = 0.0
@@ -182,6 +187,7 @@ func _physics_process(delta: float) -> void:
 	if was_cooling and dash_cooldown_left <= 0.0:
 		_dash_ready()
 	invulnerable_left = maxf(0.0, invulnerable_left - delta)
+	hit_grace_left = maxf(0.0, hit_grace_left - delta)
 	melee_cooldown_left = maxf(0.0, melee_cooldown_left - delta)
 
 	handle_dash(delta)
@@ -251,8 +257,11 @@ func handle_dash(delta: float) -> void:
 			_trail_wait = 0.03
 			_spawn_trail_ghost()
 
-	# See-through while invulnerable.
-	sprite.self_modulate.a = 0.5 if invulnerable_left > 0.0 else 1.0
+	# See-through while invulnerable (a dash); blinking in the grace after a hit.
+	var alpha := 0.5 if invulnerable_left > 0.0 else 1.0
+	if hit_grace_left > 0.0 and invulnerable_left > 0.0:
+		alpha = 0.3 if fmod(hit_grace_left, 0.2) < 0.1 else 0.9
+	sprite.self_modulate.a = alpha
 	if look and look.legs:
 		look.legs.self_modulate.a = sprite.self_modulate.a
 
@@ -686,8 +695,9 @@ func take_damage(damage: int) -> void:
 		return
 
 	health -= damage
-	# a moment's grace: the pellets of one shotgun blast (or bullets landing together) are one hit
-	invulnerable_left = maxf(invulnerable_left, HIT_GRACE)
+	# the grace: nothing hurts him for a while (an SMG burst, a shotgun blast's pellets: one hit)
+	invulnerable_left = maxf(invulnerable_left, hit_grace)
+	hit_grace_left = hit_grace
 
 	if health <= 0:
 		die()

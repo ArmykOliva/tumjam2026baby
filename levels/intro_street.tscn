@@ -1,7 +1,6 @@
 [gd_scene format=4]
 
 [ext_resource type="TileSet" path="res://tileset.tres" id="1_l4cwn"]
-[ext_resource type="Texture2D" path="res://ui/intro/hospital_sign.png" id="2_yrwmx"]
 [ext_resource type="Texture2D" path="res://Sprites/player/player.png" id="3_hcrb1"]
 [ext_resource type="Texture2D" path="res://Sprites/player/player_n.png" id="4_v22b5"]
 [ext_resource type="Texture2D" path="res://ui/ending/other_topdown.png" id="5_kfufc"]
@@ -13,18 +12,6 @@ colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0.55, 1, 1, 1, 0)
 
 [sub_resource type="GradientTexture2D" id="GradientTexture2D_1u3ws"]
 gradient = SubResource("Gradient_hamkp")
-width = 128
-height = 128
-fill = 1
-fill_from = Vector2(0.5, 0.5)
-fill_to = Vector2(1, 0.5)
-
-[sub_resource type="Gradient" id="Gradient_ks0li"]
-offsets = PackedFloat32Array(0, 0.45, 1)
-colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0.55, 1, 1, 1, 0)
-
-[sub_resource type="GradientTexture2D" id="GradientTexture2D_f4com"]
-gradient = SubResource("Gradient_ks0li")
 width = 128
 height = 128
 fill = 1
@@ -71,21 +58,6 @@ shadow_filter = 1
 shadow_filter_smooth = 2.0
 texture = SubResource("GradientTexture2D_1u3ws")
 texture_scale = 3.2
-height = 40.0
-
-[node name="Sign" type="Sprite2D" parent="." unique_id=1468303872]
-z_index = 3
-position = Vector2(160, 74)
-texture = ExtResource("2_yrwmx")
-
-[node name="SignGlow" type="PointLight2D" parent="." unique_id=1437850731]
-position = Vector2(160, 80)
-color = Color(1, 0.35, 0.35, 1)
-energy = 0.45
-shadow_filter = 1
-shadow_filter_smooth = 2.0
-texture = SubResource("GradientTexture2D_f4com")
-texture_scale = 0.35
 height = 40.0
 
 [node name="Him" type="Sprite2D" parent="." unique_id=2092999523]
