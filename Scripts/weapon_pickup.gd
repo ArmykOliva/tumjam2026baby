@@ -4,7 +4,9 @@ extends Area2D
 ## A gun lying on the floor (seen from the side, like the dropped guns in Hotline Miami). The
 ## player walks over it: he has that gun from now on, with a full magazine, and it goes in his
 ## hand (PlayerController.give_gun). Picking up a gun he already has refills it.
-## It bobs a little over its shadow and glints now and then, so it reads as something to take.
+## It bobs a little over its shadow and glints now and then, so it reads as something to take;
+## a warm halo under it that the room's dark doesn't dim, a little light on the floor and a ring
+## pinging out every PING_EVERY s show it from across a dark room.
 ## `weapon` picks the gun; the editor shows it too. `mags` > 0: it comes with that many magazines
 ## (one in it, the rest spare) instead of full, and says so ("PICKED UP SMG - 2 MAGS"). A boss's
 ## gun is dropped like that when it dies (drop(), MiniBoss); checkpoints keep dropped guns.
@@ -24,6 +26,11 @@ const SCENE := "res://Scenes/WeaponPickup.tscn"
 ## Dropped guns (by a boss) are in this group, for the checkpoints.
 const DROPPED := "dropped_guns"
 const GLINT_TIME := 0.32
+## The halo, the light and the ring: warm, honey-white (the medkits' are green).
+const HALO := Color(1.0, 0.82, 0.45)
+const HALO_RADIUS := 13.0
+const PING_EVERY := 1.6
+const PING_TIME := 0.7
 
 @export_enum("smg", "shotgun", "pistol") var weapon: String = "smg":
 	set(value):
@@ -40,6 +47,8 @@ var _glint_left: float = 0.0
 var _glint_at: Vector2 = Vector2.ZERO
 var _taken: bool = false
 var _glint: Node2D
+var _halo: Node2D
+var _light: PointLight2D
 ## The gun's pixels (for where the glint can go).
 var _image: Image
 
@@ -57,6 +66,30 @@ func _ready() -> void:
 	_glint.material = GunFx.glow()
 	_glint.draw.connect(_draw_glint)
 	add_child(_glint)
+	# the halo and the ring, under the gun (drawn before it)
+	_halo = Node2D.new()
+	_halo.name = "Halo"
+	_halo.material = GunFx.glow()
+	_halo.draw.connect(_draw_halo)
+	add_child(_halo)
+	move_child(_halo, 0)
+	_light = PointLight2D.new()
+	_light.name = "Light"
+	_light.color = HALO
+	_light.height = 20.0
+	_light.texture_scale = 0.55
+	var tex := GradientTexture2D.new()
+	tex.width = 64
+	tex.height = 64
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(1.0, 0.5)
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 1, 1, 1))
+	g.set_color(1, Color(1, 1, 1, 0))
+	tex.gradient = g
+	_light.texture = tex
+	add_child(_light)
 
 
 ## At run time the sprite shows the gun with its normal map. (In the editor the gun is only drawn,
@@ -96,6 +129,10 @@ func _process(delta: float) -> void:
 	if _glint:
 		_glint.position = sprite.position if sprite else Vector2.ZERO
 		_glint.queue_redraw()
+	if _halo:
+		_halo.queue_redraw()
+	if _light:
+		_light.energy = 0.5 + 0.3 * (0.5 + 0.5 * sin(_time * 3.2))
 
 
 func _draw() -> void:
@@ -115,6 +152,21 @@ func _draw() -> void:
 	for y in range(-1, 2):
 		var w := roundf(half.x * (1.0 if y == 0 else 0.75))
 		draw_rect(Rect2(Vector2(-w, 3.0 + y), Vector2(w * 2.0, 1.0)), Color(0, 0, 0, 0.22))
+
+
+## The warm halo under it, pulsing, and the ring now and then.
+func _draw_halo() -> void:
+	if _taken:
+		return
+	var pulse := 0.5 + 0.5 * sin(_time * 3.2)
+	var radius := HALO_RADIUS * (0.85 + 0.2 * pulse)
+	for i in 4:
+		var f := 1.0 - i / 4.0
+		_halo.draw_circle(Vector2.ZERO, radius * f, Color(HALO, (0.05 + 0.07 * pulse) * (1.0 + i * 0.4)))
+	var ping := fmod(_time, PING_EVERY) / PING_TIME
+	if ping < 1.0:
+		var grow := 1.0 - pow(1.0 - ping, 2.0)
+		_halo.draw_arc(Vector2.ZERO, 8.0 + 13.0 * grow, 0.0, TAU, 28, Color(HALO, 0.5 * (1.0 - ping)), 1.0)
 
 
 ## A four-pointed sparkle that grows and shrinks.
@@ -178,6 +230,10 @@ func _juice(player: PlayerController) -> void:
 		blood.shake(1.5)
 	if _glint:
 		_glint.visible = false
+	if _halo:
+		_halo.visible = false
+	if _light:
+		_light.visible = false
 	queue_redraw()
 	# the gun flies into his hand and is gone
 	var sprite := get_node_or_null("Sprite2D") as Sprite2D

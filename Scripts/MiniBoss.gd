@@ -26,8 +26,8 @@ signal defeated
 @export var keep_range: Vector2 = Vector2(90.0, 170.0)
 ## The bear walks in until this close.
 @export var close_range: float = 0.0
-## How much a thrown pot or its splash takes off (instead of killing).
-@export var pot_damage: int = 5
+## How much of his whole health a thrown pot takes (once a throw, its splash included).
+@export var pot_share: float = 0.5
 ## After the helmet's off: speed and fire rate times this, pauses times 1 / this.
 @export var enraged: float = 1.35
 
@@ -110,13 +110,16 @@ func _move(distance: float, delta: float) -> void:
 		walk_to(global_position + away.orthogonal() * _circle_dir * 40.0, delta)
 
 
-## Shots hurt as usual; the thrown pot (and its splash) takes a chunk instead of killing it.
+## Shots hurt as usual; the thrown pot (Honeypot: once a throw, its splash included) takes
+## pot_share of his whole health instead of killing him: two throws and he's down.
 func take_damage(damage: int) -> void:
 	if current_state == State.DEAD:
 		return
 	if damage >= 100:
-		damage = pot_damage
-	super(damage)
+		health -= ceili(max_health * pot_share)
+		_hurt()
+	else:
+		super(damage)
 	_after_hit()
 
 

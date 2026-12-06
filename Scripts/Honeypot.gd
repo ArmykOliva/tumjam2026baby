@@ -115,6 +115,8 @@ var _splashed: bool = false
 ## Bodies this throw is done with: killed enemies and smashed breakables (they go away at the
 ## end of the frame, so they are skipped until then).
 var _done_with: Array[RID] = []
+## The bosses this throw has hit already: a boss takes the pot once a throw (MiniBoss).
+var _bosses_hit: Array[Enemy] = []
 var _trail_distance: float = 0.0
 var _pickup_lock: float = 0.0
 var _splash_left: float = 0.0
@@ -325,6 +327,7 @@ func throw_to(target: Vector2) -> void:
 	var player := carrier
 	var facing := Vector2.from_angle(player.rotation)
 	_done_with.clear()
+	_bosses_hit.clear()
 
 	# From where he holds it, but never from inside a wall he is standing against.
 	var start := player.global_position
@@ -503,6 +506,15 @@ func _kill(enemy: Enemy, point: Vector2, direction: Vector2) -> void:
 	var level := get_tree().current_scene
 	if level:
 		GunFx.flash(level, point, HONEY_LIGHT, 1.6, 0.8, 0.15, true)
+	_pot_hit(enemy)
+
+
+## The pot's hit: anyone else dies; a boss takes it once a throw (half his health, MiniBoss).
+func _pot_hit(enemy: Enemy) -> void:
+	if enemy is MiniBoss:
+		if _bosses_hit.has(enemy):
+			return
+		_bosses_hit.append(enemy)
 	enemy.take_damage(1000)
 
 
@@ -529,7 +541,7 @@ func _splash(at: Vector2, direction: Vector2) -> void:
 	Sfx.play("pot_splash", at)
 	var killed := enemies_in_splash(at)
 	for enemy in killed:
-		enemy.take_damage(1000)  # the splash one-shots, shield or not
+		_pot_hit(enemy)  # the splash one-shots, shield or not (a boss: half, once a throw)
 	var blood := BloodSystem.find(self)
 	if blood:
 		blood.death(at, direction, 2.0)

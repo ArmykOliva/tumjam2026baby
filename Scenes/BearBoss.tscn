@@ -21,7 +21,6 @@ burst = Vector2i(1, 2)
 burst_pause = Vector2(1.5, 2.1)
 keep_range = Vector2(0, 0)
 close_range = 60.0
-pot_damage = 6
 helmet_texture = ExtResource("h")
 helmet_normal = ExtResource("hn")
 helmet_at = Vector2(7, -1)
