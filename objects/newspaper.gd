@@ -1,15 +1,17 @@
 class_name Newspaper
 extends Area2D
-## A newspaper on the floor (aseprite/newspaper.ase). Walk onto it and the page comes up on the
-## screen (ui/newspaper.png), big, over a dark veil; walk off it and it goes again. It glints now
-## and then so it reads as something to look at. Run puts one in the hospital's first room, under
-## the lamp by the player's start (Run.NEWSPAPER_AT).
+## A newspaper lying on a desk (aseprite/newspaper.ase). Walk up to it and the page comes up on the
+## screen (ui/newspaper.png), big, over a dark veil; walk away and it goes again. It glints now and
+## then so it reads as something to look at. Run puts one on the lobby's desk, beside the desk lamp
+## (Run.NEWSPAPER_AT).
 
 const FLOOR := preload("res://ui/newspaper_floor.png")
 const PAGE := preload("res://ui/newspaper.png")
 ## The page on the screen: this many screen pixels per pixel of the drawing.
 const PAGE_SCALE := 2.5
 const FADE := 0.25
+## How close he has to come (px): it lies on a desk he can't step onto.
+const REACH := 22.0
 
 var _layer: CanvasLayer
 var _veil: ColorRect
@@ -18,7 +20,7 @@ var _time: float = 0.0
 var _tween: Tween
 
 
-## Puts one in the level at `at` (the floor), turned a little.
+## Puts one in the level at `at`, turned a little.
 static func place(level: Node, at: Vector2) -> Newspaper:
 	var paper := Newspaper.new()
 	paper.name = "Newspaper"
@@ -33,7 +35,7 @@ func _ready() -> void:
 	collision_mask = 2  # the player
 	var shape := CollisionShape2D.new()
 	var circle := CircleShape2D.new()
-	circle.radius = 10.0
+	circle.radius = REACH
 	shape.shape = circle
 	add_child(shape)
 	var sprite := Sprite2D.new()

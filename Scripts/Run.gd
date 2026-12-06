@@ -23,9 +23,8 @@ extends Node
 const ENDING_BEFORE_REPLAY := 3.0
 ## Esc: the pause menu (Daniel's), in every level with a run.
 const PAUSE_MENU := preload("res://Scenes/PauseMenu.tscn")
-## The newspaper (objects/newspaper.gd) on the floor of a level's first room, by the lamp over the
-## player's start: where, per level.
-const NEWSPAPER_AT := {"res://levels/hospital.tscn": Vector2(208, 942)}
+## The newspaper (objects/newspaper.gd) on the lobby's desk, beside the desk lamp: where, per level.
+const NEWSPAPER_AT := {"res://levels/hospital.tscn": Vector2(247, 713)}
 
 var recorder: RunRecorder
 var replay: ReplayPlayer
