@@ -11,7 +11,8 @@ extends Node
 const IDS := ["pickup_room", "after_penguins", "boss_smg", "pigs_arrive", "smg_room", "cafeteria", "storeroom",
 		"patients_room", "boss_shotgun", "gallery", "pharmacy", "waiting_room", "exit_near"]
 ## GameManager state that a respawn must not bring back.
-const SKIP_GAME_VARS := ["is_game_over", "game_over_reason", "ending", "debug_harm"]
+const SKIP_GAME_VARS := ["is_game_over", "game_over_reason", "ending", "debug_harm", "bonus_health",
+		"screen_shake"]
 
 ## The last checkpoint, or empty.
 var saved: Dictionary = {}
