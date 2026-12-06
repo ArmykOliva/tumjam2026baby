@@ -1,191 +1,158 @@
 class_name DeathScreen
 extends Control
-## What shows when he dies (the HUD plays it): the world sinks into a dark red with a vignette, a
-## black band slides in under him, the big word slams down letter by letter (YOU DIED, or
-## CAPTURED when they caught him holding the pot up) and keeps bobbing, and under it the voice's
-## "AGAIN." with a blinking ENTER key. All in the built-in pixel font (PixelLabel).
+## What shows when the player dies (the HUD calls play()): a row of 10 blood
+## splats stamped across a 384x128 area slightly below the middle of the
+## screen, then "YOU DIED..." in black on top, and a pulsing
+## "ENTER TO TRY AGAIN" tooltip underneath.
+##
+## Splats come from death_splats (4 sprites in 64x64 boxes, side by side).
+## Godot can't read .ase, so it loads res://ui/death_splats.png (export it
+## from Aseprite as a horizontal strip); a generated placeholder is used
+## until then.
+##
+## Quick test: run the game and press P in a debug build.
 
-const HONEY := Color(1.0, 0.72, 0.2)
-const CREAM := Color(1.0, 0.94, 0.82)
-const BLOOD := Color(0.86, 0.08, 0.16)
-const BAND := Color(0.03, 0.01, 0.02, 0.9)
-const TITLE_SCALE := 6
-## The band's middle, as a share of the screen height: below him, so his body stays in view.
-const BAND_AT := 0.73
-const BAND_HEIGHT := 96.0
-const LETTER_GAP := 0.055
+const SPLATS_PATH := "res://ui/death_splats.png"
+const SPLAT_BOX := 64
+const SPLAT_VARIANTS := 4
+const AREA_W := 128.0 * 3.0
+const AREA_H := 128.0
+const AREA_AT := 0.6  # area center as a share of screen height (slightly below middle)
+const SPLAT_COUNT := 20
+const MAX_DELAY := 0.1
+const MAX_Y_OFFSET := 32.0
+const MIN_SCALE := 1.7
+const MAX_SCALE := 2.2
+const TITLE_SCALE := 5
+const FADE_SPEED := 2.5
 
-var _letters: Array[Control] = []
-var _letter_xs: Array[float] = []
-var _shadows: Array[PixelLabel] = []
-var _title: Control
-var _key: Control
-var _again: Control
-var _time: float = 0.0
-var _landed: bool = false
-var _shake: float = 0.0
-var _played: bool = false
-
+var _splat_layer: Control
+var _title: PixelLabel
+var _tooltip: PixelLabel
+var _time := 0.0
+var _played := false
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
 
+	_splat_layer = Control.new()
+	_splat_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_splat_layer)
+	_title = PixelLabel.new()
+	_title.text = "You died..."
+	_title.pixel_scale = TITLE_SCALE
+	_title.color = Color.BLACK
+	_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_title)
+	_tooltip = PixelLabel.new()
+	_tooltip.text = "ENTER to try again"
+	_tooltip.pixel_scale = 2
+	_tooltip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_tooltip)
 
-## Shows it. `reason`: "shot" or "captured" (GameManager.game_over_reason).
-func play(reason: String) -> void:
+func _process(delta: float) -> void:
+	if not visible or _tooltip == null:
+		return
+	_time += delta
+	# Tooltip fades in and out.
+	_tooltip.modulate.a = 0.45 + 0.45 * sin(_time * FADE_SPEED)
+
+func _unhandled_input(event: InputEvent) -> void:
+	# Quick test: P in a debug build shows the death screen.
+	if OS.is_debug_build() and event is InputEventKey and event.pressed \
+			and event.keycode == KEY_P and not visible:
+		play.call_deferred("shot")
+	# ENTER clears the death screen and respawns.
+	if visible and event is InputEventKey and event.pressed \
+			and event.keycode in [KEY_ENTER, KEY_KP_ENTER]:
+		get_viewport().set_input_as_handled()
+		visible = false
+		_played = false
+		_time = 0.0
+		GameManager.restart()
+
+## Shows it. `reason` is kept for the HUD's call signature ("shot"/"captured").
+func play(_reason: String = "shot") -> void:
 	if _played:
 		return
 	_played = true
 	visible = true
 	var view := get_viewport().get_visible_rect().size
 	size = view
+	var area := Rect2(
+		view.x / 2.0 - AREA_W / 2.0,
+		view.y * AREA_AT - AREA_H / 2.0,
+		AREA_W,
+		AREA_H
+	)
+	Sfx.play("death_splat_quick")  # once, when the splats appear
+	_stamp_splats(area)
+	_layout_text(area, view)
+	# The title fades in on top of the splats once they've landed.
+	_title.modulate.a = 0.0
+	var title_tw := create_tween()
+	title_tw.tween_interval(MAX_DELAY + 0.1)
+	title_tw.tween_property(_title, "modulate:a", 1.0, 0.4)
 
-	# the world sinks: a dark red over everything and the corners going black
-	var tint := ColorRect.new()
-	tint.color = Color(0.1, 0.0, 0.02, 0.0)
-	tint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tint.size = view
-	add_child(tint)
-	create_tween().tween_property(tint, "color:a", 0.42, 0.6).set_trans(Tween.TRANS_SINE)
-	var vignette := ColorRect.new()
-	vignette.material = _vignette_material()
-	vignette.size = view
-	vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vignette.modulate.a = 0.0
-	add_child(vignette)
-	create_tween().tween_property(vignette, "modulate:a", 1.0, 0.8)
+func _stamp_splats(area: Rect2) -> void:
+	var sprites := _load_splat_sprites()
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	for i in range(SPLAT_COUNT):
+		var splat := TextureRect.new()
+		splat.texture = sprites[rng.randi_range(0, sprites.size() - 1)]
+		splat.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		splat.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		splat.size = Vector2(SPLAT_BOX, SPLAT_BOX)
+		# Even spacing left to right, plus a random vertical offset.
+		var x := area.position.x + (i + 0.5) * (area.size.x / SPLAT_COUNT) - SPLAT_BOX / 2.0
+		var y := area.position.y + area.size.y / 2.0 - SPLAT_BOX / 2.0 \
+			+ rng.randf_range(-MAX_Y_OFFSET, MAX_Y_OFFSET)
+		splat.position = Vector2(x, y)
+		splat.pivot_offset = Vector2(SPLAT_BOX, SPLAT_BOX) / 2.0
+		splat.rotation = deg_to_rad(rng.randf_range(0.0, 360.0))
+		var rolled := rng.randf_range(MIN_SCALE, MAX_SCALE)
+		splat.scale = Vector2.ONE * rolled * 1.3  # starts oversized, shrinks to rolled
+		splat.modulate.a = 0.0
+		_splat_layer.add_child(splat)
+		# All splats are scheduled at once; each rolls its own delay, then
+		# quickly fades in and shrinks to its rolled size.
+		var delay := rng.randf_range(0.0, MAX_DELAY)
+		var tw := _splat_layer.create_tween()
+		tw.tween_interval(delay)
+		tw.tween_property(splat, "modulate:a", 1.0, 0.08)
+		var tw2 := _splat_layer.create_tween()
+		tw2.tween_interval(delay)
+		tw2.tween_property(splat, "scale", Vector2.ONE * rolled, 0.08)
 
-	# the band, and its honey edges sliding in from either side
-	var mid := roundf(view.y * BAND_AT)
-	var top := mid - BAND_HEIGHT / 2.0
-	var band := _rect(BAND, Rect2(0, top, view.x, BAND_HEIGHT))
-	band.pivot_offset = Vector2.ZERO
-	band.scale.x = 0.0
-	var line_top := _rect(HONEY, Rect2(0, top - 2.0, view.x, 2.0))
-	var line_bottom := _rect(HONEY, Rect2(0, top + BAND_HEIGHT, view.x, 2.0))
-	line_top.scale.x = 0.0
-	line_bottom.pivot_offset = Vector2(view.x, 0.0)
-	line_bottom.scale.x = 0.0
-	var slide := create_tween().set_parallel(true)
-	slide.tween_property(band, "scale:x", 1.0, 0.22).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-	slide.tween_property(line_top, "scale:x", 1.0, 0.28).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT).set_delay(0.05)
-	slide.tween_property(line_bottom, "scale:x", 1.0, 0.28).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT).set_delay(0.08)
+func _layout_text(area: Rect2, view: Vector2) -> void:
+	_title.position = (area.size - _title.size) / 2.0 + area.position
+	_tooltip.position = Vector2(
+		(view.x - _tooltip.size.x) / 2.0,
+		area.position.y + area.size.y + 16.0
+	)
 
-	# the word, a letter at a time
-	var word := "CAPTURED" if reason == "captured" else "YOU DIED"
-	_title = Control.new()
-	_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_title)
-	var advance := PixelLabel.GLYPH_ADVANCE * TITLE_SCALE
-	var width := word.length() * advance - TITLE_SCALE
-	var height := PixelLabel.GLYPH_H * TITLE_SCALE
-	_title.position = Vector2(roundf((view.x - width) / 2.0), roundf(top + 13.0))
-	for i in word.length():
-		var ch := word.substr(i, 1)
-		if ch == " ":
-			continue
-		var letter := Control.new()
-		letter.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		letter.position = Vector2(i * advance, 0)
-		letter.size = Vector2(advance, height)
-		letter.pivot_offset = Vector2(advance / 2.0, height / 2.0)
-		_title.add_child(letter)
-		var shadow := _label(ch, TITLE_SCALE, BLOOD)
-		shadow.position = Vector2(3, 3)
-		letter.add_child(shadow)
-		letter.add_child(_label(ch, TITLE_SCALE, CREAM))
-		_letters.append(letter)
-		_letter_xs.append(letter.position.x)
-		_shadows.append(shadow)
-		letter.modulate.a = 0.0
-		letter.scale = Vector2(2.4, 2.4)
-		var drop := letter.create_tween()
-		drop.tween_interval(0.18 + _letters.size() * LETTER_GAP)
-		drop.tween_property(letter, "modulate:a", 1.0, 0.06)
-		drop.parallel().tween_property(letter, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		drop.tween_callback(_on_letter_landed)
-	var all_landed := 0.18 + (_letters.size() + 1) * LETTER_GAP + 0.16
-	get_tree().create_timer(all_landed, true, false, true).timeout.connect(func() -> void: _landed = true)
-
-	# under it: the voice's word, and the key that does it
-	_again = Control.new()
-	_again.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_again)
-	var again := _label("AGAIN.", 2, CREAM)
-	_again.add_child(again)
-	_key = Control.new()
-	_key.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_again.add_child(_key)
-	var key_text := _label("ENTER / CLICK", 2, Color(0.08, 0.03, 0.03))
-	var pad := Vector2(5, 4)
-	var cap := _rect(HONEY, Rect2(Vector2.ZERO, key_text.size + pad * 2.0), _key)
-	_rect(Color(0.55, 0.34, 0.05), Rect2(Vector2(0, cap.size.y), Vector2(cap.size.x, 2)), _key)  # the key's side
-	key_text.position = pad
-	_key.add_child(key_text)
-	var gap := 12.0
-	var row_w := again.size.x + gap + cap.size.x
-	again.position = Vector2(0, roundf((cap.size.y - again.size.y) / 2.0))
-	_key.position = Vector2(again.size.x + gap, 0)
-	_again.position = Vector2(roundf((view.x - row_w) / 2.0), roundf(top + BAND_HEIGHT - cap.size.y - 11.0))
-	_again.modulate.a = 0.0
-	var show_again := _again.create_tween()
-	show_again.tween_interval(all_landed + 0.25)
-	show_again.tween_property(_again, "modulate:a", 1.0, 0.3)
-
-
-func _process(delta: float) -> void:
-	if not _played:
-		return
-	_time += delta
-	# a jolt as each letter lands, dying away fast
-	if _title:
-		_shake = maxf(0.0, _shake - delta * 18.0)
-		var jolt := (Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _shake).round()
-		for i in _letters.size():
-			var bob := roundf(sin(_time * 3.2 + i * 0.7) * 1.5) if _landed else 0.0
-			_letters[i].position = Vector2(_letter_xs[i] + jolt.x, bob + jolt.y)
-		# the red under the letters breathes
-		var pulse := 0.5 + 0.5 * sin(_time * 2.4)
-		for s in _shadows:
-			s.color = BLOOD.lerp(Color(1.0, 0.25, 0.2), pulse * 0.35)
-	if _key and _again and _again.modulate.a >= 1.0:
-		_key.modulate.a = 1.0 if fmod(_time, 1.0) < 0.62 else 0.35
-
-
-func _on_letter_landed() -> void:
-	_shake = 3.0
-
-
-func _label(text: String, pixel_scale: int, color: Color) -> PixelLabel:
-	var label := PixelLabel.new()
-	label.pixel_scale = pixel_scale
-	label.color = color
-	label.text = text
-	label.size = label.custom_minimum_size
-	return label
-
-
-func _rect(color: Color, rect: Rect2, parent: Node = self) -> ColorRect:
-	var r := ColorRect.new()
-	r.color = color
-	r.position = rect.position
-	r.size = rect.size
-	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	parent.add_child(r)
-	return r
-
-
-## Clear in the middle, the edges going dark and the corners near black.
-func _vignette_material() -> ShaderMaterial:
-	var shader := Shader.new()
-	shader.code = """shader_type canvas_item;
-void fragment() {
-	vec2 d = (UV - 0.5) * vec2(1.0, 0.75);
-	float v = smoothstep(0.18, 0.62, length(d));
-	COLOR = vec4(0.0, 0.0, 0.0, v * 0.9);
-}"""
-	var material := ShaderMaterial.new()
-	material.shader = shader
-	return material
+## The 4 splat sprites as AtlasTextures cut from the horizontal strip.
+func _load_splat_sprites() -> Array[Texture2D]:
+	var strip: Texture2D = null
+	if ResourceLoader.exists(SPLATS_PATH):
+		strip = load(SPLATS_PATH)
+	var sprites: Array[Texture2D] = []
+	for i in range(SPLAT_VARIANTS):
+		if strip != null and strip.get_width() >= (i + 1) * SPLAT_BOX:
+			var atlas := AtlasTexture.new()
+			atlas.atlas = strip
+			atlas.region = Rect2i(i * SPLAT_BOX, 0, SPLAT_BOX, SPLAT_BOX)
+			sprites.append(atlas)
+		else:
+			# Placeholder blob until death_splats.png is exported.
+			var img := Image.create(SPLAT_BOX, SPLAT_BOX, false, Image.FORMAT_RGBA8)
+			img.fill(Color.TRANSPARENT)
+			var rng := RandomNumberGenerator.new()
+			rng.seed = i
+			for p in range(120):
+				img.set_pixel(rng.randi_range(8, 55), rng.randi_range(8, 55), Color(0.7, 0.05, 0.1))
+			sprites.append(ImageTexture.create_from_image(img))
+	return sprites
