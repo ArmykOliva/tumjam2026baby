@@ -273,7 +273,6 @@ func is_dashing() -> bool:
 ## The dash is back. Kept subtle (it comes back every 2 s): the HUD's dash meter fills and glints,
 ## a quiet whoosh-and-pop, his body brightens a touch and a few small sparks drift off him.
 func _dash_ready() -> void:
-	Sfx.play("dash_ready", null, -9.0)
 	if sprite:  # the body only (the look's), not the gun or the legs
 		sprite.modulate = Color(1.35, 1.32, 1.25)
 		create_tween().tween_property(sprite, "modulate", Color.WHITE, 0.18)

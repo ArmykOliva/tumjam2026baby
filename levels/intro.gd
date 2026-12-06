@@ -2,15 +2,15 @@ extends Node2D
 ## The start of the game (narrative.md, Scene 1). Night, the street outside the hospital
 ## (levels/intro_street.tscn): him under a street lamp, the other a figure in the dark past its
 ## light.
-##   1. Close on the pill in his hand (ui/intro/hand.png, pill.png). The voices: "honeypot..."
+##   1. Close on the pill in his hand (ui/intro/hand.png, pill.png). The voices: "honeypot...",
+##      "take it", and he swallows it.
 ##   2. The street, from above. The conversation (dialogue/intro.txt, FiahRose's dialogue
 ##      system): his close-up in the light, the other's barely there in the dark.
-##   3. The pill again: he swallows it. The screen warps, the colour drains into the delusion
-##      look, the other is gone, it all goes white, and the hospital (levels/hospital.tscn) fades
-##      in from white.
+##   3. The pill kicks in: the screen warps, the colour drains into the delusion look, the other
+##      is gone, it all goes white, and the hospital (levels/hospital.tscn) fades in from white.
 ## Esc skips straight to the hospital.
 
-## What is happening now (tests wait on it): "pill", "street", "dialogue", "swallow", "warp", "done".
+## What is happening now (tests wait on it): "pill", "swallow", "street", "dialogue", "warp", "done".
 signal step_changed(step: String)
 
 const HOSPITAL := "res://levels/hospital.tscn"
@@ -78,6 +78,26 @@ func _run() -> void:
 	await _wait(1.2)
 	if skipping: return
 
+	# he takes it, there and then
+	_set_step("swallow")
+	_whisper("take it", "center", true)
+	await _wait(1.6)
+	if skipping: return
+	# up to his mouth
+	Sfx.play("intro_pill")
+	var lift := create_tween().set_parallel()
+	lift.tween_property(pill, "position", _pill_home + Vector2(-4, -150), 0.55) 		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	lift.tween_property(pill, "scale", Vector2(3, 3), 0.55)
+	lift.tween_property(hand, "position", _hand_home + Vector2(0, -26), 0.35) 		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	await _wait(0.6)
+	pill.visible = false
+	var down := create_tween()
+	down.tween_property(hand, "position", _hand_home + Vector2(0, 60), 0.6) 		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	await _gulp()
+	_whisper("good.", "player")
+	await _wait(0.9)
+	if skipping: return
+
 	# 2. the street
 	await _fade_to(1.0, 0.5)
 	close_up.visible = false
@@ -120,37 +140,7 @@ func _run() -> void:
 	await _wait(0.9)
 	if skipping: return
 
-	# 3. the pill: he takes it
-	_set_step("swallow")
-	await _fade_to(1.0, 0.45)
-	close_up.visible = true
-	hand.position = _hand_home
-	pill.position = _pill_home
-	pill.scale = Vector2(2, 2)
-	pill.visible = true
-	await _fade_to(0.0, 0.7)
-	_whisper("take it", "center", true)
-	await _wait(1.6)
-	if skipping: return
-	# up to his mouth
-	Sfx.play("intro_pill")
-	var lift := create_tween().set_parallel()
-	lift.tween_property(pill, "position", _pill_home + Vector2(-4, -150), 0.55) \
-		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	lift.tween_property(pill, "scale", Vector2(3, 3), 0.55)
-	lift.tween_property(hand, "position", _hand_home + Vector2(0, -26), 0.35) \
-		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	await _wait(0.6)
-	pill.visible = false
-	var down := create_tween()
-	down.tween_property(hand, "position", _hand_home + Vector2(0, 60), 0.6) \
-		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-	await _gulp()
-	_whisper("good.", "player")
-	await _wait(0.9)
-	if skipping: return
-
-	# the warp: back in the room, everything bends, the colour drains, the other is gone
+	# 3. the warp: the pill kicks in. Everything bends, the colour drains, the other is gone
 	_set_step("warp")
 	Sfx.play("intro_warp")
 	close_up.visible = false

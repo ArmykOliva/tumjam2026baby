@@ -23,6 +23,9 @@ extends Node
 const ENDING_BEFORE_REPLAY := 3.0
 ## Esc: the pause menu (Daniel's), in every level with a run.
 const PAUSE_MENU := preload("res://Scenes/PauseMenu.tscn")
+## The newspaper (objects/newspaper.gd) on the floor of a level's first room, by the lamp over the
+## player's start: where, per level.
+const NEWSPAPER_AT := {"res://levels/hospital.tscn": Vector2(208, 942)}
 
 var recorder: RunRecorder
 var replay: ReplayPlayer
@@ -39,6 +42,9 @@ func _ready() -> void:
 	add_child(recorder)
 	GameManager.escaped.connect(_on_escaped)
 	add_child(PAUSE_MENU.instantiate())
+	var level := get_parent()
+	if level and NEWSPAPER_AT.has(level.scene_file_path):
+		Newspaper.place.call_deferred(level, NEWSPAPER_AT[level.scene_file_path])
 
 
 ## A checkpoint respawn of this level (Checkpoint restores it after the reload).

@@ -386,7 +386,7 @@ func _on_dialogue_event(event_name: String) -> void:
 
 const PROMPTS := {
 	"shoot": ["lmb", "LMB", "SHOOT"],
-	"throw": ["rmb_tap", "TAP RMB", "THROW THE HONEYPOT"],
+	"throw": ["rmb_tap", "TAP RMB", "THROW THE HONEYPOT AT ENEMIES"],
 	"hold": ["rmb_hold", "HOLD RMB", "BLOCK BULLETS WITH IT"],
 	"block": ["rmb_hold", "HOLD RMB", "BLOCK THEIR BULLETS WITH THE HONEYPOT"],
 	"move": ["key", "WASD", "MOVE"],
@@ -456,7 +456,8 @@ func _update_tutorial(delta: float) -> void:
 		_show(next[0], next[1])
 	var carrying := _player != null and _player.carried_pot != null
 	for id in _pending.keys():
-		if carrying:
+		# the throw is taught with someone to throw it at (in an empty hallway it means nothing)
+		if carrying and (id != "throw" or _enemy_near(_player.global_position, THROW_TEACH_REACH)):
 			var seconds: float = _pending[id]
 			_pending.erase(id)
 			if id == "block":
@@ -756,6 +757,16 @@ func _watch_controls(delta: float) -> void:
 			elif _player.guns.size() >= 2 and not prompt_showing("switch"):
 				_show("switch", 14.0)
 		_gun_kind = kind
+
+
+## A living enemy this close (the throw prompt waits for one).
+const THROW_TEACH_REACH := 200.0
+
+func _enemy_near(at: Vector2, reach: float) -> bool:
+	for node in get_tree().get_nodes_in_group("enemies"):
+		if node is Enemy and (node as Enemy).current_state != Enemy.State.DEAD 				and (node as Node2D).global_position.distance_to(at) < reach:
+			return true
+	return false
 
 
 func _someone_near(at: Vector2, reach: float) -> bool:
