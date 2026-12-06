@@ -19,6 +19,13 @@ const FOLLOW_THROUGH := 1.4
 const MAX_LENGTH := 6.5
 ## Moments besides the escape.
 const MAX_MOMENTS := 7
+## What he did with her (thrown, held up as a shield, into a wall, at them) and what he did to the
+## dead (beaten): if he did it, the worst of each always makes the moments.
+const BABY_USE := ["throw", "block", "wall", "splash"]
+const CORPSE_USE := ["punch"]
+## Each moment of a kind already picked (another police officer, another mother) counts this much
+## less for the next pick: the moments show a bit of everything he did, not seven of one thing.
+const REPEAT_FACTOR := 0.45
 const ESCAPE_LEAD_IN := 2.5
 ## How bad each thing is, for picking the moments (the worst first).
 const SCORE := {"patient": 10.0, "hiding": 4.0, "enemy": 3.0, "unarmed": 2.0, "by_pot": 3.0,
@@ -353,8 +360,38 @@ static func best_moments() -> Array:
 			group.append(event)
 		if not group.is_empty():
 			clusters.append(_moment_of(l, group))
+	# the worst first, but a kind already shown counts for less each time
+	var chosen: Array = []
+	var pool := clusters.duplicate()
+	var shown := {}
+	while chosen.size() < MAX_MOMENTS and not pool.is_empty():
+		var best := 0
+		var best_value := -1.0
+		for i in pool.size():
+			var value: float = pool[i].score * pow(REPEAT_FACTOR, shown.get(pool[i].kind, 0))
+			if value > best_value:
+				best_value = value
+				best = i
+		var picked: Dictionary = pool[best]
+		pool.remove_at(best)
+		chosen.append(picked)
+		shown[picked.kind] = shown.get(picked.kind, 0) + 1
 	clusters.sort_custom(func(a, b) -> bool: return a.score > b.score)
-	var chosen: Array = clusters.slice(0, MAX_MOMENTS)
+	for kinds in [BABY_USE, CORPSE_USE]:
+		if chosen.any(func(m: Dictionary) -> bool: return _shows(m, kinds)):
+			continue
+		for c in clusters:
+			if chosen.has(c) or not _shows(c, kinds):
+				continue
+			if chosen.size() >= MAX_MOMENTS:
+				# the least bad moment that is neither of these makes room
+				for i in range(chosen.size() - 1, -1, -1):
+					if not _shows(chosen[i], BABY_USE) and not _shows(chosen[i], CORPSE_USE):
+						chosen.remove_at(i)
+						break
+			chosen.append(c)
+			break
+	chosen.sort_custom(func(a, b) -> bool: return a.score > b.score)
 	if not chosen.is_empty():
 		chosen[0].worst = true
 	var last: Life = lives[-1] if not lives.is_empty() else null
@@ -385,6 +422,25 @@ static func best_moments() -> Array:
 	return out
 
 
+## What kind of thing a moment is, for the variety: whose death (a mother, a police officer...),
+## several at once, what he did with her, or to the dead.
+static func _kind_of(key: Dictionary, kills: int) -> String:
+	match key.get("type", ""):
+		"kill":
+			return "several" if kills > 1 else _who(key.get("victim", ""), key.get("kind", ""))
+		"punch":
+			return "corpse"
+	return "baby"
+
+
+## A moment has one of these in it (event types).
+static func _shows(moment: Dictionary, kinds: Array) -> bool:
+	for event in moment.get("group", []):
+		if event.type in kinds:
+			return true
+	return false
+
+
 static func _moment_of(l: Life, group: Array) -> Dictionary:
 	var score := 0.0
 	var kills := 0
@@ -404,43 +460,50 @@ static func _moment_of(l: Life, group: Array) -> Dictionary:
 		start = maxf(0.0, key.t - LEAD_IN - 1.0)
 		end = minf(l.time, start + MAX_LENGTH)
 	return {"life": l, "start": start, "end": end, "score": score, "key": key,
-		"first": group[0].t, "last": group[-1].t,
+		"first": group[0].t, "last": group[-1].t, "group": group, "kind": _kind_of(key, kills),
 		"caption": caption_of(key, kills, group), "worst": false, "escape": false}
 
 
-## A few cold words for what happened.
+## A few cold words for what happened, one line: who it was and what ("Mother, she was hiding.").
+## The replay whispers it over them; it names them, so their body gets no tag of its own.
 static func caption_of(key: Dictionary, kills: int, group: Array) -> String:
-	var punches := 0
 	var throws := 0
 	for event in group:
-		punches += 1 if event.type == "punch" else 0
 		throws += 1 if event.type == "throw" else 0
 	match key.get("type", ""):
 		"kill":
 			var who := _who(key.get("victim", ""), key.kind)
+			if kills > 1:
+				if key.get("by_pot", false):
+					return "%d people, he threw the baby at them." % kills
+				return "%d people, in seconds." % kills
 			if key.kind == "patient":
-				var line := "She never saw him coming."
 				match key.get("state", -1):
 					Patient.State.HIDING:
-						line = "She was hiding."
+						return "Mother, she was hiding."
 					Patient.State.PANIC:
-						line = "She was running away."
-				return "%s\n%s" % [who, line]
-			if kills > 1:
-				return "%d people.\n%s" % [kills, "He threw the baby at them." if key.get("by_pot", false) else "In seconds."]
+						return "Mother, she was running away."
+				return "Mother, she never saw him coming."
 			if key.get("by_pot", false):
-				return "%s\nHe threw the baby at him." % who
-			if String(key.get("victim", "")).begins_with("doctor"):
-				return "A doctor.\nHe was unarmed."
-			return who
+				return "%s, he threw the baby at him." % (who.left(1).to_upper() + who.substr(1))
+			match who:
+				"doctor":
+					return "Doctor, doing his job."
+				"police officer":
+					return "Police officer, answering the call."
+				"SWAT officer":
+					return "SWAT officer, sent in to stop him."
+				"police marksman":
+					return "Police marksman, there to end it."
+			return "Someone, in the wrong place."
 		"punch":
 			if key.kind == "patient":
-				return "She was already dead.\nHe kept hitting her."
-			return "He was already dead.\nHe kept hitting him."
+				return "Already dead, he kept hitting her."
+			return "Already dead, he kept hitting him."
 		"throw":
-			return "He threw the baby." if throws < 2 else "He threw the baby. Again."
+			return "He threw the baby." if throws < 2 else "He threw the baby, again."
 		"block":
-			return "He held the baby up\nas a shield."
+			return "He held the baby up as a shield."
 		"wall":
 			return "The baby hit the wall."
 		"splash":
@@ -448,25 +511,25 @@ static func caption_of(key: Dictionary, kills: int, group: Array) -> String:
 	return ""
 
 
-## Who someone really was, from their real-world drawing.
+## Who someone really was, from their real-world drawing, in a word or two.
 static func _who(type: String, kind: String) -> String:
 	if kind == "patient" or type.begins_with("woman"):
-		return "A mother."
+		return "mother"
 	# the real drawing's file name: police, swat, sniper, doctor_walk...
 	if type.begins_with("police"):
-		return "A police officer."
+		return "police officer"
 	if type.begins_with("swat"):
-		return "A SWAT officer."
+		return "SWAT officer"
 	if type.begins_with("sniper"):
-		return "A police marksman."
+		return "police marksman"
 	if type.begins_with("doctor"):
-		return "A doctor."
-	return "A person."
+		return "doctor"
+	return "person"
 
 
 ## What someone really was, in a word (the tags on the bodies).
 static func tag_of(type: String, kind: String) -> String:
-	return _who(type, kind).trim_prefix("A ").trim_suffix(".").to_lower()
+	return _who(type, kind)
 
 
 ## The recorded frame of a life at or just before time t (index).

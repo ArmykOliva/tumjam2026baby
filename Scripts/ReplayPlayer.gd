@@ -366,7 +366,11 @@ func _lay_body(life: RunRecorder.Life, index: int, fresh: bool) -> void:
 	if fresh:
 		corpse.modulate = Color(3, 3, 3)
 		corpse.create_tween().tween_property(corpse, "modulate", Color.WHITE, 0.25)
-		_tag(RunRecorder.tag_of(actor.type, actor.kind), death.pos)
+		# who they were, under them; not when the caption whispered over them already says it
+		var tag := RunRecorder.tag_of(actor.type, actor.kind)
+		var named: bool = life == _m.get("life") and int(_m.get("key", {}).get("actor", -1)) == index 				and String(_m.get("caption", "")).to_lower().begins_with(tag.to_lower())
+		if not named:
+			_tag(tag, death.pos)
 
 
 func _punch(life: RunRecorder.Life, event: Dictionary) -> void:
