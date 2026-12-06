@@ -3,13 +3,16 @@ extends CanvasLayer
 ## The end (narrative.md, Ending). He walks out of the exit with the pot, and the other (his alter
 ## ego) is standing out there in the void under one cold light. Two endings with him:
 ##   bad (she is dead): "I'm sorry. The honeypot, it's..." "YOU IDIOT!" ... "HAHAHA! You have NO
-##     idea what you've done!" The reveal, then the replay. After it he raises a gun on him: "You
-##     won't fail us again." "I'm sorry..." The scene flickers and the other is gone: he is alone
-##     with the gun at his own head. The bulb pops. The shot, the blood turning to honey, the title.
+##     idea what you've done!" The reveal, then the replay. After it: "..." "You couldn't bear the
+##     weight of your own suffering, so you spilled it onto everyone around you. And all of that
+##     for nothing." "I'm sorry..." He raises a gun on him: "You won't fail us again." The scene
+##     flickers and the other is gone: he is alone with the gun at his own head. The bulb pops.
+##     The shot, the blood turning to honey, the title.
 ##   neutral (she lives, others don't): police cars and officers behind the other (the pigs he
 ##     fought, until the real world shows them). "I did it! I got the honeypot!" "Good... I'm proud
-##     of you." ... "No. Not after what you've done." The reveal, the replay. After it: "It didn't
-##     have to end this way." "Don't leave me... Not now!" The other flickers out: he stands alone
+##     of you." ... "No. Not after what you've done." The reveal, the replay. After it: "In your
+##     desperate pursuit of happiness, you painted the walls with the blood of innocents." "It
+##     didn't have to end this way." "Don't leave me... Not now!" The other flickers out: he stands alone
 ##     with the baby in his arms, the police closing in round him. The title.
 ## And on top, by what he did (judge()): every mother dead, the other starts after the replay with
 ## "What the fuck is wrong with you?"; everyone dead and the place smashed, the replay jumps at him
@@ -638,8 +641,7 @@ func _alone_with_the_gun() -> void:
 	create_tween().tween_property(_cam, "global_position", _him.global_position, 1.0) \
 		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	await _wait(1.4)
-	# the bulb pops: a flare, then nearly nothing
-	Sfx.play("obj_break_lamp")
+	# the bulb pops (no sound: it read as a second shot): a flare, then nearly nothing
 	_beat_every = 0.35
 	var pop := create_tween()
 	pop.tween_property(_light, "energy", 2.4, 0.03)
@@ -709,27 +711,31 @@ func _first_talk() -> String:
 	return t
 
 
-## Bad, after the replay: he raises a gun on him. Every mother dead: he asks him first.
+## Bad, after the replay: what it was all for, then he raises a gun on him. Every mother dead: he
+## asks him first. He grows into the grin over it.
 func _gun_talk() -> String:
 	var t := _cast(4)
-	var step := "<event lean3>"
 	if verdict == "innocents":
-		step = "<event lean2>"
-		t += "<person R><name THE OTHER>" + step + "What the fuck is wrong with you?<next>"
-	t += "<person R><name THE OTHER>" + step + "<event other_aims><event baby_down>You won't fail us again.<next>"
-	t += "<person L><name YOU>" + step + "I'm sorry...<end>"
+		t += "<person R><name THE OTHER><event lean2>What the fuck is wrong with you?<next>"
+	t += "<person L><name YOU>...<next>"
+	t += "<person R><name THE OTHER><event lean2>You couldn't bear the weight\nof your own suffering,<next>"
+	t += "<person R>so you spilled it onto\neveryone around you.<next>"
+	t += "<person R><event lean2>And all of that for nothing.<next>"
+	t += "<person L><name YOU>I'm sorry...<next>"
+	t += "<person R><name THE OTHER><event lean2><event other_aims><event baby_down>You won't fail us again.<end>"
 	return t
 
 
-## Neutral, after the replay: he leaves him. Every mother dead: he asks him first.
+## Neutral, after the replay: what he did, and he leaves him. Every mother dead: he asks him first.
+## He grows into the grin over it.
 func _parting_talk() -> String:
 	var t := _cast(3)
-	var step := "<event lean3>"
 	if verdict == "innocents":
-		step = "<event lean2>"
-		t += "<person R><name THE OTHER>" + step + "What the fuck is wrong with you?<next>"
-	t += "<person R><name THE OTHER>" + step + "It didn't have to end this way.<next>"
-	t += "<person L><name YOU>" + step + "Don't leave me...\nNot now!<end>"
+		t += "<person R><name THE OTHER><event lean2>What the fuck is wrong with you?<next>"
+	t += "<person R><name THE OTHER><event lean2>In your desperate pursuit\nof happiness,<next>"
+	t += "<person R>you painted the walls\nwith the blood of innocents.<next>"
+	t += "<person R><event lean2>" + _face(4) + "It didn't have to end this way.<next>"
+	t += "<person L><name YOU>Don't leave me...\nNot now!<end>"
 	return t
 
 
