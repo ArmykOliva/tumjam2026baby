@@ -604,12 +604,26 @@ func _left_alone() -> void:
 	await _wait(0.8)
 	var him := _him.global_position
 	var facing := Vector2.from_angle(_him.rotation)
-	var ring := create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	# the spots round him, and each one walks to the spot on his own side (nobody crosses), the
+	# gun on him all the way
+	var across := facing.orthogonal()
+	var spots: Array[Vector2] = []
 	for i in _police.size():
-		var cop := _police[i]
-		var at := him + facing.rotated(-1.1 + 2.2 * i / maxf(1.0, _police.size() - 1.0)) * 44.0
-		ring.tween_property(cop, "global_position", at, 1.8)
-		ring.tween_property(cop, "rotation", _turn_to(cop.rotation, (him - at).angle()), 0.7)
+		spots.append(him + facing.rotated(-1.1 + 2.2 * i / maxf(1.0, _police.size() - 1.0)) * 44.0)
+	spots.sort_custom(func(a: Vector2, b: Vector2) -> bool: return (a - him).dot(across) < (b - him).dot(across))
+	var cops := _police.duplicate()
+	cops.sort_custom(func(a: Sprite2D, b: Sprite2D) -> bool:
+		return (a.global_position - him).dot(across) < (b.global_position - him).dot(across))
+	var ring := create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	for i in cops.size():
+		var cop: Sprite2D = cops[i]
+		var from := cop.global_position
+		var to := spots[i]
+		var turned_from := cop.rotation
+		ring.tween_method(func(k: float) -> void:
+			cop.global_position = from.lerp(to, k)
+			var aim := (him - cop.global_position).angle()
+			cop.rotation = lerp_angle(turned_from, aim, minf(1.0, k * 4.0)), 0.0, 1.0, 1.8)
 	await ring.finished
 	_beat_every = 0.6
 	await _wait(2.8)
