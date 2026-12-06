@@ -232,6 +232,26 @@ func spawn_bullet(angle_offset: float = 0.0) -> Bullet:
 
 	get_tree().current_scene.add_child(bullet)
 
-	bullet.global_position = muzzle.global_position
+	bullet.global_position = _spawn_point(bullet.collision_mask)
 	bullet.global_rotation = bullet.direction.angle()
 	return bullet
+
+
+## Where a bullet starts: the muzzle, unless something it would hit is between the shooter and the
+## muzzle (pressed against a wall or a prop the muzzle pokes through it). Then just in front of that,
+## so the bullet hits it instead of flying on from the other side.
+func _spawn_point(mask: int) -> Vector2:
+	var to := muzzle.global_position
+	var shooter := get_parent() as Node2D
+	if shooter == null or not is_inside_tree():
+		return to
+	var from := shooter.global_position
+	if from.distance_squared_to(to) < 0.01:
+		return to
+	var query := PhysicsRayQueryParameters2D.create(from, to, mask)
+	if shooter is CollisionObject2D:
+		query.exclude = [(shooter as CollisionObject2D).get_rid()]
+	var hit := get_world_2d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return to
+	return (hit.position as Vector2) - from.direction_to(to)

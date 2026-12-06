@@ -50,8 +50,6 @@ func say(line: String, where: String = "edge", big: bool = false) -> Whisper:
 			w.hold_time = randf_range(1.4, 2.4)
 	w.position = _place(where, w.text_size(), _screen())
 	add_child(w)
-	# a faint breath of a whisper under the words (no words in it)
-	Sfx.play("whisper", null, -1.0 if big or where == "center" else -5.0)
 	return w
 
 
