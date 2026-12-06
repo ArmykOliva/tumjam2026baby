@@ -1,0 +1,63 @@
+# Builds the macOS version of Honeypot Killer on GitHub's free Linux runners: Godot exports the
+# .app (universal: Intel and Apple Silicon, ad-hoc signed) from the "macOS" preset in
+# export_presets.cfg. Run it from the Actions tab (Run workflow), or push a tag like v1.0.
+# The build is attached to the run as an artifact: HoneypotKiller_Mac.
+
+name: Export macOS
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+env:
+  GODOT_VERSION: "4.7.2"
+
+jobs:
+  export-mac:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Godot and its export templates
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates/${{ env.GODOT_VERSION }}.stable
+          key: godot-${{ env.GODOT_VERSION }}-stable-linux
+
+      - name: Download Godot and its export templates (official builds, checksums checked)
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          v="$GODOT_VERSION"
+          base="https://github.com/godotengine/godot-builds/releases/download/${v}-stable"
+          mkdir -p ~/godot ~/.local/share/godot/export_templates/${v}.stable
+          cd ~/godot
+          curl -sSLO "$base/Godot_v${v}-stable_linux.x86_64.zip"
+          curl -sSLO "$base/Godot_v${v}-stable_export_templates.tpz"
+          curl -sSLO "$base/SHA512-SUMS.txt"
+          grep -E "[ *]Godot_v${v}-stable_(linux\.x86_64\.zip|export_templates\.tpz)$" SHA512-SUMS.txt | sha512sum -c -
+          unzip -q "Godot_v${v}-stable_linux.x86_64.zip"
+          unzip -q "Godot_v${v}-stable_export_templates.tpz"
+          mv templates/* ~/.local/share/godot/export_templates/${v}.stable/
+          rm -rf templates ./*.zip ./*.tpz SHA512-SUMS.txt
+
+      - name: Import the project
+        run: ~/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64 --headless --path . --import || true
+
+      - name: Export the macOS app
+        run: |
+          mkdir -p builds/mac
+          ~/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64 --headless --path . \
+            --export-release "macOS" builds/mac/HoneypotKiller_Mac.zip
+          ls -la builds/mac
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HoneypotKiller_Mac
+          path: builds/mac/HoneypotKiller_Mac.zip
+          if-no-files-found: error
