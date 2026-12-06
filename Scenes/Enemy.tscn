@@ -28,7 +28,7 @@ position = Vector2(100, 0)
 scale = Vector2(0.4, 0.4)
 is_enemy_weapon = true
 fire_cooldown = 0.55
-inaccuracy_degrees = 2.5
+inaccuracy_degrees = 6.0
 bullet_speed = Vector2(540, 600)
 
 [node name="RayCast2D" type="RayCast2D" parent="." unique_id=279925831]

@@ -77,6 +77,9 @@ var has_navigation_target: bool = false
 @export_group("Pig")
 ## The pig's burst: shots before it ducks into cover (random between x and y).
 @export var burst_shots: Vector2i = Vector2i(2, 3)
+## How fast it turns to aim (degrees a second): it doesn't snap onto him, so running across its
+## sights makes it miss (Nerdiel's "enemies have a chance of missing").
+@export var aim_rotation_speed: float = 240.0
 ## How long it stays in cover before it pops out again (random between x and y).
 @export var cover_time: Vector2 = Vector2(0.7, 1.2)
 @export var takes_cover: bool = true
@@ -471,7 +474,8 @@ func handle_attack() -> void:
 
 	velocity = Vector2.ZERO
 
-	look_at(player.global_position)
+	var wanted := global_position.direction_to(player.global_position).angle()
+	rotation = rotate_toward(rotation, wanted, deg_to_rad(aim_rotation_speed) * get_physics_process_delta_time())
 
 	var distance = global_position.distance_to(player.global_position)
 
