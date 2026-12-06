@@ -43,4 +43,5 @@ radius = 6.0
 neighbor_distance = 40.0
 max_neighbors = 8
 time_horizon_agents = 0.5
-max_speed = 600.0
+max_speed = 300.0
+debug_enabled = true

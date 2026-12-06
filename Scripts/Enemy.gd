@@ -214,6 +214,8 @@ func _physics_process(delta: float) -> void:
 func _on_velocity_computed(safe_velocity: Vector2) -> void:
 	if current_state == State.DEAD or not is_physics_processing() or not is_inside_tree():
 		return
+	if not is_instance_valid(player):
+		return
 	velocity = safe_velocity
 	move_and_slide()
 	handle_door_collisions(_intended_velocity, get_physics_process_delta_time())
