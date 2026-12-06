@@ -917,9 +917,12 @@ func _show_ending_text() -> void:
 	img.modulate.a = 0.0
 	layer.add_child(img)
 	# CanvasLayer is not a Container: set the size explicitly or the rect stays empty.
+	# Half scale: the card art is 1024x128, drawn at native size it overflows the 640x360 game view.
+	const CARD_SCALE := 0.5
 	img.size = tex.get_size()
+	img.scale = Vector2.ONE * CARD_SCALE
 	var view := get_viewport().get_visible_rect().size
-	img.position = (view - tex.get_size()) / 2.0
+	img.position = (view - tex.get_size() * CARD_SCALE) / 2.0
 	var tw := create_tween()
 	tw.tween_property(img, "modulate:a", 1.0, ENDING_FADE_TIME)
 	tw.tween_interval(ENDING_HOLD_TIME)
