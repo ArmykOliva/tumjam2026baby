@@ -15,8 +15,7 @@ extends Node
 ## Debug builds: F4 ends the run now and plays the replay of what was recorded so far.
 ## F7 plays the ending reveal now (he gets the pot if he hasn't got it) at harm level
 ## GameManager.debug_harm; each press moves on to the next level (1, 2, 3, 4, secret, 0, 1...).
-## V picks how the other judges him in it: as usual, every mother dead, or
-## everyone dead and everything smashed (the jumpscares, and he eats her).
+## V picks how the other judges him in it: as usual, or every mother dead.
 
 ## Without a reveal (a level built differently): how long the ending text shows before the
 ## replay starts.
@@ -111,7 +110,7 @@ func _play_replay(final_text: String, on_done: Callable = Callable(), commentato
 	replay = ReplayPlayer.new()
 	get_tree().current_scene.add_child(replay)
 	if commentator:
-		commentator.watch(replay)  # no skipping, and the massacre's jumpscares
+		commentator.watch(replay)  # no skipping
 	if on_done.is_valid():
 		replay.finished.connect(func() -> void:
 			if final_text != "":
@@ -147,8 +146,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		end_run()
 	elif event.keycode == KEY_V and not is_over:
-		# the next F7 ending: as usual, every mother dead, or everyone dead and everything smashed
-		var order := ["", "innocents", "massacre"]
+		# the next F7 ending: as usual, or every mother dead
+		var order := ["", "innocents"]
 		Confrontation.force_verdict = order[(order.find(Confrontation.force_verdict) + 1) % order.size()]
 		print("Ending verdict (V): '%s'" % Confrontation.force_verdict)
 	elif event.keycode == KEY_F7 and not is_over:

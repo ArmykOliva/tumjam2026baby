@@ -16,8 +16,7 @@ extends Node2D
 ## the first moment (see "the rewind" below).
 
 signal finished
-## A moment's caption shows (its worst event is on screen). index: its place in `moments`. In the
-## massacre ending the other jumps at him on the mothers (ui/ending/confrontation.gd).
+## A moment's caption shows (its worst event is on screen). index: its place in `moments`.
 signal caption_due(index: int)
 
 ## The cold captions on the footage ("A mother. She was hiding."), whispered in the world over
