@@ -49,7 +49,7 @@ const ECHO3_PHASE := 3*PI/2
 ## the menu shows, the window draws at this size instead (put back when the menu goes).
 const DESIGN_SIZE := Vector2i(1280, 720)
 
-enum State { IDLE, ACTIVE }
+enum State { IDLE, ACTIVE, OPTIONS }
 
 @onready var root: Control = $MenuRoot
 @onready var logo: TextureRect = $MenuRoot/Logo
@@ -70,6 +70,8 @@ var _logo_echo: TextureRect
 var _logo_echo2: TextureRect
 var _logo_echo3: TextureRect
 var _stagger_running := false
+var options_panel: OptionsMenu
+var back_button: PixelMenuButton
 var _game_size := Vector2i.ZERO
 
 func _enter_tree() -> void:
@@ -103,6 +105,16 @@ func _ready() -> void:
 		button.pressed.connect(_on_button_pressed.bind(label))
 		root.add_child(button)
 		buttons.append(button)
+
+	# Options panel + back button (hidden until Options is clicked).
+	options_panel = OptionsMenu.new()
+	root.add_child(options_panel)
+	back_button = PixelMenuButton.new()
+	back_button.label_text = "Back"
+	back_button.pressed.connect(_exit_options)
+	root.add_child(back_button)
+	back_button.visible = false
+	back_button.modulate.a = 0.0
 
 	root.resized.connect(_on_resized)
 	_enter_idle()
@@ -178,10 +190,35 @@ func _enter_idle() -> void:
 	idle_time = 0.0
 	_stagger_running = false
 	prompt.visible = true
+	options_panel.visible = false
+	back_button.fade_out()
 	for button in buttons:
 		button.fade_out()
 	_layout_static()
 	_tween_logo(_logo_target_pos())
+
+func _enter_options() -> void:
+	state = State.OPTIONS
+	idle_time = 0.0
+	prompt.visible = false
+	for button in buttons:
+		button.fade_out()
+	options_panel.visible = true
+	options_panel.modulate.a = 0.0
+	var tw := create_tween()
+	tw.tween_property(options_panel, "modulate:a", 1.0, 0.25)
+	back_button.play_build()
+	_layout_static()
+	_tween_logo(_logo_target_pos())
+
+func _exit_options() -> void:
+	state = State.ACTIVE
+	idle_time = 0.0
+	options_panel.visible = false
+	back_button.fade_out()
+	for button in buttons:
+		button.play_build()
+	_layout_static()
 
 func _enter_active() -> void:
 	state = State.ACTIVE
@@ -262,6 +299,14 @@ func _layout_static() -> void:
 		(s.x - prompt.size.x) / 2.0,
 		_logo_idle_pos().y + _logo_size().y + 32.0
 	)
+	if state == State.OPTIONS:
+		# Options panel centered, Back button underneath it.
+		options_panel.position = (s - options_panel.size) / 2.0
+		back_button.position = Vector2(
+			(s.x - BUTTON_WIDTH) / 2.0,
+			options_panel.position.y + options_panel.size.y + 16.0
+		)
+		return
 	# Buttons in a centered column. They only show in the active state, so
 	# anchor them below the active logo and its deepest echo; fall back to a
 	# ratio of the screen height, and clamp so the column fits on small windows.
@@ -281,7 +326,6 @@ func _on_button_pressed(label: String) -> void:
 			# The intro (the pill), which then loads the hospital.
 			get_tree().change_scene_to_file("res://levels/intro.tscn")
 		"Options":
-			# TODO: open the options screen.
-			print("Options pressed")
+			_enter_options()
 		"Exit":
 			get_tree().quit()

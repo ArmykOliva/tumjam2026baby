@@ -1,0 +1,115 @@
+class_name OptionsMenu
+extends Control
+
+## Options panel shown when "Options" is clicked in the main menu.
+## Stacked rows: BGM slider, SFX slider, Screen shake toggle, Credits label,
+## then the names from res://ui/Credits.txt.
+
+const CREDITS_FILE := "res://ui/Credits.txt"
+const HEX_PATH := "res://ui/option_hex.png"
+const CHECKED_PATH := "res://ui/option_checked.png"
+const ROW_HEIGHT := 48.0
+const LABEL_WIDTH := 140.0
+const PANEL_WIDTH := 360.0
+
+signal back_requested
+
+var shake_enabled := true:
+	set(v):
+		shake_enabled = v
+		_checked.visible = v
+
+var bgm_slider: VolSlider
+var sfx_slider: VolSlider
+var _checked: TextureRect
+var _toggle: Control
+
+func _ready() -> void:
+	visible = false
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_build_rows()
+
+func _build_rows() -> void:
+	var rows := ["BGM", "SFX", "SCREEN SHAKE", "CREDITS"]
+	var credits := _read_credits()
+	var total_h := rows.size() * ROW_HEIGHT + credits.size() * 18.0 + 16.0
+	custom_minimum_size = Vector2(PANEL_WIDTH, total_h)
+	size = custom_minimum_size
+
+	var y := 0.0
+	for row_name in rows:
+		var label := PixelLabel.new()
+		label.text = row_name
+		label.pixel_scale = 2
+		label.position = Vector2(0, y + (ROW_HEIGHT - label.size.y) / 2.0)
+		add_child(label)
+
+		match row_name:
+			"BGM":
+				bgm_slider = _make_slider("BGM")
+				bgm_slider.position = Vector2(LABEL_WIDTH, y)
+				add_child(bgm_slider)
+			"SFX":
+				sfx_slider = _make_slider("SFX")
+				sfx_slider.position = Vector2(LABEL_WIDTH, y)
+				add_child(sfx_slider)
+			"SCREEN SHAKE":
+				_toggle = _make_toggle()
+				_toggle.position = Vector2(LABEL_WIDTH, y + (ROW_HEIGHT - 32.0) / 2.0)
+				add_child(_toggle)
+		y += ROW_HEIGHT
+
+	# Credits names underneath the Credits label.
+	var credits_label := PixelLabel.new()
+	credits_label.text = credits
+	credits_label.pixel_scale = 2
+	credits_label.position = Vector2(0, y + 8.0)
+	add_child(credits_label)
+
+func _make_slider(bus_name: String) -> VolSlider:
+	var slider := VolSlider.new()
+	slider.value_changed.connect(func(v: float) -> void: _apply_volume(bus_name, v))
+	_apply_volume(bus_name, slider.value)
+	return slider
+
+func _apply_volume(bus_name: String, v: float) -> void:
+	var bus := AudioServer.get_bus_index(bus_name)
+	if bus == -1:
+		bus = AudioServer.get_bus_index("Master")
+	if bus == -1:
+		return
+	AudioServer.set_bus_volume_db(bus, linear_to_db(maxf(v, 0.001)))
+
+func _make_toggle() -> Control:
+	var toggle := Control.new()
+	toggle.custom_minimum_size = Vector2(32, 32)
+	toggle.size = Vector2(32, 32)
+	toggle.mouse_filter = Control.MOUSE_FILTER_STOP
+	var hex := TextureRect.new()
+	hex.texture = _load_tex(HEX_PATH)
+	hex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	hex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hex.size = Vector2(32, 32)
+	toggle.add_child(hex)
+	_checked = TextureRect.new()
+	_checked.texture = _load_tex(CHECKED_PATH)
+	_checked.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_checked.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_checked.size = Vector2(32, 32)
+	_checked.visible = shake_enabled
+	toggle.add_child(_checked)
+	toggle.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			shake_enabled = not shake_enabled
+	)
+	return toggle
+
+func _read_credits() -> String:
+	if not FileAccess.file_exists(CREDITS_FILE):
+		return ""
+	return FileAccess.open(CREDITS_FILE, FileAccess.READ).get_as_text().replace("\r\n", "\n").strip_edges()
+
+func _load_tex(path: String) -> Texture2D:
+	if ResourceLoader.exists(path):
+		return load(path)
+	return null
