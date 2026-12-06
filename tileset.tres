@@ -38,6 +38,7 @@ texture = SubResource("CanvasTexture_upfwc")
 3:2/0 = 0
 4:2/0 = 0
 5:2/0 = 0
+6:2/0 = 0
 
 [sub_resource type="OccluderPolygon2D" id="OccluderPolygon2D_ench2"]
 polygon = PackedVector2Array(-3, -3, 3, -3, 3, 3, -3, 3)
