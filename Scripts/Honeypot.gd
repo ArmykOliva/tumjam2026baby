@@ -133,6 +133,8 @@ var _glow: PointLight2D
 ## Seconds of sputtering left (after a blocked bullet), and the flare (1 = a burst, fading).
 var _glow_flicker: float = 0.0
 var _glow_flare: float = 0.0
+## The last place the glow could shine from without a wall cutting it off (LightClear).
+var _glow_clear := Vector2.INF
 
 @onready var sprite: Sprite2D = $Sprite2D
 
@@ -726,6 +728,14 @@ func _update_glow(delta: float) -> void:
 	# The light is a child: undo the pot's own scale so the reach stays the same.
 	var reach := GLOW_REACH * (1.0 + 0.8 * _glow_flare)
 	_glow.texture_scale = reach * 2.0 / 64.0 / maxf(0.1, absf(scale.x))
+	# Against a wall (on his shoulder as he hugs one, or thrown into it) the pot can sit inside the
+	# wall's shadow shape, and the wall would cut its light off in a straight line: the light stays
+	# where it was last clear.
+	if LightClear.blocked(get_tree(), global_position) and _glow_clear != Vector2.INF:
+		_glow.global_position = _glow_clear
+	else:
+		_glow.position = Vector2.ZERO
+		_glow_clear = global_position
 
 
 ## A quick squash and wobble back, harder for a harder hit (0..1).

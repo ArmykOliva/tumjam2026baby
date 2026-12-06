@@ -407,7 +407,7 @@ func _whisper() -> void:
 	# The delusion, one last time, small.
 	var voices: Voices = Story.voices()
 	if voices:
-		var w := voices.say("...honey?", "center", false)
+		var w := voices.say("...honeypot?", "center", false)
 		w.char_time = 0.045
 		w.max_alpha = 0.9
 		w.hold_time = 1.2

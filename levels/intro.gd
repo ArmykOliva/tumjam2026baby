@@ -56,11 +56,11 @@ func _run() -> void:
 	_set_step("pill")
 	await _wait(0.5)
 	await _fade_to(0.0, 1.6)
-	_whisper("honey...", "center", true)
+	_whisper("honeypot...", "center", true)
 	await _wait(2.4)
-	_whisper("sweet honey", "player")
+	_whisper("sweet honeypot", "player")
 	await _wait(1.6)
-	_whisper("get some honey", "edge")
+	_whisper("get the honeypot", "edge")
 	await _wait(1.2)
 	if skipping: return
 
@@ -136,7 +136,7 @@ func _run() -> void:
 	tw.tween_property(other, "modulate:a", 0.0, 2.2).set_delay(0.8)
 	_flicker(8)
 	for i in 7:
-		_whisper(["honey", "honey...", "sweet honey", "get some honey", "honey honey"][i % 5],
+		_whisper(["honeypot", "honeypot...", "sweet honeypot", "get the honeypot", "honeypot honeypot"][i % 5],
 			["edge", "player", "edge", "top", "player"][i % 5], i == 3)
 		await _wait(0.45)
 		if skipping: return
@@ -220,10 +220,10 @@ func _flicker(times: int) -> void:
 func _on_dialogue_event(event_name: String) -> void:
 	match event_name:
 		"honey":
-			_whisper("honey...", "top")
+			_whisper("honeypot...", "top")
 		"sweet":
-			_whisper("sweet honey", "top")
-			_whisper("honey", "edge")
+			_whisper("sweet honeypot", "top")
+			_whisper("honeypot", "edge")
 		"flicker":
 			_flicker(4)
 

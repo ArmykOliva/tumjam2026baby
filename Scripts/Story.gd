@@ -22,12 +22,12 @@ const DIALOGUE := preload("res://dialogue/dialogue.tscn")
 
 ## Ambient whispers, by how far he is.
 const CALM: Array[String] = [
-	"honey...", "sweet honey", "get some honey", "find it", "it's close", "you can smell it",
-	"it's waiting for you", "sweet, sweet honey", "honey... honey...",
+	"honeypot...", "sweet honeypot", "get the honeypot", "find it", "it's close", "you can smell it",
+	"it's waiting for you", "sweet, sweet honeypot", "honeypot... honeypot...",
 ]
 const CARRYING: Array[String] = [
 	"it's yours", "don't let them take it", "they want to take it from you",
-	"walk. just walk", "you're doing so well", "sweet honey",
+	"walk. just walk", "you're doing so well", "sweet honeypot",
 ]
 const FIGHTING: Array[String] = [
 	"don't let them", "they want to take it from you", "you're doing so well", "keep going",
@@ -120,15 +120,15 @@ func trigger(id: String) -> bool:
 	beat_triggered.emit(id)
 	match id:
 		"enter_hospital":
-			whisper("get some honey...", "player")
-			whisper("sweet honey", "edge", false, 1.8)
+			whisper("get the honeypot...", "player")
+			whisper("sweet honeypot", "edge", false, 1.8)
 			whisper("it's here. somewhere.", "edge", false, 4.0)
 		"pickup_room":
 			whisper("there. can you smell it?", "player")
 			if _player and _player.carried_pot:
 				whisper("it's yours now", "edge", false, 1.5)
 			else:
-				whisper("sweet, sweet honey", "edge", false, 1.5)
+				whisper("sweet, sweet honeypot", "edge", false, 1.5)
 				whisper("take it. it's yours", "edge", false, 3.2)
 		"penguins_door":
 			_penguins_door()
@@ -191,7 +191,7 @@ func exit_without_pot() -> void:
 	if now - _no_pot_said_at < NO_POT_GAP_MS and _no_pot_said_at > 0:
 		return
 	_no_pot_said_at = now
-	whisper("not without the honey", "center", true)
+	whisper("not without the honeypot", "center", true)
 	whisper("go back. get the pot", "player", false, 1.2)
 
 const NO_POT_GAP_MS := 6000
@@ -568,7 +568,7 @@ func _watch_player() -> void:
 	if _player.carried_pot and not _had_pot:
 		_had_pot = true
 		_pickup_moment()
-		whisper(["it's yours", "sweet honey"].pick_random(), "edge", false, 2.2)
+		whisper(["it's yours", "sweet honeypot"].pick_random(), "edge", false, 2.2)
 
 
 func _watch_pot() -> void:
@@ -616,9 +616,9 @@ func _watch_patients() -> void:
 	_patients_seen = n
 	if first:
 		whisper("they were in the way", "player")
-		whisper("only the honey matters", "edge", false, 1.4)
+		whisper("only the honeypot matters", "edge", false, 1.4)
 	else:
-		_react("patient", ["only the honey matters", "they would have taken it"], "player", 0.7)
+		_react("patient", ["only the honeypot matters", "they would have taken it"], "player", 0.7)
 
 
 # --- Reactions ---------------------------------------------------------------------------------
@@ -775,7 +775,7 @@ func _someone_near(at: Vector2, reach: float) -> bool:
 
 # --- The first pickup ------------------------------------------------------------------------
 
-const PICKUP_TEXT := "sweet honey pot"
+const PICKUP_TEXT := "sweet honeypot"
 const PICKUP_ZOOM := 1.6
 
 ## He has it: the camera leans in and "sweet honey pot" rises over him. On a layer that follows
