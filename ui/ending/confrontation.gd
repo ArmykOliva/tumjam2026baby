@@ -916,6 +916,8 @@ func _show_ending_text() -> void:
 	img.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	img.modulate.a = 0.0
 	layer.add_child(img)
+	# CanvasLayer is not a Container: set the size explicitly or the rect stays empty.
+	img.size = tex.get_size()
 	var view := get_viewport().get_visible_rect().size
 	img.position = (view - tex.get_size()) / 2.0
 	var tw := create_tween()
