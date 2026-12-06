@@ -10,7 +10,7 @@ const HEX_PATH := "res://ui/option_hex.png"
 const CHECKED_PATH := "res://ui/option_checked.png"
 const ROW_HEIGHT := 48.0
 const LABEL_WIDTH := 140.0
-const LABEL_GAP := 8.0  # tiny space between a label and its control
+const LABEL_GAP := 2.0  # tiny space between a label and its control
 const PANEL_WIDTH := 360.0
 
 signal back_requested
@@ -61,7 +61,7 @@ func _build_rows() -> void:
 
 		# Center the row (label + gap + control) horizontally in the panel.
 		var control_w := control.size.x if control != null else 0.0
-		var row_w := LABEL_WIDTH + LABEL_GAP + control_w
+		var row_w := LABEL_WIDTH + LABEL_GAP + control_w if control != null else label.size.x
 		var x_off := (PANEL_WIDTH - row_w) / 2.0
 		label.position = Vector2(x_off, y + (ROW_HEIGHT - label.size.y) / 2.0)
 		if control != null:
@@ -75,8 +75,8 @@ func _build_rows() -> void:
 	var credits_label := PixelLabel.new()
 	credits_label.text = credits
 	credits_label.pixel_scale = 2
+	add_child(credits_label)  # add first so its size is computed
 	credits_label.position = Vector2((PANEL_WIDTH - credits_label.size.x) / 2.0, y + 8.0)
-	add_child(credits_label)
 
 func _make_slider(bus_name: String) -> VolSlider:
 	var slider := VolSlider.new()

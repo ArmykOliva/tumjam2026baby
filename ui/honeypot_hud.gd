@@ -26,8 +26,11 @@ class HpLayer extends Control:
 	func _draw() -> void:
 		if tex == null:
 			return
-		var region := Rect2(0, size.y * (1.0 - frac), size.x, size.y * frac)
-		draw_texture_rect_region(tex, Rect2(Vector2.ZERO, size), region)
+		# Bottom-anchored fill: draw the bottom `frac` of the sprite at its
+		# original position, cutting the top off as HP drops.
+		var h := size.y * frac
+		var r := Rect2(0, size.y - h, size.x, h)
+		draw_texture_rect_region(tex, r, r)
 
 var _hp_layer: HpLayer
 
