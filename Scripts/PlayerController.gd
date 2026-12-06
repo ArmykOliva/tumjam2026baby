@@ -147,13 +147,13 @@ var _strike_landed: bool = false
 const STEP_TIME := 0.27
 ## After a hit he can't be hit again for this long (s).
 const HIT_GRACE := 0.15
-## The F9 cheat raises his hearts up to this many.
+## The H cheat raises his hearts up to this many.
 const CHEAT_MAX_HEALTH := 10
 var _step_wait: float = 0.0
 
 
 func _ready() -> void:
-	max_health += GameManager.bonus_health  # the F9 cheat's hearts stay for the session
+	max_health += GameManager.bonus_health  # the H cheat's hearts stay for the session
 	health = max_health
 	for child in get_children():
 		if child is Pistol:
@@ -207,7 +207,7 @@ func _physics_process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if is_dead:
 		return
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F9:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_H:
 		get_viewport().set_input_as_handled()
 		cheat_health()
 		return
@@ -712,7 +712,7 @@ func is_touching_enemy(margin: float = 2.0) -> bool:
 	return false
 
 
-## F9, a cheat for anyone who needs it: one more heart (up to CHEAT_MAX_HEALTH) and back to full.
+## H, a cheat for anyone who needs it: one more heart (up to CHEAT_MAX_HEALTH) and back to full.
 ## The extra hearts stay for the session (GameManager.bonus_health), deaths and restarts included.
 func cheat_health() -> void:
 	if max_health < CHEAT_MAX_HEALTH:

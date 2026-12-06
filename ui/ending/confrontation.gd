@@ -74,7 +74,7 @@ var ending: String = "good"
 ## dead: "What the fuck is wrong with you?"), "massacre" (everyone is dead and three quarters of
 ## the place smashed: the replay jumps at him at each mother, "You are hungry.", and he eats her).
 var verdict: String = ""
-## Debug (F8, Run): the next ending plays as this verdict.
+## Debug (V, Run): the next ending plays as this verdict.
 static var force_verdict: String = ""
 ## He met the other at the door (meet()): the rest is watch() and resume().
 var met: bool = false
