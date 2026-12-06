@@ -188,6 +188,21 @@ func start_wave(origin: Vector2) -> void:
 		_blinks[i] = _tube_blinks()
 
 
+## How far the level's lights are on (lit_amount), for things that glow on their own (medkits,
+## guns on the floor): 1 in a level without a director.
+static func shine(tree: SceneTree) -> float:
+	var scene := tree.current_scene if tree else null
+	if scene == null:
+		return 1.0
+	if not scene.has_meta("_light_director"):
+		var found := scene.find_children("*", "LightDirector", true, false)
+		scene.set_meta("_light_director", found[0] if not found.is_empty() else null)
+	var director = scene.get_meta("_light_director")
+	if director == null or not is_instance_valid(director):
+		return 1.0
+	return (director as LightDirector).lit_amount()
+
+
 ## 0..1: how far the lights are on (0 dark start, 1 all on).
 func lit_amount() -> float:
 	match phase:

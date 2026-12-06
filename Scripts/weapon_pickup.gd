@@ -49,6 +49,7 @@ var _taken: bool = false
 var _glint: Node2D
 var _halo: Node2D
 var _light: PointLight2D
+var _shine: float = 1.0  # how far the level's lights are on (LightDirector.shine): none in the dark start
 ## The gun's pixels (for where the glint can go).
 var _image: Image
 
@@ -129,10 +130,12 @@ func _process(delta: float) -> void:
 	if _glint:
 		_glint.position = sprite.position if sprite else Vector2.ZERO
 		_glint.queue_redraw()
+	_shine = LightDirector.shine(get_tree())
 	if _halo:
 		_halo.queue_redraw()
 	if _light:
-		_light.energy = 0.5 + 0.3 * (0.5 + 0.5 * sin(_time * 3.2))
+		_light.energy = (0.5 + 0.3 * (0.5 + 0.5 * sin(_time * 3.2))) * _shine
+		_light.visible = _shine > 0.0
 
 
 func _draw() -> void:
@@ -156,17 +159,17 @@ func _draw() -> void:
 
 ## The warm halo under it, pulsing, and the ring now and then.
 func _draw_halo() -> void:
-	if _taken:
+	if _taken or _shine <= 0.0:
 		return
 	var pulse := 0.5 + 0.5 * sin(_time * 3.2)
 	var radius := HALO_RADIUS * (0.85 + 0.2 * pulse)
 	for i in 4:
 		var f := 1.0 - i / 4.0
-		_halo.draw_circle(Vector2.ZERO, radius * f, Color(HALO, (0.05 + 0.07 * pulse) * (1.0 + i * 0.4)))
+		_halo.draw_circle(Vector2.ZERO, radius * f, Color(HALO, (0.05 + 0.07 * pulse) * (1.0 + i * 0.4) * _shine))
 	var ping := fmod(_time, PING_EVERY) / PING_TIME
 	if ping < 1.0:
 		var grow := 1.0 - pow(1.0 - ping, 2.0)
-		_halo.draw_arc(Vector2.ZERO, 8.0 + 13.0 * grow, 0.0, TAU, 28, Color(HALO, 0.5 * (1.0 - ping)), 1.0)
+		_halo.draw_arc(Vector2.ZERO, 8.0 + 13.0 * grow, 0.0, TAU, 28, Color(HALO, 0.5 * (1.0 - ping) * _shine), 1.0)
 
 
 ## A four-pointed sparkle that grows and shrinks.

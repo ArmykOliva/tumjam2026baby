@@ -3,7 +3,8 @@ extends Area2D
 ## Heals the player who walks over it (amount HP, never past his max_health), then it is gone.
 ## Easy to find from across a dark room: a pulsing glow under it that the room's dark doesn't
 ## dim, a small green light on the floor round it, a ring pinging out every PING_EVERY s, and it
-## bobs. Picking it up bursts into a ring and little crosses.
+## bobs. Not in the level's dark start (LightDirector): it shines once the lights come on.
+## Picking it up bursts into a ring and little crosses.
 
 @export var amount: int = 1
 @export var glow_color: Color = Color(0.45, 1.0, 0.55)
@@ -19,6 +20,7 @@ var _time: float = 0.0
 var _light: PointLight2D
 var _sprite: Sprite2D
 var _sprite_home := Vector2.ZERO
+var _shine: float = 1.0  # how far the level's lights are on (LightDirector.shine)
 
 
 func _ready() -> void:
@@ -42,8 +44,10 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
+	_shine = LightDirector.shine(get_tree())
 	var pulse := 0.5 + 0.5 * sin(_time * 3.2)
-	_light.energy = 0.55 + 0.35 * pulse
+	_light.energy = (0.55 + 0.35 * pulse) * _shine
+	_light.visible = _shine > 0.0
 	if _sprite:
 		_sprite.position = _sprite_home + Vector2(0.0, roundf(sin(_time * 2.2)))
 	queue_redraw()
@@ -51,15 +55,17 @@ func _process(delta: float) -> void:
 
 ## The glow, drawn under the sprite (a child, so it draws on top of this), and the ring.
 func _draw() -> void:
+	if _shine <= 0.0:
+		return
 	var pulse := 0.5 + 0.5 * sin(_time * 3.2)
 	var radius := glow_radius * (0.85 + 0.25 * pulse)
 	for i in 4:
 		var f := 1.0 - i / 4.0
-		draw_circle(Vector2.ZERO, radius * f, Color(glow_color, (0.07 + 0.09 * pulse) * (1.0 + i * 0.4)))
+		draw_circle(Vector2.ZERO, radius * f, Color(glow_color, (0.07 + 0.09 * pulse) * (1.0 + i * 0.4) * _shine))
 	var ping := fmod(_time, PING_EVERY) / PING_TIME
 	if ping < 1.0:
 		var grow := 1.0 - pow(1.0 - ping, 2.0)
-		draw_arc(Vector2.ZERO, 7.0 + 13.0 * grow, 0.0, TAU, 28, Color(glow_color, 0.55 * (1.0 - ping)), 1.0)
+		draw_arc(Vector2.ZERO, 7.0 + 13.0 * grow, 0.0, TAU, 28, Color(glow_color, 0.55 * (1.0 - ping) * _shine), 1.0)
 
 
 static func _glow_texture() -> GradientTexture2D:
