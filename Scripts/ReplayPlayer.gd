@@ -16,20 +16,13 @@ extends Node2D
 ## the first moment (see "the rewind" below).
 
 signal finished
-## A moment's caption shows (its worst event is on screen). index: its place in `moments`. The
-## ending's other jumps at him on the mothers (ui/ending/confrontation.gd).
+## A moment's caption shows (its worst event is on screen). index: its place in `moments`. In the
+## massacre ending the other jumps at him on the mothers (ui/ending/confrontation.gd).
 signal caption_due(index: int)
-## A moment starts playing (the first one: right after the rewind). index: its place in `moments`.
-signal moment_started(index: int)
 
 ## The cold captions on the footage ("A mother. She was hiding."), whispered in the world over
 ## where it happened, like the voices.
 var captions: bool = true
-## Plays this much faster (or slower): the ending stretches a short replay so its talk fits.
-var speed_scale: float = 1.0
-## The last frame stays up after the last moment until release() (the ending's talk isn't over).
-var hold_at_end: bool = false
-var _held: bool = false
 ## A click (or Space) skips to the next moment. Off in the ending: it plays as it is.
 var skippable: bool = true
 
@@ -231,35 +224,9 @@ func _place_caption() -> void:
 	_caption.position = Vector2(roundf((view.x - _caption.size.x) * 0.5), y)
 
 
-## Lets it end (hold_at_end): at once if it is already waiting on its last frame.
-func release() -> void:
-	hold_at_end = false
-	if _held:
-		_held = false
-		_next_moment()
-
-
-## How long these moments take to play (s, at speed_scale 1): the tape at SPEED, the worst moment's
-## slow part at SLOW.
-static func estimate(the_moments: Array) -> float:
-	var seconds := 0.0
-	for m in the_moments:
-		var length: float = maxf(0.0, float(m.end) - float(m.start))
-		seconds += length / SPEED
-		var key: Dictionary = m.get("key", {})
-		if m.get("worst", false) and not key.is_empty():
-			var slow_from := maxf(float(m.start), float(key.t) - SLOW_BEFORE)
-			var slow_to := minf(float(m.end), float(key.t) + SLOW_AFTER)
-			seconds += maxf(0.0, slow_to - slow_from) * (1.0 / SLOW - 1.0 / SPEED)
-	return seconds
-
-
 # --- the moments ------------------------------------------------------------------------------
 
 func _next_moment() -> void:
-	if hold_at_end and _moment >= 0 and _moment + 1 >= moments.size():
-		_held = true  # the last frame stays up until release()
-		return
 	_moment += 1
 	if _moment >= moments.size():
 		_done = true
@@ -272,7 +239,6 @@ func _next_moment() -> void:
 		return
 	var skipped := _t < float(_m.get("end", 0.0)) - 0.05  # skipped by a click: not a straight cut on
 	_m = moments[_moment]
-	moment_started.emit(_moment)
 	if _m.get("follows", false) and _m.life == _life and not skipped:
 		# straight on from the moment before: the same scene, a new caption
 		_t = _m.start
@@ -393,13 +359,13 @@ func _process(delta: float) -> void:
 	if _rewinding:
 		_rewind_step(delta)
 		return
-	if _done or _moment < 0 or _held:
+	if _done or _moment < 0:
 		return
 	var key: Dictionary = _m.key
 	var slow: bool = _m.worst and not key.is_empty() \
 		and _t > key.t - SLOW_BEFORE and _t < key.t + SLOW_AFTER
 	var before := _t
-	_t += delta * (SLOW if slow else SPEED) * speed_scale
+	_t += delta * (SLOW if slow else SPEED)
 	var zoom := ZOOM_WORST if slow else ZOOM
 	_camera.zoom = _camera.zoom.lerp(zoom, 1.0 - exp(-(3.0 if slow else 1.5) * delta))
 	if _t >= _m.end:

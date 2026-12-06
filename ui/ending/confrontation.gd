@@ -3,26 +3,24 @@ extends CanvasLayer
 ## The end (narrative.md, Ending). He walks out of the exit with the pot, and the other (his alter
 ## ego) is standing out there in the void under one cold light. Two endings with him:
 ##   bad (she is dead): "I'm sorry. The honeypot, it's..." "YOU IDIOT!" ... "HAHAHA! You have NO
-##     idea what you've done!" The reveal, then the replay, and over it he tears into him ("You
-##     are pathetic!" ... "And all of that for nothing."). After it he raises a gun on him: "You
+##     idea what you've done!" The reveal, then the replay. After it he raises a gun on him: "You
 ##     won't fail us again." "I'm sorry..." The scene flickers and the other is gone: he is alone
 ##     with the gun at his own head. The bulb pops. The shot, the blood turning to honey, the title.
 ##   neutral (she lives, others don't): police cars and officers behind the other (the pigs he
 ##     fought, until the real world shows them). "I did it! I got the honeypot!" "Good... I'm proud
-##     of you." ... "No. Not after what you've done." The reveal, the replay, over it "They tried to
-##     take him from you..." After it: "It didn't have to end this way." "Don't leave me... Not
-##     now!" The other flickers out: he stands alone with the baby in his arms, the police closing
-##     in round him. The title.
-## And on top, by what he did (judge()): every mother dead, the replay jumps at him at each of them
-## and the other starts with "What the fuck is wrong with you?"; everyone dead and the place
-## smashed, he isn't sent off with the gun at first: "You are hungry.", and he eats her.
-##   meet() (LevelExit) is the walk out and the first talk; narrate() (Run) puts the talk over the
-##   replay, timed to fill it (no skipping); resume() (Run) is after it.
+##     of you." ... "No. Not after what you've done." The reveal, the replay. After it: "It didn't
+##     have to end this way." "Don't leave me... Not now!" The other flickers out: he stands alone
+##     with the baby in his arms, the police closing in round him. The title.
+## And on top, by what he did (judge()): every mother dead, the other starts after the replay with
+## "What the fuck is wrong with you?"; everyone dead and the place smashed, the replay jumps at him
+## at each mother, and he isn't sent off with the gun at first: "You are hungry.", and he eats her.
+##   meet() (LevelExit) is the walk out and the first talk; watch() (Run) is the replay (no talk
+##   over it, no skipping); resume() (Run) is after it.
 ## The good ending (nobody hurt) has no other: Run plays the reveal and the replay, then outro().
 ## The other is the plain art through ui/ending/alter_ego.gdshader (his dark and dither move, a
 ## haze drifts through him, smoke rises off him); the player's close-up through
 ## ui/ending/player_closeup.gdshader (the glints in his eyes won't sit still). His close-up grows
-## with every line he says over the replay and after it, the player's shrinks into the dark.
+## with every line he says after the replay, the player's shrinks into the dark.
 ## Runs while the game is paused (the reveal and the replay pause it).
 
 const GROUP := "confrontation"
@@ -39,12 +37,6 @@ const OTHER_AIMING := preload("res://aseprite/playerHoldingGun_nopot.png")  # th
 const POLICE_PIG := preload("res://aseprite/animals/pig_police.png")
 const POLICE_REAL := preload("res://aseprite/humans/police.png")
 const POLICE_CAR := preload("res://ui/ending/police_car.png")
-## The talk over the replay: its lines spread over this much of the tape, the last one up till the
-## end; a line needs at least LINE_BASE + LINE_PER_CHAR * its length (s) to be read.
-const LINE_BASE := 1.2
-const LINE_PER_CHAR := 0.06
-## A short replay plays down to this speed so the talk fits; then it holds its last frame.
-const MIN_TAPE_SPEED := 0.55
 const ALTER_EGO := preload("res://ui/ending/alter_ego.gdshader")
 const PLAYER_LOOK := preload("res://ui/ending/player_closeup.gdshader")
 const LOGO := preload("res://ui/GameLogo.png")
@@ -73,12 +65,12 @@ const TEETH := Vector4(0.39, 0.47, 0.625, 0.685)
 
 var ending: String = "good"
 ## What he did, counted at the door (judge()): "" as usual, "innocents" (every mother in there is
-## dead: he can't believe it, and the replay jumps at him at each of them), "massacre" (everyone is
-## dead and three quarters of the place smashed: "You are hungry.", and he eats her).
+## dead: "What the fuck is wrong with you?"), "massacre" (everyone is dead and three quarters of
+## the place smashed: the replay jumps at him at each mother, "You are hungry.", and he eats her).
 var verdict: String = ""
 ## Debug (F8, Run): the next ending plays as this verdict.
 static var force_verdict: String = ""
-## He met the other at the door (meet()): the rest is narrate() and resume().
+## He met the other at the door (meet()): the rest is watch() and resume().
 var met: bool = false
 var harm: int = 0
 
@@ -101,12 +93,6 @@ var _player_face: ShaderMaterial
 var _lean: int = 0
 var _moments: Array = []
 var _replay: ReplayPlayer
-var _narration: Node  # the talk over the replay
-var _narration_at: Array[float] = []  # when each of its lines starts (s from its first)
-var _narration_end: float = 0.0  # when its last line has been up long enough
-var _narration_clock: float = -1.0  # running while it's up (-1: not yet / over)
-var _line_at: int = 0
-var _advancing: bool = false
 var _worlds: TwoWorlds
 var _police: Array[Sprite2D] = []
 var _police_real: bool = false
@@ -158,17 +144,6 @@ func _process(delta: float) -> void:
 		_sirens[i].visible = (i % 2 == 0) == red_now
 	if _worlds and not _police.is_empty() and _worlds.is_real() != _police_real:
 		_set_police_real(_worlds.is_real())
-	if _narration_clock >= 0.0 and is_instance_valid(_narration) and is_instance_valid(_replay):
-		_narration_clock += delta
-		var want := 0
-		for i in _narration_at.size():
-			if _narration_clock >= _narration_at[i]:
-				want = i
-		if want > _line_at and not _advancing:
-			_advance_narration(want)
-		if _narration_clock >= _narration_end:
-			_narration_clock = -1.0
-			_replay.release()  # the talk is over: the replay may end (or ends when it gets there)
 	if not _beating:
 		return
 	_beat_left -= delta
@@ -313,109 +288,20 @@ func _hide_hud() -> void:
 # --- 2. the replay --------------------------------------------------------------------------------
 
 ## The replay as it always was (the rewind, then the moments, the cold captions and the tags
-## whispered in the world), and once the moments start, their talk over them:
-## not about the moments, a conversation of its own. Every line is up long enough to be read, and
-## the lines spread out to fill a long replay; a short one plays slower and holds its last frame
-## until the talk is over. Nothing skips. The captions go to the top.
-func narrate(replay: ReplayPlayer) -> void:
+## whispered in the world), with no one talking over it and nothing to skip. Everyone dead: at
+## every mother he jumps at him.
+func watch(replay: ReplayPlayer) -> void:
 	_replay = replay
 	replay.captions = true
 	replay.skippable = false
-	replay.caption_due.connect(_on_caption_due)
-	_moments = RunRecorder.best_moments()
-	var lines := _replay_lines()
-	var weights: Array[float] = []
-	var need := 0.0
-	for line: Array in lines:
-		var w: float = LINE_BASE + LINE_PER_CHAR * String(line[1]).length()
-		weights.append(w)
-		need += w
-	var have := ReplayPlayer.estimate(_moments)
-	if have > 0.0 and have < need:
-		replay.speed_scale = maxf(MIN_TAPE_SPEED, have / need)
-	replay.hold_at_end = true
-	# the lines fill the replay as it will play, never shorter than they need
-	var stretch := maxf(1.0, (have / replay.speed_scale) / need)
-	_narration_at.clear()
-	var at := 0.0
-	for w in weights:
-		_narration_at.append(at)
-		at += w * stretch
-	_narration_end = at
-	print("Confrontation: %d lines over a %.1f s replay (they need %.1f s), tape speed x%.2f" % [lines.size(),
-		have, need, replay.speed_scale])
-	_line_at = 0
-	_narration = _dialogue(_script_of(lines, 1), false)
-	# the rewind first, on its own; the talk comes up with the first moment
-	replay.moment_started.connect(func(_index: int) -> void:
-		replay.add_child(_narration)
-		_narration_clock = 0.0, CONNECT_ONE_SHOT)
-	_talk_box = _narration
+	if verdict == "massacre":
+		_moments = RunRecorder.best_moments()
+		replay.caption_due.connect(_on_caption_due)
 
 
-## Their lines over the replay: [side, text], side "L" (him) or "R" (the other).
-func _replay_lines() -> Array:
-	var lines: Array = []
-	if verdict != "":
-		lines.append(["R", "What the fuck is wrong with you?"])
-	if ending == "bad":
-		lines.append_array([
-			["R", "You are pathetic!"],
-			["R", "Useless!"],
-			["R", "Incapable of protecting the ones we love."],
-			["L", "I..."],
-			["R", "You couldn't bear the weight\nof your own suffering,"],
-			["R", "so you spilled it onto\neveryone around you."],
-			["R", "And all of that for nothing."],
-			["L", "..."],
-		])
-	else:
-		lines.append_array([
-			["R", "They tried to take him from you..."],
-			["R", "...and you did everything in your power\nto protect him."],
-			["L", "What are you talking about..."],
-			["R", "In your desperate pursuit\nof happiness,"],
-			["R", "you painted the walls\nwith the blood of innocents."],
-			["L", "..."],
-		])
-	return lines
-
-
-## Lines as the dialogue's script: the speakers' names, his face growing into the grin from
-## first_face, and every line of his leaning in.
-func _script_of(lines: Array, first_face: int) -> String:
-	var t := _cast(first_face)
-	var his := 0
-	var count := 0
-	for line: Array in lines:
-		count += 1 if line[0] == "R" else 0
-	var side := ""
-	for i in lines.size():
-		var line: Array = lines[i]
-		if line[0] != side:
-			side = line[0]
-			t += "<person %s><name %s>" % [side, "THE OTHER" if side == "R" else "YOU"]
-		if side == "R":
-			var face := first_face + roundi(float(4 - first_face) * his / maxf(1.0, count - 1.0))
-			t += "<event lean>" + _face(face)
-			his += 1
-		t += String(line[1])
-		t += "<end>" if i == lines.size() - 1 else "<next>"
-	return t
-
-
-## The talk over the replay moves on to line `want` (the tape has got there).
-func _advance_narration(want: int) -> void:
-	_advancing = true
-	while _line_at < want and is_instance_valid(_narration):
-		await _next_line(_narration)
-		_line_at += 1
-	_advancing = false
-
-
-## A mother dies in the replay (her caption shows): when every mother is dead, he jumps at him.
+## A mother dies in the replay (her caption shows): in the massacre, he jumps at him.
 func _on_caption_due(index: int) -> void:
-	if verdict == "" or index >= _moments.size():
+	if verdict != "massacre" or index >= _moments.size():
 		return
 	var key: Dictionary = _moments[index].get("key", {})
 	if key.get("type", "") == "kill" and key.get("kind", "") == "patient":
@@ -461,18 +347,6 @@ func _jumpscare() -> void:
 	noise.stop()
 	noise.queue_free()
 	layer.queue_free()
-
-
-## The rest of the line, then the next one.
-func _next_line(d: Node) -> void:
-	if not is_instance_valid(d):
-		return
-	if bool(d.get("_typing")):
-		d.call("advance")
-		await get_tree().process_frame
-	if is_instance_valid(d):
-		d.call("advance")
-		await get_tree().process_frame
 
 
 # --- 3. after the replay --------------------------------------------------------------------------
@@ -589,8 +463,8 @@ func _on_event(event_name: String) -> void:
 			for i in 3:
 				t.tween_property(_light, "energy", 0.15, 0.04)
 				t.tween_property(_light, "energy", 1.1, 0.06)
-		"lean":
-			_lean_in()
+		"lean", "lean2", "lean3":
+			_lean_in(maxi(1, int(event_name.substr(4))))
 		"baby_down":
 			# he sets her down on the ground beside him
 			_him.texture = HIM_LOWERED
@@ -777,18 +651,21 @@ func _alone_with_the_gun() -> void:
 ## One step closer to him: his close-up grows and comes into focus, solid now (the holes, the
 ## smoke, the mist and the waver go); the player's shrinks and goes dark and soft. The picture is
 ## only made bigger, never zoomed inside its frame (that cut his head and doubled his eyes). It carries over into the next dialogue (_dialogue puts it back at once).
-func _lean_in() -> void:
+func _lean_in(steps: int = 1) -> void:
 	if _talk_box == null or not is_instance_valid(_talk_box):
 		return
-	_lean += 1
-	_apply_lean(_talk_box, float(_lean), 1.4)
+	_lean += steps
+	_apply_lean(_talk_box, float(_lean), 1.4, float(_lean - steps))
 
 
-## The lean at step k on this dialogue, eased over `time` s (from step k - 1).
-func _apply_lean(box: Node, k: float, time: float) -> void:
+## The lean at step k on this dialogue, eased over `time` s (from step `from`; -1: k - 1).
+func _apply_lean(box: Node, k: float, time: float, from: float = -1.0) -> void:
 	box.call("set_person_look", "R", minf(1.35, 1.0 + 0.07 * k), 1.0, time)
 	box.call("set_person_look", "L", maxf(0.7, 1.0 - 0.06 * k), maxf(0.35, 1.0 - 0.14 * k), time)
-	var from := k - 1.0 if time > 0.05 else k
+	if time <= 0.05:
+		from = k
+	elif from < 0.0:
+		from = k - 1.0
 	var t := create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	# from the shader's own values to solid in three steps
 	for u: Array in [["fray", 0.4, 0.0], ["smoke", 0.8, 0.0], ["mist", 0.9, 0.0], ["haze", 1.1, 0.35],
@@ -832,19 +709,27 @@ func _first_talk() -> String:
 	return t
 
 
-## Bad, after the replay: he raises a gun on him.
+## Bad, after the replay: he raises a gun on him. Every mother dead: he asks him first.
 func _gun_talk() -> String:
 	var t := _cast(4)
-	t += "<person R><name THE OTHER><event other_aims><event baby_down>You won't fail us again.<next>"
-	t += "<person L><name YOU>I'm sorry...<end>"
+	var step := "<event lean3>"
+	if verdict == "innocents":
+		step = "<event lean2>"
+		t += "<person R><name THE OTHER>" + step + "What the fuck is wrong with you?<next>"
+	t += "<person R><name THE OTHER>" + step + "<event other_aims><event baby_down>You won't fail us again.<next>"
+	t += "<person L><name YOU>" + step + "I'm sorry...<end>"
 	return t
 
 
-## Neutral, after the replay: he leaves him.
+## Neutral, after the replay: he leaves him. Every mother dead: he asks him first.
 func _parting_talk() -> String:
 	var t := _cast(3)
-	t += "<person R><name THE OTHER>It didn't have to end this way.<next>"
-	t += "<person L><name YOU>Don't leave me...\nNot now!<end>"
+	var step := "<event lean3>"
+	if verdict == "innocents":
+		step = "<event lean2>"
+		t += "<person R><name THE OTHER>" + step + "What the fuck is wrong with you?<next>"
+	t += "<person R><name THE OTHER>" + step + "It didn't have to end this way.<next>"
+	t += "<person L><name YOU>" + step + "Don't leave me...\nNot now!<end>"
 	return t
 
 
