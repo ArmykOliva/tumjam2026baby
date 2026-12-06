@@ -33,6 +33,8 @@ const GROUP := "confrontation"
 const DIALOGUE := preload("res://dialogue/dialogue.tscn")
 const PLAYER_FACE := "res://ui/ending/closeup_player.png"
 const OTHER_FACE := "res://ui/ending/closeup_other_%d.png"
+## The grin with a gun up in his hand (the bad ending's last line, as he aims).
+const OTHER_FACE_GUN := "res://ui/ending/closeup_other_gun.png"
 const HIM_CARRYING := preload("res://aseprite/humans/player_pot_real.png")  # frame 0: her on his shoulder
 const HIM_LOWERED := preload("res://aseprite/playerGunLowered_nopot.png")
 const HIM_GUN_RAISE := preload("res://ui/ending/player_gun_raise.png")  # on the way up
@@ -799,7 +801,7 @@ func _gun_talk() -> String:
 	t += "<person R>so you spilled it onto\neveryone around you.<next>"
 	t += "<person R><event lean2>And all of that for nothing.<next>"
 	t += "<person L><name YOU>I'm sorry...<next>"
-	t += "<person R><name THE OTHER><event lean2><event other_aims><event baby_down>You won't fail us again.<end>"
+	t += "<person R><name THE OTHER><face_R " + OTHER_FACE_GUN + "><event lean2><event other_aims><event baby_down>You won't fail us again.<end>"
 	return t
 
 
