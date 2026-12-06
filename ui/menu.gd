@@ -51,7 +51,12 @@ const DESIGN_SIZE := Vector2i(1280, 720)
 ## Engine meta the ending's title leaves: where the logo's sway (pulse_t) was.
 const PULSE_META := "menu_pulse"
 
-enum State { IDLE, ACTIVE, OPTIONS }
+enum State { IDLE, ACTIVE, OPTIONS, DISCLAIMER }
+
+const DISCLAIMER_TINT_ALPHA := 0.9
+const DISCLAIMER_FADE_TIME := 0.4
+const WARNING_PATH := "res://ui/warning.png"
+const DISCLAIMER_FILE := "res://ui/Disclaimer.txt"
 
 @onready var root: Control = $MenuRoot
 @onready var logo: TextureRect = $MenuRoot/Logo
@@ -74,6 +79,10 @@ var _logo_echo3: TextureRect
 var _stagger_running := false
 var options_panel: OptionsMenu
 var back_button: PixelMenuButton
+var _tint: ColorRect
+var _warning: TextureRect
+var _disclaimer_label: PixelLabel
+var _hint_label: PixelLabel
 var _game_size := Vector2i.ZERO
 
 func _enter_tree() -> void:
@@ -121,6 +130,33 @@ func _ready() -> void:
 	back_button.visible = false
 	back_button.modulate.a = 0.0
 
+	# Disclaimer overlay (Play): black tint + warning + text, hidden initially.
+	_tint = ColorRect.new()
+	_tint.color = Color(0, 0, 0, 0)
+	_tint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_tint)
+	_warning = TextureRect.new()
+	_warning.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_warning.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_warning.modulate.a = 0.0
+	root.add_child(_warning)
+	_disclaimer_label = PixelLabel.new()
+	_disclaimer_label.pixel_scale = 3
+	_disclaimer_label.align_center = true
+	_disclaimer_label.modulate.a = 0.0
+	root.add_child(_disclaimer_label)
+	_hint_label = PixelLabel.new()
+	_hint_label.text = "REDUCE BRUTALNESS THROUGH OPTIONS MENU"
+	_hint_label.pixel_scale = 2
+	_hint_label.color = Color(0.6, 0.6, 0.6)
+	_hint_label.modulate.a = 0.0
+	root.add_child(_hint_label)
+	if ResourceLoader.exists(WARNING_PATH):
+		_warning.texture = load(WARNING_PATH)
+	_disclaimer_label.text = _read_file(DISCLAIMER_FILE)
+	# Tint above the menu but behind the warning sprite and disclaimer text.
+	root.move_child(_warning, root.get_child_count() - 1)
+
 	root.resized.connect(_on_resized)
 	# Where the logo's sway was if the ending's title (ui/ending/confrontation.gd) handed over: it
 	# goes on from there, so the title just becomes the menu.
@@ -151,8 +187,17 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		_on_cursor_activity()
 	# Debug: force the menu back to the idle state.
-	if event is InputEventKey and event.pressed and event.keycode == KEY_I:
-		_enter_idle()
+	if event is InputEventKey and event.pressed:
+		if event.keycode == KEY_I:
+			_enter_idle()
+		elif state == State.DISCLAIMER and event.keycode == KEY_ESCAPE:
+			_exit_disclaimer()
+	if state == State.DISCLAIMER \
+			and event is InputEventMouseButton \
+			and event.pressed \
+			and event.button_index == MOUSE_BUTTON_LEFT:
+		# Same as the old Play button: the intro (the pill), then the hospital.
+		get_tree().change_scene_to_file("res://levels/intro.tscn")
 
 func _process(delta: float) -> void:
 	pulse_t += delta
@@ -249,6 +294,33 @@ func _enter_active() -> void:
 		buttons[i].play_build()
 	_stagger_running = false
 
+func _enter_disclaimer() -> void:
+	state = State.DISCLAIMER
+	idle_time = 0.0
+	prompt.visible = false
+	_tint.mouse_filter = Control.MOUSE_FILTER_STOP  # block menu interaction
+	_layout_static()
+	var tw := create_tween().set_parallel()
+	tw.tween_property(_tint, "color:a", DISCLAIMER_TINT_ALPHA, DISCLAIMER_FADE_TIME)
+	tw.tween_property(_warning, "modulate:a", 1.0, DISCLAIMER_FADE_TIME)
+	tw.tween_property(_disclaimer_label, "modulate:a", 1.0, DISCLAIMER_FADE_TIME)
+	tw.tween_property(_hint_label, "modulate:a", 1.0, DISCLAIMER_FADE_TIME)
+
+func _exit_disclaimer() -> void:
+	state = State.ACTIVE
+	idle_time = 0.0
+	var tw := create_tween().set_parallel()
+	tw.tween_property(_tint, "color:a", 0.0, DISCLAIMER_FADE_TIME)
+	tw.tween_property(_warning, "modulate:a", 0.0, DISCLAIMER_FADE_TIME)
+	tw.tween_property(_disclaimer_label, "modulate:a", 0.0, DISCLAIMER_FADE_TIME)
+	tw.tween_property(_hint_label, "modulate:a", 0.0, DISCLAIMER_FADE_TIME)
+	tw.tween_callback(func() -> void: _tint.mouse_filter = Control.MOUSE_FILTER_IGNORE)
+
+func _read_file(path: String) -> String:
+	if not FileAccess.file_exists(path):
+		return ""
+	return FileAccess.open(path, FileAccess.READ).get_as_text().replace("\r\n", "\n").strip_edges()
+
 func _dismiss() -> void:
 	dismissed = true
 	prompt.visible = false
@@ -315,6 +387,23 @@ func _layout_static() -> void:
 		(s.x - prompt.size.x) / 2.0,
 		_logo_idle_pos().y + _logo_size().y + 32.0
 	)
+	if state == State.DISCLAIMER:
+		# Tint covers the screen; warning centered a little above middle,
+		# disclaimer text underneath, grey hint underneath that.
+		_tint.position = Vector2.ZERO
+		_tint.size = s
+		var warn_size := _warning.texture.get_size() if _warning.texture != null else Vector2(128, 128)
+		_warning.size = warn_size
+		_warning.position = (s - warn_size) / 2.0 - Vector2(0, 48.0)
+		_disclaimer_label.position = Vector2(
+			(s.x - _disclaimer_label.size.x) / 2.0,
+			_warning.position.y + warn_size.y + 16.0
+		)
+		_hint_label.position = Vector2(
+			(s.x - _hint_label.size.x) / 2.0,
+			_disclaimer_label.position.y + _disclaimer_label.size.y + 12.0
+		)
+		return
 	if state == State.OPTIONS:
 		# Options panel anchored below the active logo + deepest echo, same as
 		# the menu buttons; clamped so panel + Back button fit on small windows.
@@ -344,8 +433,7 @@ func _layout_static() -> void:
 func _on_button_pressed(label: String) -> void:
 	match label:
 		"Play":
-			# The intro (the pill), which then loads the hospital.
-			get_tree().change_scene_to_file("res://levels/intro.tscn")
+			_enter_disclaimer()
 		"Options":
 			_enter_options()
 		"Exit":
