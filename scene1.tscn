@@ -61,11 +61,6 @@ script = ExtResource("14_pxlpg")
 position = Vector2(200, 50)
 scale = Vector2(0.1, 0.1)
 
-[node name="Enemy2" parent="." unique_id=2016639829 instance=ExtResource("10_417ge")]
-position = Vector2(310, 47.000004)
-scale = Vector2(0.1, 0.1)
-patrol_wait_time = 0.5
-
 [node name="NavigationRegion2D" type="NavigationRegion2D" parent="." unique_id=893585913 groups=["navigation_region"]]
 navigation_polygon = SubResource("NavigationPolygon_ob4pf")
 
