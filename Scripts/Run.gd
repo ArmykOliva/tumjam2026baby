@@ -21,6 +21,8 @@ extends Node
 ## Without a reveal (a level built differently): how long the ending text shows before the
 ## replay starts.
 const ENDING_BEFORE_REPLAY := 3.0
+## Esc: the pause menu (Daniel's), in every level with a run.
+const PAUSE_MENU := preload("res://Scenes/PauseMenu.tscn")
 
 var recorder: RunRecorder
 var replay: ReplayPlayer
@@ -36,6 +38,7 @@ func _ready() -> void:
 	recorder.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(recorder)
 	GameManager.escaped.connect(_on_escaped)
+	add_child(PAUSE_MENU.instantiate())
 
 
 ## A checkpoint respawn of this level (Checkpoint restores it after the reload).
