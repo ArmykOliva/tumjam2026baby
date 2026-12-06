@@ -33,6 +33,8 @@ var melee_cooldown_remaining: float = 0.0
 
 @onready var navigation_agent: NavigationAgent2D = $NavigationAgent2D
 
+var intended_velocity: Vector2 = Vector2.ZERO
+
 @export_group("Navigation")
 @export var path_update_interval: float = 0.2
 
@@ -68,6 +70,8 @@ func _ready() -> void:
 	
 	if attack_type == AttackType.MELEE and pistol != null:
 		pistol.hide()
+		
+	navigation_agent.velocity_computed.connect(_on_velocity_computed)
 	
 	GameManager.combat_started.connect(_on_combat_started)
 
@@ -107,10 +111,8 @@ func _physics_process(delta: float) -> void:
 			State.ATTACK:
 				handle_attack(delta)
 
-	var intended_velocity = velocity
-
-	move_and_slide()
-	handle_door_collisions(intended_velocity, delta)
+	intended_velocity = velocity
+	navigation_agent.velocity = velocity
 
 
 func handle_idle(delta: float) -> void:
@@ -317,4 +319,23 @@ func handle_aim(delta: float) -> void:
 		global_rotation,
 		target_angle,
 		deg_to_rad(aim_rotation_speed) * delta
+	)
+	
+func _on_velocity_computed(safe_velocity: Vector2) -> void:
+	if current_state == State.DEAD:
+		return
+
+	if not is_physics_processing():
+		return
+
+	if not is_instance_valid(player):
+		return
+
+	velocity = safe_velocity
+
+	move_and_slide()
+
+	handle_door_collisions(
+		intended_velocity,
+		get_physics_process_delta_time()
 	)

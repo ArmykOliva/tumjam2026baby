@@ -138,6 +138,12 @@ attack_type = 1
 patrol_route = NodePath("../PatrolRoutes/Route1")
 patrol_wait_time = 0.5
 
+[node name="Enemy2" parent="." unique_id=2016639829 instance=ExtResource("10_417ge")]
+position = Vector2(310, 47.000004)
+scale = Vector2(0.1, 0.1)
+attack_type = 1
+patrol_wait_time = 0.5
+
 [node name="PatrolRoutes" type="Node2D" parent="." unique_id=772345023]
 
 [node name="Route1" type="Node2D" parent="PatrolRoutes" unique_id=1227787867]

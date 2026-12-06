@@ -10,12 +10,22 @@ radius = 71.00704
 [node name="Enemy" type="CharacterBody2D" unique_id=1698670177]
 z_index = 1
 collision_layer = 8
-collision_mask = 343
+collision_mask = 351
 motion_mode = 1
 script = ExtResource("1_q773n")
+attack_type = null
 detection_range = 150.0
+melee_range = null
+melee_damage = null
+melee_cooldown = null
 attack_range = 100.0
+aim_rotation_speed = null
+max_health = null
+path_update_interval = null
 move_speed = 100.0
+patrol_speed = null
+patrol_wait_time = null
+waypoint_threshold = null
 
 [node name="Sprite2D" type="Sprite2D" parent="." unique_id=1239076227]
 texture = ExtResource("1_2rape")
@@ -37,5 +47,10 @@ collision_mask = 259
 path_desired_distance = 3.0
 target_desired_distance = 3.0
 path_max_distance = 10.0
-radius = 25.0
+avoidance_enabled = true
+radius = 6.0
+neighbor_distance = 40.0
+max_neighbors = 8
+time_horizon_agents = 0.5
+max_speed = 300.0
 debug_enabled = true
