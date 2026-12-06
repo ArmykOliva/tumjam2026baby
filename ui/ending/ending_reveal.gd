@@ -33,13 +33,10 @@ const BABY: Array[Texture2D] = [
 	preload("res://aseprite/baby/baby_3.png"),
 	preload("res://aseprite/baby/baby_4.png"),
 ]
-const CLOSEUP: Array[Texture2D] = [
-	preload("res://aseprite/baby/closeup_0.png"),
-	preload("res://aseprite/baby/closeup_1.png"),
-	preload("res://aseprite/baby/closeup_2.png"),
-	preload("res://aseprite/baby/closeup_3.png"),
-	preload("res://aseprite/baby/closeup_4.png"),
-]
+## The close-up by harm (aseprite/baby/baby-Sheet.ase): unhurt or lightly, then hurt.
+const CLOSEUP_CLEAN := preload("res://aseprite/baby/closeup_clean.png")
+const CLOSEUP_HURT := preload("res://aseprite/baby/closeup_hurt.png")
+const CLOSEUP: Array[Texture2D] = [CLOSEUP_CLEAN, CLOSEUP_CLEAN, CLOSEUP_HURT, CLOSEUP_HURT, CLOSEUP_HURT]
 const RING := preload("res://audio/sfx/tinnitus.wav")
 const HEARTBEAT := preload("res://audio/sfx/heartbeat.wav")
 ## The player with empty hands (no pot drawn on his shoulder): she is drawn there instead.
@@ -77,7 +74,7 @@ const PUSH_ZOOM_SECRET := 1.35
 ## The baby's size in his hands.
 const BABY_SCALE := 1.0
 ## The close-up is drawn at twice its pixel size.
-const CLOSEUP_SCALE := 2
+const CLOSEUP_SCALE := 5
 const CLOSEUP_TOP := 10.0
 const TEXT_COLOR := Color(0.92, 0.9, 0.88)
 ## Heartbeat: seconds between beats before the cut, then per harm level (0 = it stops), and
