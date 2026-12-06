@@ -1,0 +1,56 @@
+[gd_scene format=3 uid="uid://bam3bv0l1o3e7"]
+
+[node name="PauseMenu" type="CanvasLayer" unique_id=1777606352]
+process_mode = 3
+layer = 100
+
+[node name="Control" type="Control" parent="." unique_id=1196968214]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="ColorRect" type="ColorRect" parent="Control" unique_id=1473358851]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.5019608)
+
+[node name="CenterContainer" type="CenterContainer" parent="Control" unique_id=1367729408]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBoxContainer" type="VBoxContainer" parent="Control/CenterContainer" unique_id=1840198129]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Title" type="Label" parent="Control/CenterContainer/VBoxContainer" unique_id=1235901268]
+layout_mode = 2
+text = "PAUSED"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="ResumeButton" type="Button" parent="Control/CenterContainer/VBoxContainer" unique_id=304881625]
+layout_mode = 2
+text = "RESUME"
+
+[node name="RestartButton" type="Button" parent="Control/CenterContainer/VBoxContainer" unique_id=110567988]
+layout_mode = 2
+text = "RESTART LEVEL"
+
+[node name="MainMenuButton" type="Button" parent="Control/CenterContainer/VBoxContainer" unique_id=994401282]
+layout_mode = 2
+text = "MAIN MENU"
+
+[node name="QuitButton" type="Button" parent="Control/CenterContainer/VBoxContainer" unique_id=2111371578]
+layout_mode = 2
+text = "QUIT GAME"
