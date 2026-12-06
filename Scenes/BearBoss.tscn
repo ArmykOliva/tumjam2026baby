@@ -31,6 +31,7 @@ move_speed = 68.0
 detection_range = 300.0
 attack_range = 170.0
 max_health = 20
+shot_damage_multiplier = 2
 lose_time = 8.0
 leash = 600.0
 stagger_time = 0.03
