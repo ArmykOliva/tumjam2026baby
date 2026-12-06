@@ -1834,7 +1834,8 @@ close_range = 0.0
 enraged = 1.35
 
 [node name="BearBoss" parent="Enemies" unique_id=314118216 instance=ExtResource("22_4lhb0")]
-position = Vector2(-200, 312)
+position = Vector2(-200, 104)
+rotation = 1.5707964
 scale = Vector2(0.1, 0.1)
 enraged = 1.35
 
