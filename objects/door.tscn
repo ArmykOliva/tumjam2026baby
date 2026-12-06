@@ -5,6 +5,9 @@
 [ext_resource type="Script" uid="uid://d000m3n077u3o" path="res://objects/doorLeaf.gd" id="2_87mug"]
 [ext_resource type="CanvasTexture" path="res://tiles/objects_lit.tres" id="3_87mug"]
 
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_frame"]
+size = Vector2(14, 6)
+
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_encw8"]
 size = Vector2(26, 4)
 
@@ -31,3 +34,10 @@ shape = SubResource("RectangleShape2D_encw8")
 [node name="NavigationObstacle2D" type="NavigationObstacle2D" parent="Leaf" unique_id=1101935822]
 vertices = PackedVector2Array(0, -2, 0, 2, 26, 2, 26, -2)
 avoidance_enabled = false
+
+[node name="Frame" type="StaticBody2D" parent="."]
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Frame"]
+position = Vector2(-7, 0)
+shape = SubResource("RectangleShape2D_frame")
