@@ -109,7 +109,9 @@ func fade_in_next_scene(color: Color) -> void:
 ##                   throw (tap RMB) and block (hold RMB) with the pot
 ##   pigs_arrive     the pig police come in shooting (group story_pigs): the prompt to block
 ##                   their bullets with the pot (goes once a bullet is blocked)
-##   smg_room        a bigger gun lies here
+##   boss_smg        the security office: the helmeted pig with the SMG (MiniBoss)
+##   smg_room        more of them, hiding
+##   boss_shotgun    the boiler room: the helmeted bear with the shotgun (MiniBoss)
 ##   patients_room   the patients' ward: the voices keep him from looking at them
 ##   exit_near       nearly out: "bring it to me"
 func trigger(id: String) -> bool:
@@ -138,9 +140,14 @@ func trigger(id: String) -> bool:
 			whisper("pigs. they'll shoot", "player")
 			whisper("hold it up. it keeps you safe", "edge", false, 1.4)
 			_queue_prompt("block", 40.0)
+		"boss_smg":
+			whisper("that one's bigger", "player")
+			whisper("he has a bigger gun. take it", "edge", false, 1.4)
 		"smg_room":
-			whisper("a bigger gun...", "player")
-			whisper("take it. they deserve it", "edge", false, 1.5)
+			whisper("they hide in here", "edge")
+		"boss_shotgun":
+			whisper("a bear. a big one", "player")
+			whisper("take what he's holding", "edge", false, 1.4)
 		"patients_room":
 			whisper("they want it too", "edge")
 		"cafeteria":
@@ -168,6 +175,12 @@ func trigger(id: String) -> bool:
 
 func has_fired(id: String) -> bool:
 	return _fired.has(id)
+
+
+## A miniboss went down and dropped its gun (MiniBoss).
+func boss_down(_weapon: String) -> void:
+	whisper("good. take it", "edge", false, 0.5)
+	whisper("it's yours now", "player", false, 1.8)
 
 
 ## He walked up to the way out without the pot (objects/level_exit.gd): it stays shut, and the

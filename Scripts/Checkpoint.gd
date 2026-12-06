@@ -4,11 +4,12 @@ extends Node
 ##   - Dying, then Enter (GameManager.restart reloads the level): he's back at the last checkpoint.
 ##     Everyone killed before it stays dead, their bodies and blood stay; everyone else is back at
 ##     their start spots. His health, guns and ammo, the pot and its honey, the fight, the counters
-##     (kills, harm), the music layer and the lights are as they were.
+##     (kills, harm), the music layer and the lights are as they were. Guns a boss dropped and he
+##     hadn't picked up yet lie where they were (WeaponPickup.drop).
 ##   - A new game (the menu or the intro) or the restart after the ending starts from the beginning.
 
-const IDS := ["pickup_room", "after_penguins", "pigs_arrive", "smg_room", "cafeteria", "storeroom",
-		"patients_room", "gallery", "pharmacy", "waiting_room", "exit_near"]
+const IDS := ["pickup_room", "after_penguins", "boss_smg", "pigs_arrive", "smg_room", "cafeteria", "storeroom",
+		"patients_room", "boss_shotgun", "gallery", "pharmacy", "waiting_room", "exit_near"]
 ## GameManager state that a respawn must not bring back.
 const SKIP_GAME_VARS := ["is_game_over", "game_over_reason", "ending", "debug_harm"]
 
@@ -36,6 +37,12 @@ func _process(_delta: float) -> void:
 		return
 	_scene = scene
 	_on_scene(scene)
+
+
+## The saved bodies are copies outside the tree: free them before the engine shuts down (left to
+## the exit they could crash it).
+func _exit_tree() -> void:
+	clear()
 
 
 func clear() -> void:
@@ -132,6 +139,12 @@ func save(id: String) -> void:
 		var before: int = saved.get("doors", {}).get(path, 0) if saved.get("scene", "") == data.scene else 0
 		doors[path] = before + killed
 	data["doors"] = doors
+	# guns a boss dropped that are still lying there
+	var drops := []
+	for pickup in get_tree().get_nodes_in_group(WeaponPickup.DROPPED):
+		if is_instance_valid(pickup) and not pickup.get("_taken"):
+			drops.append({"weapon": pickup.weapon, "mags": pickup.mags, "position": pickup.global_position})
+	data["drops"] = drops
 
 	# the bodies on the floor and the blood: copies, put back after the reload
 	var bodies := []
@@ -187,6 +200,9 @@ func _restore(scene: Node) -> void:
 		var door := scene.get_node_or_null(path) as EnemyDoor
 		if door:
 			door.spawned = mini(saved.doors[path], door.enemies.size())
+
+	for drop in saved.get("drops", []):
+		WeaponPickup.drop(scene, drop.weapon, drop.mags, drop.position, true)
 
 	# their bodies and the blood
 	var blood := _blood(scene)

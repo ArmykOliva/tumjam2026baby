@@ -59,6 +59,8 @@ static func shot_sound(gun: Node, by_player: bool) -> String:
 		var kind = gun.get("kind")
 		return "%s_shot" % (kind if kind is String and kind != "" else "pistol")
 	var shooter := gun.get_parent()
+	if shooter is MiniBoss:  # the bosses' own guns sound like the player's
+		return "%s_shot" % gun.get("kind")
 	if shooter is SniperChaser:
 		return "sniper_shot"
 	if shooter is RifleChaser:

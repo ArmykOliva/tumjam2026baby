@@ -1,0 +1,58 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" uid="uid://cmhvrbkv01l7c" path="res://Scenes/Enemy.tscn" id="1_enemy"]
+[ext_resource type="Script" path="res://Scripts/MiniBoss.gd" id="2_script"]
+[ext_resource type="Script" uid="uid://bd45mny3wwc5p" path="res://Scripts/character_look.gd" id="3_look"]
+[ext_resource type="Texture2D" path="res://aseprite/animals/bear_boss.png" id="b"]
+[ext_resource type="Texture2D" path="res://aseprite/animals/bear_boss_n.png" id="bn"]
+[ext_resource type="Texture2D" path="res://aseprite/animals/bearDead.png" id="d"]
+[ext_resource type="Texture2D" path="res://aseprite/animals/bearDead_n.png" id="dn"]
+[ext_resource type="Texture2D" path="res://aseprite/animals/helmet_bear.png" id="h"]
+[ext_resource type="Texture2D" path="res://aseprite/animals/helmet_bear_n.png" id="hn"]
+[ext_resource type="Texture2D" path="res://aseprite/humans/swat_boss.png" id="rw_1"]
+[ext_resource type="Texture2D" path="res://aseprite/humans/swat_boss_dead.png" id="rw_2"]
+
+[node name="BearBoss" instance=ExtResource("1_enemy")]
+script = ExtResource("2_script")
+boss_name = "RIOT BEAR"
+drop_weapon = "shotgun"
+drop_mags = 2
+burst = Vector2i(1, 2)
+burst_pause = Vector2(0.9, 1.3)
+keep_range = Vector2(0, 0)
+close_range = 60.0
+pot_damage = 6
+helmet_texture = ExtResource("h")
+helmet_normal = ExtResource("hn")
+helmet_at = Vector2(7, -1)
+turn_speed = 2.8
+reaction_time = 0.35
+move_speed = 68.0
+detection_range = 300.0
+attack_range = 170.0
+max_health = 20
+lose_time = 8.0
+leash = 600.0
+stagger_time = 0.03
+hit_knockback = 0.5
+
+[node name="Pistol" parent="." index="2"]
+position = Vector2(275, 90)
+rotation = -0.05
+kind = "shotgun"
+fire_cooldown = 0.8
+magazine_size = 5
+reload_time = 2.0
+pellets = 4
+spread_degrees = 34.0
+inaccuracy_degrees = 3.0
+bullet_speed = Vector2(500, 600)
+bullet_lifetime = 0.4
+
+[node name="Look" type="Node2D" parent="."]
+script = ExtResource("3_look")
+real_world_swaps = {ExtResource("b"): ExtResource("rw_1"), ExtResource("d"): ExtResource("rw_2")}
+body_sheet = ExtResource("b")
+body_normal = ExtResource("bn")
+dead_sheet = ExtResource("d")
+dead_normal = ExtResource("dn")

@@ -40,6 +40,7 @@ var _pumped: bool = false
 var _message_text := ""
 var _death: DeathScreen
 var _dash: DashMeter
+var _boss_bar: BossBar
 var _time := 0.0
 
 
@@ -59,6 +60,9 @@ func _ready() -> void:
 	_dash.position = Vector2(MARGIN, MARGIN + HPCells.CELL.y * 0.5 + DASH_GAP)
 	add_child(_dash)
 	_dash.visible = false
+	_boss_bar = BossBar.new()
+	_boss_bar.name = "BossBar"
+	add_child(_boss_bar)
 	_slots = GunSlots.new()
 	_slots.name = "GunSlots"
 	_slots.scale = Vector2(0.5, 0.5)
@@ -114,6 +118,8 @@ func _process(delta: float) -> void:
 		return
 	_player_seen = true
 	_set_message("")
+	_boss_bar.visible = true
+	_boss_bar.track(get_tree())
 
 	_hp.visible = true
 	if _time < SETTLE_TIME:
@@ -155,6 +161,7 @@ func _set_message(text: String) -> void:
 
 
 func _hide_all() -> void:
+	_boss_bar.visible = false
 	_dash.visible = false
 	_hp.visible = false
 	_slots.visible = false

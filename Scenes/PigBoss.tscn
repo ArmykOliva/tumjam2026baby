@@ -1,0 +1,66 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" uid="uid://cmhvrbkv01l7c" path="res://Scenes/Enemy.tscn" id="1_enemy"]
+[ext_resource type="Script" path="res://Scripts/MiniBoss.gd" id="2_script"]
+[ext_resource type="Script" uid="uid://bd45mny3wwc5p" path="res://Scripts/character_look.gd" id="3_look"]
+[ext_resource type="Texture2D" path="res://aseprite/animals/pig_boss.png" id="b"]
+[ext_resource type="Texture2D" path="res://aseprite/animals/pig_boss_n.png" id="bn"]
+[ext_resource type="Texture2D" path="res://aseprite/animals/pig_police_legs.png" id="l"]
+[ext_resource type="Texture2D" path="res://aseprite/animals/pig_police_legs_n.png" id="ln"]
+[ext_resource type="Texture2D" path="res://aseprite/animals/pig_police_legs_45.png" id="l45"]
+[ext_resource type="Texture2D" path="res://aseprite/animals/pig_police_legs_45_n.png" id="l45n"]
+[ext_resource type="Texture2D" path="res://aseprite/animals/pig_boss_dead.png" id="d"]
+[ext_resource type="Texture2D" path="res://aseprite/animals/pig_boss_dead_n.png" id="dn"]
+[ext_resource type="Texture2D" path="res://aseprite/animals/helmet_pig.png" id="h"]
+[ext_resource type="Texture2D" path="res://aseprite/animals/helmet_pig_n.png" id="hn"]
+[ext_resource type="Texture2D" path="res://aseprite/humans/police_boss.png" id="rw_1"]
+[ext_resource type="Texture2D" path="res://aseprite/humans/police_boss_dead.png" id="rw_2"]
+[ext_resource type="Texture2D" path="res://aseprite/humans/police_legs.png" id="rw_3"]
+[ext_resource type="Texture2D" path="res://aseprite/humans/police_legs_45.png" id="rw_4"]
+
+[node name="PigBoss" instance=ExtResource("1_enemy")]
+script = ExtResource("2_script")
+boss_name = "RIOT PIG"
+drop_weapon = "smg"
+drop_mags = 2
+burst = Vector2i(6, 9)
+burst_pause = Vector2(0.8, 1.2)
+keep_range = Vector2(90, 170)
+pot_damage = 5
+helmet_texture = ExtResource("h")
+helmet_normal = ExtResource("hn")
+helmet_at = Vector2(-1, 0)
+turn_speed = 4.0
+reaction_time = 0.35
+move_speed = 85.0
+detection_range = 320.0
+attack_range = 240.0
+max_health = 14
+lose_time = 8.0
+leash = 600.0
+stagger_time = 0.04
+hit_knockback = 0.8
+
+[node name="Pistol" parent="." index="2"]
+position = Vector2(250, 90)
+rotation = -0.121
+kind = "smg"
+automatic = true
+fire_cooldown = 0.11
+magazine_size = 24
+reload_time = 1.6
+inaccuracy_degrees = 6.0
+bullet_speed = Vector2(470, 530)
+
+[node name="Look" type="Node2D" parent="."]
+script = ExtResource("3_look")
+real_world_swaps = {ExtResource("b"): ExtResource("rw_1"), ExtResource("d"): ExtResource("rw_2"), ExtResource("l"): ExtResource("rw_3"), ExtResource("l45"): ExtResource("rw_4")}
+body_sheet = ExtResource("b")
+body_normal = ExtResource("bn")
+body_frames = 2
+legs_sheet = ExtResource("l")
+legs_normal = ExtResource("ln")
+dead_sheet = ExtResource("d")
+dead_normal = ExtResource("dn")
+legs_sheet_45 = ExtResource("l45")
+legs_normal_45 = ExtResource("l45n")

@@ -5,7 +5,9 @@ extends Area2D
 ## player walks over it: he has that gun from now on, with a full magazine, and it goes in his
 ## hand (PlayerController.give_gun). Picking up a gun he already has refills it.
 ## It bobs a little over its shadow and glints now and then, so it reads as something to take.
-## `weapon` picks the gun; the editor shows it too.
+## `weapon` picks the gun; the editor shows it too. `mags` > 0: it comes with that many magazines
+## (one in it, the rest spare) instead of full, and says so ("PICKED UP SMG - 2 MAGS"). A boss's
+## gun is dropped like that when it dies (drop(), MiniBoss); checkpoints keep dropped guns.
 
 const TEXTURES := {
 	"pistol": preload("res://aseprite/weapons/pistol_pickup.png"),
@@ -18,6 +20,9 @@ const NORMALS := {
 	"shotgun": preload("res://aseprite/weapons/shotgun_pickup_n.png"),
 }
 const NAMES := {"pistol": "PISTOL", "smg": "SMG", "shotgun": "SHOTGUN"}
+const SCENE := "res://Scenes/WeaponPickup.tscn"
+## Dropped guns (by a boss) are in this group, for the checkpoints.
+const DROPPED := "dropped_guns"
 const GLINT_TIME := 0.32
 
 @export_enum("smg", "shotgun", "pistol") var weapon: String = "smg":
@@ -25,6 +30,9 @@ const GLINT_TIME := 0.32
 		weapon = value
 		_update_look()
 		queue_redraw()
+
+## Magazines it comes with (0: a full gun).
+@export var mags: int = 0
 
 var _time: float = 0.0
 var _glint_wait: float = 0.6
@@ -142,7 +150,7 @@ func _on_body_entered(body: Node2D) -> void:
 	if _taken or not (body is PlayerController):
 		return
 	var player := body as PlayerController
-	if player.is_dead or not player.give_gun(weapon):
+	if player.is_dead or not player.give_gun(weapon, mags):
 		return
 	_taken = true
 	set_deferred("monitoring", false)
@@ -201,25 +209,53 @@ func _ring(level: Node, at: Vector2) -> void:
 	tween.tween_callback(ring.queue_free)
 
 
-## The gun's name floats up from where it lay and fades.
+## "PICKED UP SMG" ("- 2 MAGS" with magazines) floats up from where it lay and fades, in the
+## game's pixel font with a dark shadow, on a layer the level's darkness doesn't dim.
 func _float_name(level: Node, at: Vector2) -> void:
-	var label := Label.new()
-	label.text = NAMES.get(weapon, weapon.to_upper())
-	label.add_theme_font_size_override("font_size", 10)
-	label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.6))
-	label.add_theme_color_override("font_outline_color", Color(0, 0, 0))
-	label.add_theme_constant_override("outline_size", 3)
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.size = Vector2(80, 14)
-	label.z_index = 30
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var text: String = "PICKED UP " + str(NAMES.get(weapon, weapon.to_upper()))
+	if mags > 0:
+		text += " - %d MAG%s" % [mags, "" if mags == 1 else "S"]
+	var layer := CanvasLayer.new()
+	layer.follow_viewport_enabled = true
+	layer.layer = 2
+	level.add_child(layer)
 	var holder := Node2D.new()
-	holder.z_index = 30
-	level.add_child(holder)
-	holder.global_position = at + Vector2(0, -10)
-	holder.add_child(label)
-	label.position = Vector2(-40, -7)
-	var t := holder.create_tween().set_parallel()
-	t.tween_property(holder, "global_position", at + Vector2(0, -24), 0.8).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	t.tween_property(holder, "modulate:a", 0.0, 0.35).set_delay(0.45)
-	t.chain().tween_callback(holder.queue_free)
+	layer.add_child(holder)
+	holder.position = (at + Vector2(0, -12)).round()
+	for shadow in [true, false]:
+		var label := PixelLabel.new()
+		label.pixel_scale = 1
+		label.text = text
+		label.color = Color(0.12, 0.08, 0.02, 0.9) if shadow else Color(1.0, 0.88, 0.45)
+		holder.add_child(label)
+		label.position = (-label.size / 2.0).round() + (Vector2(1, 1) if shadow else Vector2.ZERO)
+	holder.scale = Vector2(0.4, 0.4)
+	var t := holder.create_tween()
+	t.tween_property(holder, "scale", Vector2(1.2, 1.2), 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.tween_property(holder, "scale", Vector2.ONE, 0.08)
+	t.tween_property(holder, "position", holder.position + Vector2(0, -12), 1.3).set_trans(Tween.TRANS_SINE)
+	t.parallel().tween_property(holder, "modulate:a", 0.0, 0.4).set_delay(1.0)
+	t.tween_callback(layer.queue_free)
+
+
+## Drops a gun on the floor at `at` (a boss's, when it dies): it pops up out of him and lands.
+## `quiet`: no pop and no sound (a checkpoint putting it back).
+static func drop(level: Node, kind: String, magazines: int, at: Vector2, quiet := false) -> WeaponPickup:
+	var scene := load(SCENE) as PackedScene
+	if scene == null or level == null:
+		return null
+	var pickup := scene.instantiate() as WeaponPickup
+	pickup.weapon = kind
+	pickup.mags = magazines
+	pickup.add_to_group(DROPPED)
+	var parent: Node = level.get_node_or_null("Pickups")
+	(parent if parent else level).add_child(pickup)
+	pickup.global_position = at
+	if quiet:
+		return pickup
+	var sprite := pickup.get_node_or_null("Sprite2D") as Node2D
+	if sprite:
+		sprite.scale = Vector2.ZERO
+		pickup.create_tween().tween_property(sprite, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	Sfx.play("obj_hit_metal", at)
+	return pickup

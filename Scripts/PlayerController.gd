@@ -145,6 +145,8 @@ var _strike_sheet: Texture2D
 var _strike_landed: bool = false
 ## Soft footsteps while he walks: seconds until the next one (audio/sfx footstep).
 const STEP_TIME := 0.27
+## After a hit he can't be hit again for this long (s).
+const HIT_GRACE := 0.15
 var _step_wait: float = 0.0
 
 
@@ -400,7 +402,8 @@ func has_gun(kind: String) -> bool:
 
 ## Picks up a gun: he has it from now on, with a full magazine, and it goes in his hand.
 ## Picking up one he has already refills it. False if he can't hold that kind of gun.
-func give_gun(kind: String) -> bool:
+## `mags` > 0: it comes with that many magazines (one loaded, the rest spare) instead of full.
+func give_gun(kind: String, mags: int = 0) -> bool:
 	var found := gun_node(kind)
 	if found == null or is_dead:
 		return false
@@ -409,6 +412,8 @@ func give_gun(kind: String) -> bool:
 		guns.sort_custom(func(a: Pistol, b: Pistol) -> bool:
 			return GUN_SLOTS.find(a.kind) < GUN_SLOTS.find(b.kind))
 	found.refill()
+	if mags > 0 and found.reserve_max >= 0:
+		found.reserve = found.magazine_size * (mags - 1)
 	_equip(found, true)
 	return true
 
@@ -674,6 +679,8 @@ func take_damage(damage: int) -> void:
 		return
 
 	health -= damage
+	# a moment's grace: the pellets of one shotgun blast (or bullets landing together) are one hit
+	invulnerable_left = maxf(invulnerable_left, HIT_GRACE)
 
 	if health <= 0:
 		die()
