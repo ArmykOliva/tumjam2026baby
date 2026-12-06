@@ -74,78 +74,93 @@ int step_of(vec3 rgb) {
 	return best;
 }
 
-void fragment() {
-	vec2 tps = TEXTURE_PIXEL_SIZE;
-	vec2 size = 1.0 / tps;
-	vec2 px = floor((zoom_centre + (UV - zoom_centre) / max(zoom, 0.01)) * size);
-	float frame = floor(TIME * fps);
-	float t = frame / fps;
-	vec4 m = COLOR;
-
+// One art pixel (px: its column and row) as he looks this step: rgb and alpha, not yet tinted
+// by the node's colour.
+vec4 texel(sampler2D tex, vec2 px, vec2 tps, vec2 size, float frame, float t) {
 	// the waver: now and then a band of rows slides a pixel
 	float band = noise(vec2(px.y * 0.15, t * 1.3));
 	float slide = band > 0.66 ? waver * sign(sin(px.y * 0.7 + t * 5.0)) : 0.0;
 	vec2 src = px + vec2(slide, 0.0);
-	vec4 c = texture(TEXTURE, (src + 0.5) * tps);
+	vec4 c = texture(tex, (src + 0.5) * tps);
 	// the dither's grid creeps a pixel each step
 	vec2 crawl = vec2(frame, floor(frame * 0.5));
 
 	if (c.a < 0.5) {
 		// outside him: smoke, only close to him and only where a wisp rises
-		vec4 outc = vec4(0.0);
-		if (smoke_reach > 0.0 && smoke > 0.0) {
-			// how far his outline is (the nearest hit on rings round this pixel)
-			float d = 99.0;
-			for (int k = 0; k < 8; k++) {
-				float a = float(k) * 0.785398;
-				for (int r = 1; r <= 6; r++) {
-					float rr = float(r) * smoke_reach / 6.0;
-					vec2 q = src + round(vec2(cos(a), sin(a)) * rr);
-					if (texture(TEXTURE, (q + 0.5) * tps).a > 0.5) {
-						d = min(d, rr);
-					}
-				}
-			}
-			if (d < 98.0) {
-				float near = 1.0 - d / (smoke_reach + 1.0);
-				// streaky noise drifting upward, two layers multiplied: mostly nothing
-				float wisp = noise(vec2(px.x / 2.5, px.y / 7.0 + t * 2.0))
-						* noise(vec2(px.x / 5.0 + 9.0, px.y / 11.0 + t * 1.3));
-				float thick = near * near * smoke * smoothstep(0.22, 0.5, wisp);
-				if (thick > bayer(px + crawl)) {
-					outc = vec4(RAMP[5] * cold, 1.0);
+		if (smoke_reach <= 0.0 || smoke <= 0.0) {
+			return vec4(0.0);
+		}
+		// how far his outline is (the nearest hit on rings round this pixel)
+		float d = 99.0;
+		for (int k = 0; k < 8; k++) {
+			float a = float(k) * 0.785398;
+			for (int r = 1; r <= 6; r++) {
+				float rr = float(r) * smoke_reach / 6.0;
+				vec2 q = src + round(vec2(cos(a), sin(a)) * rr);
+				if (texture(tex, (q + 0.5) * tps).a > 0.5) {
+					d = min(d, rr);
 				}
 			}
 		}
-		COLOR = outc * m;
-	} else {
-		int st = step_of(c.rgb);
-		vec2 uv = (px + 0.5) / size;
-		float h = fbm(px / haze_size + vec2(t * 0.12, t * 0.4));
-		float s = shade_base + dot(uv - shade_centre, shade_slope);
-		s += (h - 0.35) * haze + breath * sin(TIME * 1.1);
-		s = max(s, 0.0);
-		float drop = floor(s);
-		if (fract(s) > bayer(px + crawl)) {
-			drop += 1.0;
+		if (d > 98.0) {
+			return vec4(0.0);
 		}
-		int nw = min(6, st + int(drop));
-		bool in_keep = keep_white.z > keep_white.x && uv.x >= keep_white.x && uv.x <= keep_white.z
-				&& uv.y >= keep_white.y && uv.y <= keep_white.w;
-		// the mist: drifting veils that lift his darkest pixels to a cold mid grey
-		float veil = fbm(px / mist_size + vec2(-t * 0.35, t * 0.2)) - 0.5;
-		if (nw >= 4 && veil * mist * 2.5 > bayer(px + crawl.yx + vec2(2.0, 1.0))) {
-			nw = 3;
-		}
-		if (st == 0 && in_keep) {
-			nw = 0;
-		}
-		// where he is darkest the haze eats at him: pixels flicker out into the void
-		float alpha = 1.0;
-		float eat = fbm(px / 4.0 + vec2(t * 0.5, -t * 1.6));
-		if (nw >= 6 && eat > 1.0 - fray) {
-			alpha = 0.0;
-		}
-		COLOR = vec4(RAMP[nw] * cold, alpha) * m;
+		float near = 1.0 - d / (smoke_reach + 1.0);
+		// streaky noise drifting upward, two layers multiplied: mostly nothing
+		float wisp = noise(vec2(px.x / 2.5, px.y / 7.0 + t * 2.0))
+				* noise(vec2(px.x / 5.0 + 9.0, px.y / 11.0 + t * 1.3));
+		float thick = near * near * smoke * smoothstep(0.22, 0.5, wisp);
+		return thick > bayer(px + crawl) ? vec4(RAMP[5] * cold, 1.0) : vec4(0.0);
 	}
+	int st = step_of(c.rgb);
+	vec2 uv = (px + 0.5) / size;
+	float h = fbm(px / haze_size + vec2(t * 0.12, t * 0.4));
+	float s = shade_base + dot(uv - shade_centre, shade_slope);
+	s += (h - 0.35) * haze + breath * sin(TIME * 1.1);
+	s = max(s, 0.0);
+	float drop = floor(s);
+	if (fract(s) > bayer(px + crawl)) {
+		drop += 1.0;
+	}
+	int nw = min(6, st + int(drop));
+	bool in_keep = keep_white.z > keep_white.x && uv.x >= keep_white.x && uv.x <= keep_white.z
+			&& uv.y >= keep_white.y && uv.y <= keep_white.w;
+	// the mist: drifting veils that lift his darkest pixels to a cold mid grey
+	float veil = fbm(px / mist_size + vec2(-t * 0.35, t * 0.2)) - 0.5;
+	if (nw >= 4 && veil * mist * 2.5 > bayer(px + crawl.yx + vec2(2.0, 1.0))) {
+		nw = 3;
+	}
+	if (st == 0 && in_keep) {
+		nw = 0;
+	}
+	// where he is darkest the haze eats at him: pixels flicker out into the void
+	float eat = fbm(px / 4.0 + vec2(t * 0.5, -t * 1.6));
+	if (nw >= 6 && eat > 1.0 - fray) {
+		return vec4(0.0);
+	}
+	return vec4(RAMP[nw] * cold, 1.0);
+}
+
+void fragment() {
+	vec2 tps = TEXTURE_PIXEL_SIZE;
+	vec2 size = 1.0 / tps;
+	float frame = floor(TIME * fps);
+	float t = frame / fps;
+	// where in the art (in art pixels, not yet whole) this screen pixel is, magnified about the grin
+	vec2 f = (zoom_centre + (UV - zoom_centre) / max(zoom, 0.01)) * size;
+	// Four looks inside the screen pixel: at any size (he grows, the focus scales him) an art pixel
+	// that only partly covers this screen pixel blends in, so the art keeps even pixels instead of
+	// some rows and columns coming out doubled.
+	vec2 q = fwidth(f) * 0.25;
+	vec2 p0 = floor(f + vec2(-q.x, -q.y));
+	vec2 p1 = floor(f + vec2(q.x, -q.y));
+	vec2 p2 = floor(f + vec2(-q.x, q.y));
+	vec2 p3 = floor(f + vec2(q.x, q.y));
+	vec4 c0 = texel(TEXTURE, p0, tps, size, frame, t);
+	vec4 c1 = p1 == p0 ? c0 : texel(TEXTURE, p1, tps, size, frame, t);
+	vec4 c2 = p2 == p0 ? c0 : texel(TEXTURE, p2, tps, size, frame, t);
+	vec4 c3 = p3 == p0 ? c0 : (p3 == p1 ? c1 : (p3 == p2 ? c2 : texel(TEXTURE, p3, tps, size, frame, t)));
+	float alpha = (c0.a + c1.a + c2.a + c3.a) * 0.25;
+	vec3 rgb = (c0.rgb * c0.a + c1.rgb * c1.a + c2.rgb * c2.a + c3.rgb * c3.a) / max(alpha * 4.0, 0.0001);
+	COLOR = vec4(rgb, alpha) * COLOR;
 }

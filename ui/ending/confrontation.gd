@@ -9,8 +9,10 @@ extends CanvasLayer
 ##      close-up, instead of the captions (commentate()).
 ##   3. resume() (Run): outside again, in the real world. The last talk: the other's close-up grows,
 ##      solid and sharp, leaning into his grin; the player's shrinks into the dark, out of focus. He
-##      sets her down and puts the gun to his own head. The shot: black, only the blood, running
-##      down; it turns to honey; the title; the menu (outro()).
+##      sets her down; the other raises a gun on him: "You won't fail us again." "I'm sorry..."
+##      The scene flickers and the other is gone: he is alone with the gun at his own head. The
+##      bulb pops. The shot: black, only the blood, running down; it turns to honey; the title;
+##      the menu (outro()).
 ## The other is the plain art through ui/ending/alter_ego.gdshader (his dark and dither move, a
 ## haze drifts through him, smoke rises off him); the player's close-up through
 ## ui/ending/player_closeup.gdshader (the glints in his eyes won't sit still).
@@ -26,10 +28,13 @@ const HIM_LOWERED := preload("res://aseprite/playerGunLowered_nopot.png")
 const HIM_GUN_RAISE := preload("res://ui/ending/player_gun_raise.png")  # on the way up
 const HIM_GUN_HEAD := preload("res://ui/ending/player_gun_head.png")
 const OTHER_BODY := preload("res://ui/ending/other_topdown.png")
+const OTHER_AIMING := preload("res://aseprite/playerHoldingGun_nopot.png")  # through his shader too
 const ALTER_EGO := preload("res://ui/ending/alter_ego.gdshader")
 const PLAYER_LOOK := preload("res://ui/ending/player_closeup.gdshader")
 const LOGO := preload("res://ui/GameLogo.png")
 const RING := preload("res://audio/sfx/tinnitus.wav")
+const STATIC := "res://audio/sfx/obj_tv_static_loop.ogg"
+const CHEWING := "res://audio/sfx/eat_chew.ogg"
 const HEARTBEAT := preload("res://audio/sfx/heartbeat.wav")
 const VOID_HUM := "res://audio/sfx/amb_void_loop.ogg"
 const MENU := "res://ui/menu.tscn"
@@ -43,7 +48,7 @@ const OTHER_OUT := 80.0
 const WALK_TIME := 1.3
 const ZOOM := 2.0
 const ZOOM_TIME := 1.6
-## How close the camera is on him when the gun comes up (him in the middle of the screen).
+## How close the camera is on him at the end, when the gun is at his head.
 const GUN_ZOOM := 5.5
 ## The close-ups stand partly off the screen edges.
 const PERSON_X := -0.11
@@ -51,12 +56,15 @@ const PERSON_X := -0.11
 const TEETH := Vector4(0.39, 0.47, 0.625, 0.685)
 
 var ending: String = "good"
+## What he did, counted at the door (judge()): "" as usual, "innocents" (every mother in there is
+## dead: he can't believe it, and the replay jumps at him at each of them), "massacre" (everyone is
+## dead and three quarters of the place smashed: "You are hungry.", and he eats her).
+var verdict: String = ""
+## Debug (F8, Run): the next ending plays as this verdict.
+static var force_verdict: String = ""
 ## He met the other at the door (meet()): the rest is commentate() and resume().
 var met: bool = false
 var harm: int = 0
-var people: int = 0
-var mothers: int = 0
-var throws: int = 0
 
 var _black: ColorRect
 var _player: PlayerController
@@ -76,6 +84,7 @@ var _other_face: ShaderMaterial
 var _player_face: ShaderMaterial
 var _lean: int = 0
 var _commentary: Node
+var _moments: Array = []
 var _commentary_text: String = ""
 var _replay: ReplayPlayer
 var _comment_at: int = -1
@@ -87,12 +96,9 @@ static func find(tree: SceneTree) -> Confrontation:
 	return tree.get_first_node_in_group(GROUP) as Confrontation
 
 
-func setup(the_ending: String, the_harm: int, the_people: int, the_mothers: int, the_throws: int) -> void:
+func setup(the_ending: String, the_harm: int) -> void:
 	ending = the_ending
 	harm = the_harm
-	people = the_people
-	mothers = the_mothers
-	throws = the_throws
 
 
 func _init() -> void:
@@ -144,6 +150,8 @@ func meet(player: PlayerController, pot: Node2D, exit: Node2D) -> void:
 	met = true
 	_player = player
 	_pot = pot
+	verdict = force_verdict if force_verdict != "" else judge(get_tree())
+	print("Confrontation: verdict '%s'" % verdict)
 	var tree := get_tree()
 	tree.paused = true
 	_hide_hud()
@@ -230,6 +238,24 @@ func _outward(exit: Node2D) -> Vector2:
 	return Vector2.RIGHT.rotated(exit.global_rotation + PI / 2.0)
 
 
+## "massacre": every mother and everyone else dead, and three quarters of the breakables smashed;
+## "innocents": every mother dead; "" otherwise. Patients leave the tree when they die, enemies
+## stay, dead.
+static func judge(tree: SceneTree) -> String:
+	var innocents := tree.get_nodes_in_group(Patient.GROUP).is_empty() and GameManager.patients_killed > 0
+	if not innocents:
+		return ""
+	for e in tree.get_nodes_in_group("enemies"):
+		if e is Enemy and (e as Enemy).current_state != Enemy.State.DEAD:
+			return "innocents"
+	var total := 0
+	var broken := 0
+	for b in tree.current_scene.find_children("*", "Breakable", true, false):
+		total += 1
+		broken += 1 if (b as Breakable).is_broken else 0
+	return "massacre" if total > 0 and broken >= total * 0.75 else "innocents"
+
+
 static func _turn_to(from: float, to: float) -> float:
 	return from + wrapf(to - from, -PI, PI)
 
@@ -247,6 +273,8 @@ func _hide_hud() -> void:
 ## by the footage (a click skips a moment there, and his line with it).
 func commentate(replay: ReplayPlayer) -> void:
 	replay.captions = false
+	replay.skippable = false  # it plays as it is: clicking only broke it
+	replay.rewind = false  # straight into the first moment, no run backwards over the dead
 	var moments := RunRecorder.best_moments()
 	var text := "<define_R " + OTHER_FACE % 1 + ">"
 	for i in moments.size():
@@ -257,6 +285,7 @@ func commentate(replay: ReplayPlayer) -> void:
 		text += "<person R><name THE OTHER>" + _face(face) + line
 		text += "<end>" if i == moments.size() - 1 else "<next>"
 	_commentary_text = text
+	_moments = moments
 	_replay = replay
 	_comment_at = -1
 	_comment_want = 0
@@ -278,6 +307,51 @@ func _on_comment_due(_comment: String, index: int) -> void:
 		await _next_line(_commentary)
 		_comment_at += 1
 	_advancing = false
+	if verdict != "" and index < _moments.size():
+		var key: Dictionary = _moments[index].get("key", {})
+		if key.get("type", "") == "kill" and key.get("kind", "") == "patient":
+			_jumpscare()
+
+
+## A mother dies in the replay and he is in his face: his grin fills the screen, red, shaking,
+## a bang and a burst of static. Half a second.
+func _jumpscare() -> void:
+	if not is_instance_valid(_replay):
+		return
+	var view := get_viewport().get_visible_rect().size
+	var layer := CanvasLayer.new()
+	layer.layer = 60
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	_replay.add_child(layer)
+	var red := ColorRect.new()
+	red.color = Color(0.5, 0.0, 0.02, 0.9)
+	red.size = view
+	red.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(red)
+	var face := TextureRect.new()
+	face.texture = load(OTHER_FACE % 4)
+	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	face.stretch_mode = TextureRect.STRETCH_SCALE
+	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	face.material = _alter_ego({"keep_white": TEETH, "zoom": 1.3, "fray": 0.0, "mist": 0.0, "smoke": 0.0,
+			"waver": 2.0, "haze": 0.5})
+	face.size = Vector2.ONE * view.y * 1.5
+	var home := (view - face.size) / 2.0 + Vector2(0.0, face.size.y * 0.06)
+	face.position = home
+	layer.add_child(face)
+	Sfx.play("ending_impact", null, 6.0)
+	var noise := _audio(load(STATIC), 2.0)
+	noise.play()
+	var t := 0.0
+	while t < 0.5:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		face.position = home + Vector2(randf_range(-14.0, 14.0), randf_range(-10.0, 10.0))
+		red.color.a = 0.9 if randf() < 0.7 else 0.4
+		face.modulate = Color(1.0, 0.75, 0.75) if randf() < 0.5 else Color.WHITE
+	noise.stop()
+	noise.queue_free()
+	layer.queue_free()
 
 
 ## The rest of the line, then the next one.
@@ -311,6 +385,9 @@ func resume() -> void:
 	await fade.finished
 	await _wait(0.4)
 	await _talk(_last_talk())
+	if verdict == "massacre":
+		await _eat_her()
+	await _alone_with_the_gun()
 	await _the_shot()
 
 
@@ -402,24 +479,106 @@ func _on_event(event_name: String) -> void:
 			_baby.visible = true
 			_baby.modulate.a = 0.0
 			create_tween().tween_property(_baby, "modulate:a", 1.0, 0.3)
-		"gun_up":
-			_gun_up()
+		"other_aims":
+			# he raises a gun on him
+			_other.texture = OTHER_AIMING
+			Sfx.play("slide_rack")
+			_beat_every = 0.6
 
 
-## He brings the gun up to his own head: the camera closes in on him, the gun comes up in front
-## of him, then to his temple.
-func _gun_up() -> void:
-	_beat_every = 0.55
+## "You are hungry." He bends over her on the ground and eats: bites, blood flying, the chewing
+## and the tearing, the camera close on it, shaking. Then he straightens up, and she is gone.
+func _eat_her() -> void:
+	var level := get_tree().current_scene
+	var her := _baby.global_position
 	var push := create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	push.tween_property(_cam, "global_position", _him.global_position, 1.4)
-	push.tween_property(_cam, "zoom", Vector2.ONE * GUN_ZOOM, 1.4)
-	await _wait(0.6)
-	_him.texture = HIM_GUN_RAISE
-	_him.hframes = 1
-	_him.frame = 0
-	await _wait(0.35)
-	_him.texture = HIM_GUN_HEAD
-	Sfx.play("slide_rack")
+	push.tween_property(_cam, "global_position", _him.global_position.lerp(her, 0.5), 1.2)
+	push.tween_property(_cam, "zoom", Vector2.ONE * GUN_ZOOM, 1.2)
+	await push.finished
+	await _wait(0.5)
+	# down over her
+	var toward := her - _him.global_position
+	var bend := create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	bend.tween_property(_him, "rotation", _turn_to(_him.rotation, toward.angle()), 0.5)
+	bend.tween_property(_him, "global_position", _him.global_position + toward * 0.55, 0.7)
+	await bend.finished
+	var blood := BloodDrops.new()
+	level.add_child(blood)
+	level.move_child(blood, _baby.get_index())
+	blood.global_position = her
+	var chew := _audio(load(CHEWING), -1.0)
+	chew.play()
+	Sfx.play("eat_tear", null, 2.0)
+	_beat_every = 0.45
+	var dir := Vector2.from_angle(_him.rotation)
+	var rest := _him.global_position
+	for i in 10:
+		# a bite: he jerks down into her, and the blood flies
+		var jerk := create_tween()
+		jerk.tween_property(_him, "global_position", rest + dir * 2.5, 0.05)
+		jerk.tween_property(_him, "global_position", rest, 0.14)
+		blood.burst(randi_range(8, 16), dir)
+		_baby.scale *= 0.9
+		_baby.modulate = _baby.modulate.lerp(Color(0.55, 0.08, 0.08), 0.25)
+		_shake(1.2)
+		if i % 3 == 1:
+			Sfx.play("eat_wet", null, -1.0)
+		if i % 2 == 0:
+			Sfx.play("corpse_punch", null, -5.0, 0.75)
+		await _wait(randf_range(0.36, 0.58))
+	_baby.visible = false
+	create_tween().tween_property(chew, "volume_db", -40.0, 1.2)
+	await _wait(1.0)
+	chew.stop()
+	# he straightens up
+	var up := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	up.tween_property(_him, "global_position", rest - toward * 0.3, 0.8)
+	await up.finished
+	await _wait(1.0)
+
+
+## A few frames of the camera jolting (px).
+func _shake(amount: float) -> void:
+	for i in 5:
+		_cam.offset = Vector2(randf_range(-amount, amount), randf_range(-amount, amount))
+		await get_tree().process_frame
+	_cam.offset = Vector2.ZERO
+
+
+## The other holds the gun on him, and the scene flickers: the other blinks out, and the gun was in
+## his own hand all along, coming up to his own head. He is alone under the light. The camera
+## closes in on him. Then the bulb pops.
+func _alone_with_the_gun() -> void:
+	_beat_every = 0.5
+	var push := create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	push.tween_property(_cam, "global_position", _him.global_position.lerp(_other.global_position, 0.2), 1.2)
+	push.tween_property(_cam, "zoom", Vector2.ONE * GUN_ZOOM, 1.2)
+	await push.finished
+	await _wait(0.4)
+	# [the other there, his pose, hold (s)]
+	for step: Array in [[false, HIM_LOWERED, 0.07], [true, HIM_LOWERED, 0.14], [false, HIM_GUN_RAISE, 0.06],
+			[true, HIM_GUN_RAISE, 0.05], [false, HIM_GUN_RAISE, 0.12], [true, HIM_GUN_HEAD, 0.04],
+			[false, HIM_GUN_HEAD, 0.0]]:
+		_other.visible = step[0]
+		_light.energy = 1.1 if step[0] else 0.3
+		_him.texture = step[1]
+		_him.hframes = 1
+		_him.frame = 0
+		if step[2] > 0.0:
+			await _wait(step[2])
+	_light.energy = 1.1
+	# alone, the gun at his head; the view settles on him
+	create_tween().tween_property(_cam, "global_position", _him.global_position, 1.0) \
+		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	await _wait(1.4)
+	# the bulb pops: a flare, then nearly nothing
+	Sfx.play("obj_break_lamp")
+	_beat_every = 0.35
+	var pop := create_tween()
+	pop.tween_property(_light, "energy", 2.4, 0.03)
+	pop.tween_property(_light, "energy", 0.0, 0.06)
+	pop.parallel().tween_property(_black, "color:a", 0.85, 0.09)
+	await _wait(1.0)
 
 
 ## One step closer to him: his close-up grows and comes into focus, solid now (the holes, the
@@ -461,52 +620,49 @@ func _cast(other_face: int) -> String:
 func _first_talk() -> String:
 	var t := _cast(0)
 	if harm >= 4:
-		t += "<person R><name THE OTHER>You're late.<next>"
-		t += "<person R>What's that on your shoulder?\nIs it still in one piece?<next>"
-		t += "<person L><name YOU>It's the honey. I got it out.<next>"
-		t += "<person R><name THE OTHER>" + _face(1) + "Did you.<event flicker><next>"
-		t += "<person R>" + _face(2) + "Look at it.\nReally look at what you're holding.<end>"
+		t += "<person L><name YOU>I... I'm sorry.\nThe honeypot, it's...<next>"
+		t += "<person R><name THE OTHER>" + _face(1) + "<event flicker>YOU IDIOT!\nTHIS WAS OUR ONLY CHANCE!<next>"
+		t += "<person L><name YOU>Let me try again!\nThis time I'll-<next>"
+		t += "<person R><name THE OTHER>" + _face(3) + "<event flicker>HAHAHA!\nYou have NO idea what you've done.<end>"
 	else:
 		t += "<person R><name THE OTHER>There you are.<next>"
-		t += "<person R>" + _face(1) + "And you brought the honey.\nAll of it, this time.<next>"
+		t += "<person R>" + _face(1) + "And you brought it back.\nIn one piece, this time.<next>"
 		t += "<person L><name YOU>I did what you said.<next>"
-		t += "<person R><name THE OTHER>" + _face(2) + "You always do.<event flicker><next>"
-		t += "<person R>Now look at what you're holding.\nReally look.<end>"
+		t += "<person R><name THE OTHER>" + _face(2) + "You always do.<next>"
+		t += "<person R>" + _face(3) + "<event flicker>HAHAHA.\nYou have NO idea what you've done.<end>"
 	return t
 
 
-## After the replay: he leans in with every line, and the player gives in.
+## After the replay: he leans in with every line, raises a gun on him, and the player gives in.
 func _last_talk() -> String:
 	var t := _cast(2)
-	var count := "Not one of them died.\nNot for lack of trying." if people == 0 \
-			else ("One person." if people == 1 else "%d people." % people)
-	t += "<person R><name THE OTHER>" + count + "<next>"
-	if mothers == 1:
-		t += "<person R>One of them was a mother.<next>"
-	elif mothers > 1:
-		t += "<person R>%d of them were mothers.<next>" % mothers
-	t += "<person L><name YOU>Stop.<next>"
-	t += "<person R><name THE OTHER><event lean>" + _face(3) + "You couldn't carry your own grief,\nso you spilled it on everyone in there.<next>"
+	t += "<person L><name YOU>I...<next>"
+	if verdict != "":
+		t += "<person R><name THE OTHER>" + _face(0) + "<event flicker>What the fuck is wrong with you?<next>"
+	if verdict == "massacre":
+		t += "<person R><event lean>" + _face(1) + "You're absolutely insane.<next>"
+		t += "<person R><event lean>You killed everyone.\nEvery single one of them.<next>"
+		t += "<person R><event lean>" + _face(2) + "And you destroyed everything.<next>"
+		t += "<person L><name YOU>...<next>"
+		t += "<person R><name THE OTHER><event lean>" + _face(3) + "Look at her.<event baby_down><next>"
+		t += "<person R><event lean>" + _face(4) + "You are hungry.<end>"
+		return t
+	t += "<person R><name THE OTHER><event lean>" + _face(3) + "You couldn't bear your own suffering.\nSo you spilled it onto everyone around you.<next>"
 	if harm >= 4:
-		if throws > 0:
-			t += "<person R><event lean>You threw her at them.\nLike a grenade.<next>"
-		t += "<person R><event lean>And for nothing. Look at her.<next>"
+		t += "<person R><event lean>And all of that for nothing.<event baby_down>\nLook at her.<next>"
 	else:
-		t += "<person R><event lean>And she'll grow up anyway.\nJust not with you.<next>"
+		t += "<person R><event lean>And all of that for nothing.<event baby_down>\nShe'll grow up anyway. Just not with you.<next>"
 	t += "<person L><name YOU>You did this.\nYou and that pill.<next>"
-	t += "<person R><name THE OTHER><event lean>" + _face(4) + "I'm not even here.<event baby_down>\nI'm the part of you that wanted it.<next>"
-	t += "<person L><name YOU>Then I know how to make you stop.<event gun_up><next>"
-	t += "<person R><name THE OTHER><event lean>Go on.<next>"
-	t += "<person R><event lean>We both know you will.<end>"
+	t += "<person R><name THE OTHER><event lean>" + _face(4) + "I'm not even here.\nI'm the part of you that wanted it.<next>"
+	t += "<person R><event lean><event other_aims>You won't fail us again.<next>"
+	t += "<person L><name YOU>I'm sorry...<end>"
 	return t
 
 
 # --- the end --------------------------------------------------------------------------------------
 
 func _the_shot() -> void:
-	await _wait(1.1)
-	_beat_every = 0.4
-	await _wait(1.2)
+	await _wait(0.5)
 	_beating = false
 	# the shot: one white frame and then nothing
 	Sfx.play("pistol_shot", null, 4.0)
@@ -596,6 +752,47 @@ func _pool_texture(colour: Color, size: int) -> GradientTexture2D:
 	tex.fill_from = Vector2(0.5, 0.5)
 	tex.fill_to = Vector2(1.0, 0.5)
 	return tex
+
+
+## Blood from her, in world pixels: drops flung out from each bite that skid to a stop and stay, and a
+## pool under her that grows with every bite. Out of the lights, like his drawing.
+class BloodDrops extends Node2D:
+	const DARK := Color8(90, 6, 12)
+	const RED := Color8(150, 18, 26)
+	var _drops: Array = []  # [pos, vel]
+	var _pool: float = 2.0
+
+	func _init() -> void:
+		process_mode = Node.PROCESS_MODE_ALWAYS
+		light_mask = 0
+		z_index = 0
+
+	func burst(count: int, away: Vector2) -> void:
+		_pool += 0.7
+		for i in count:
+			var dir := away.rotated(randf_range(-1.4, 1.4)).normalized()
+			_drops.append([Vector2.ZERO, dir * randf_range(20.0, 75.0)])
+		queue_redraw()
+
+	func _process(delta: float) -> void:
+		var moving := false
+		for d in _drops:
+			var v: Vector2 = d[1]
+			if v.length() > 0.5:
+				d[0] += v * delta
+				d[1] = v * maxf(0.0, 1.0 - 7.0 * delta)
+				moving = true
+		if moving:
+			queue_redraw()
+
+	func _draw() -> void:
+		var r := int(_pool)
+		for y in range(-r, r + 1):
+			for x in range(-r - 1, r + 2):
+				if Vector2(x * 0.8, y).length() <= _pool:
+					draw_rect(Rect2(Vector2(x, y), Vector2.ONE), DARK)
+		for d in _drops:
+			draw_rect(Rect2((d[0] as Vector2).floor(), Vector2.ONE), RED)
 
 
 ## The menu's logo as the menu draws it (ui/menu.gd): centred, swaying side to side, with three

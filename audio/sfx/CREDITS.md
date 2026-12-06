@@ -135,3 +135,6 @@ loudness-matched (mono, 44.1 kHz, Ogg Vorbis q5).
 | intro_gulp.ogg | [368711](https://freesound.org/s/368711/): heavy_swallow.wav, Mikes-MultiMedia; [151234](https://freesound.org/s/151234/): Gulp (1), OwlStorm |
 | intro_warp.ogg | [649445](https://freesound.org/s/649445/): Cinematic Woosh SFX-015.wav, AudioPapkin |
 | ending_impact.ogg | [512389](https://freesound.org/s/512389/): Bass Impact - Ki_01.mp3, Kievinay; [856174](https://freesound.org/s/856174/): Subterranean Deep Sub-Bass Rumble Drop, brktkrgll; [186930](https://freesound.org/s/186930/): cannon_boom10.wav, ReadeOnly |
+| eat_chew.ogg | [819496](https://freesound.org/s/819496/): Gross horror eating sounds, LUMEdev (CC0 1.0) |
+| eat_wet.ogg | [678462](https://freesound.org/s/678462/): gross wet eating noises, rubberduck9999 (CC0 1.0) |
+| eat_tear.ogg | [814734](https://freesound.org/s/814734/): Gore Tear 1, MalikArsYasakani (CC0 1.0) |

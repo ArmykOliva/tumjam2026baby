@@ -196,8 +196,7 @@ func _escape(player: PlayerController, forced_harm: int = -2) -> void:
 	# The other is waiting outside: he walks out to him, they talk, and then the reveal
 	# (ui/ending/confrontation.gd; Run takes it on from there after the reveal).
 	var meeting := Confrontation.new()
-	meeting.setup(ending, harm, GameManager.enemies_killed + GameManager.patients_killed,
-			GameManager.patients_killed, GameManager.pot_throws)
+	meeting.setup(ending, harm)
 	get_tree().current_scene.add_child(meeting)
 	await meeting.meet(player, pot, self)
 	reveal.play()

@@ -36,12 +36,9 @@ bool is_glint(vec4 c) {
 	return c.a > 0.5 && c.r > 0.9;
 }
 
-void fragment() {
-	vec2 tps = TEXTURE_PIXEL_SIZE;
-	vec2 size = 1.0 / tps;
-	vec2 px = floor(UV * size);
-	float frame = floor(TIME * fps);
-	vec4 c = texture(TEXTURE, (px + 0.5) * tps);
+// One art pixel (px) as he looks this step (not yet tinted by the node's colour).
+vec4 texel(sampler2D tex, vec2 px, vec2 tps, vec2 size, float frame) {
+	vec4 c = texture(tex, (px + 0.5) * tps);
 	vec2 uv = (px + 0.5) / size;
 
 	if (in_eye(uv)) {
@@ -51,16 +48,16 @@ void fragment() {
 		if (h > 0.45) {
 			off = vec2(floor(hash(vec2(frame, 7.7)) * 3.0) - 1.0, floor(hash(vec2(frame, 1.3)) * 3.0) - 1.0);
 		}
-		vec4 here = texture(TEXTURE, (px - off + 0.5) * tps);
+		vec4 here = texture(tex, (px - off + 0.5) * tps);
 		if (is_glint(c)) {
 			c.rgb = iris;  // the glint moved off this pixel
 		}
 		if (is_glint(here)) {
 			// the shimmer: the glint's rim flickers to grey, never the same pixels twice
-			bool rim = !is_glint(texture(TEXTURE, (px - off + vec2(1.0, 0.0) + 0.5) * tps))
-					|| !is_glint(texture(TEXTURE, (px - off + vec2(-1.0, 0.0) + 0.5) * tps))
-					|| !is_glint(texture(TEXTURE, (px - off + vec2(0.0, 1.0) + 0.5) * tps))
-					|| !is_glint(texture(TEXTURE, (px - off + vec2(0.0, -1.0) + 0.5) * tps));
+			bool rim = !is_glint(texture(tex, (px - off + vec2(1.0, 0.0) + 0.5) * tps))
+					|| !is_glint(texture(tex, (px - off + vec2(-1.0, 0.0) + 0.5) * tps))
+					|| !is_glint(texture(tex, (px - off + vec2(0.0, 1.0) + 0.5) * tps))
+					|| !is_glint(texture(tex, (px - off + vec2(0.0, -1.0) + 0.5) * tps));
 			float flick = 0.35 + 0.3 * sin(TIME * 2.3);
 			c.rgb = (rim && hash(px + frame) < flick) ? vec3(0.6) : vec3(1.0);
 		}
@@ -76,7 +73,7 @@ void fragment() {
 				if (abs(float(dx)) > r || abs(float(dy)) > r) {
 					continue;
 				}
-				sum += texture(TEXTURE, (px + vec2(float(dx), float(dy)) + 0.5) * tps);
+				sum += texture(tex, (px + vec2(float(dx), float(dy)) + 0.5) * tps);
 				n += 1.0;
 			}
 		}
@@ -85,8 +82,27 @@ void fragment() {
 		c = mix(c, soft, clamp(blur * 1.2, 0.0, 1.0));
 		c.rgb *= 1.0 - 0.45 * blur;
 		// the outline dithers away into the dark
-		c.a = c.a > bayer(px + vec2(frame, 0.0)) * (0.2 + blur * 0.6) ? c.a : 0.0;
-		c.a = c.a > 0.0 ? 1.0 : 0.0;
+		c.a = c.a > bayer(px + vec2(frame, 0.0)) * (0.2 + blur * 0.6) ? 1.0 : 0.0;
 	}
-	COLOR = c * COLOR;
+	return c;
+}
+
+void fragment() {
+	vec2 tps = TEXTURE_PIXEL_SIZE;
+	vec2 size = 1.0 / tps;
+	float frame = floor(TIME * fps);
+	vec2 f = UV * size;
+	// four looks inside the screen pixel, so he keeps even pixels at any size (he shrinks at the end)
+	vec2 q = fwidth(f) * 0.25;
+	vec2 p0 = floor(f + vec2(-q.x, -q.y));
+	vec2 p1 = floor(f + vec2(q.x, -q.y));
+	vec2 p2 = floor(f + vec2(-q.x, q.y));
+	vec2 p3 = floor(f + vec2(q.x, q.y));
+	vec4 c0 = texel(TEXTURE, p0, tps, size, frame);
+	vec4 c1 = p1 == p0 ? c0 : texel(TEXTURE, p1, tps, size, frame);
+	vec4 c2 = p2 == p0 ? c0 : texel(TEXTURE, p2, tps, size, frame);
+	vec4 c3 = p3 == p0 ? c0 : (p3 == p1 ? c1 : (p3 == p2 ? c2 : texel(TEXTURE, p3, tps, size, frame)));
+	float alpha = (c0.a + c1.a + c2.a + c3.a) * 0.25;
+	vec3 rgb = (c0.rgb * c0.a + c1.rgb * c1.a + c2.rgb * c2.a + c3.rgb * c3.a) / max(alpha * 4.0, 0.0001);
+	COLOR = vec4(rgb, alpha) * COLOR;
 }

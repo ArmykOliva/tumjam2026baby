@@ -22,6 +22,11 @@ signal comment_due(comment: String, index: int)
 
 ## The cold captions under the footage. Off: only comment_due (the other speaks instead).
 var captions: bool = true
+## A click (or Space) skips to the next moment. Off in the ending: it plays as it is.
+var skippable: bool = true
+## The rewind before the first moment (the run backwards over the dead). Off in the ending: the
+## replay starts on the first moment.
+var rewind: bool = true
 
 ## Playback speed: a bit slower than the game.
 const SPEED := 0.85
@@ -99,7 +104,7 @@ func start(_recorder: RunRecorder = null) -> void:
 	_switch_to_real_world()
 	_build_world()
 	_build_overlay()
-	if not _start_rewind():
+	if not rewind or not _start_rewind():
 		_next_moment()
 
 
@@ -202,7 +207,7 @@ func _build_overlay() -> void:
 	_title.position = Vector2(8.0, 9.0)
 	_clock = _label(1, TAG_COLOR)
 	_hint = _label(1, Color(0.6, 0.6, 0.62))
-	_hint.text = "CLICK OR SPACE TO SKIP"
+	_hint.text = "CLICK OR SPACE TO SKIP" if skippable else ""
 	_hint.position = Vector2(view.x - _hint.size.x - 8.0, view.y - BAR + 9.0)
 	_caption = _label(2, TEXT_COLOR)
 
@@ -549,7 +554,7 @@ func _draw() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _done:
+	if _done or not skippable:
 		return
 	if event.is_action_pressed("Shoot") or event.is_action_pressed("Dash"):
 		get_viewport().set_input_as_handled()

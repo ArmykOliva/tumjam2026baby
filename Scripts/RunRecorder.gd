@@ -369,7 +369,7 @@ static func best_moments() -> Array:
 		chosen.append({"life": last, "start": maxf(0.0, last.escape_time - ESCAPE_LEAD_IN),
 			"end": last.time + 0.4, "score": 0.0, "key": {}, "first": last.escape_time,
 			"last": last.escape_time, "caption": "He walked out with her.",
-			"comment": "And then you walked out with her.\nStraight to me.", "worst": false,
+			"comment": "And then you walked out.\nStraight to me.", "worst": false,
 			"escape": true})
 	# Clips that overlap are cut where one ends and the next begins (halfway between their
 	# events): they play straight on, one after the other (`follows`: no cut to black).
@@ -452,7 +452,7 @@ static func caption_of(key: Dictionary, kills: int, group: Array) -> String:
 
 
 ## What the other (his alter ego, ui/ending/confrontation.gd) says over the same moment in the
-## ending's replay: the caption's facts, to his face.
+## ending's replay: the caption's facts, thrown in his face.
 static func comment_of(key: Dictionary, kills: int, group: Array) -> String:
 	var throws := 0
 	for event in group:
@@ -463,31 +463,31 @@ static func comment_of(key: Dictionary, kills: int, group: Array) -> String:
 			if key.kind == "patient":
 				match key.get("state", -1):
 					Patient.State.HIDING:
-						return "You killed a mother.\nShe was hiding."
+						return "A mother. She was hiding from you.\nBrave man."
 					Patient.State.PANIC:
-						return "She was running away from you.\nYou shot her anyway."
-				return "That one was a mother.\nShe never saw you coming."
+						return "She was running away.\nYou shot her in the back."
+				return "A mother.\nShe never even saw you. Coward."
 			if kills > 1:
 				if key.get("by_pot", false):
 					return "%d people. You threw the baby\nat them to do it." % kills
-				return "%d people in seconds.\nYou got good at it." % kills
+				return "%d people in seconds.\nProud of yourself?" % kills
 			if key.get("by_pot", false):
 				return "You threw your daughter at him.\nLike a grenade."
 			if String(key.get("victim", "")).begins_with("doctor"):
-				return "A doctor.\nHe had nothing in his hands."
-			return "%s\nJust doing his job." % who
+				return "A doctor. Empty hands.\nDidn't stop you."
+			return "%s\nJust doing his job. Unlike you." % who
 		"punch":
 			if key.kind == "patient":
 				return "She was already dead.\nYou kept hitting her."
 			return "He was already dead.\nYou kept hitting him."
 		"throw":
-			return "You threw the baby." if throws < 2 else "You threw the baby.\nAgain."
+			return "You threw the baby." if throws < 2 else "Again.\nYou threw her again."
 		"block":
-			return "You held her up as a shield.\nYour own child."
+			return "You used your own child\nas a shield."
 		"wall":
 			return "Her head hit the wall.\nYou didn't even look."
 		"splash":
-			return "You threw her at them.\nAnd it worked, didn't it?"
+			return "You threw her at them.\nLike a grenade."
 	return ""
 
 
