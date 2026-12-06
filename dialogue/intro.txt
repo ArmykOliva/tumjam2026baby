@@ -1,13 +1,5 @@
-<person R><name THE OTHER>You remember your task?<next>
-<person L><name YOU>I can do it this time.<next>
-<person R><name THE OTHER>You broke your last honeypot.<event honey>
-Make sure this one gets to me in one piece.<next>
-<person L><name YOU>I don't want anyone to get hurt.<next>
-<person R><name THE OTHER>No one has to get hurt.
-You only want it back.<next>
-<person L><name YOU>You sure this is the only way?<next>
-<person R><name THE OTHER><event flicker>You already know how.<next>
-<person L><name YOU>The pill...<next>
-<person R><name THE OTHER>Yes. The pill...<event sweet><next>
-<person L><name YOU>I can't live without it.<next>
-<person R><name THE OTHER>We can't live without it.<end>
+<define_L res://ui/ending/closeup_player.png><define_R res://ui/ending/closeup_other_0.png>
+<person R><name THE OTHER>This is our only chance.<next>
+<person L><name YOU>I get it...<next>
+<person R><name THE OTHER>Nothing will happen to the honeypot.<event honey><next>
+<person R><name THE OTHER><event flicker>You must not fail.<end>

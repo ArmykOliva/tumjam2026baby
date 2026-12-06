@@ -1,24 +1,34 @@
 extends Node2D
-## The start of the game (narrative.md, Scene 1). A dark room: one bare bulb, him on a chair under
-## it, the other on a stool in the shadows.
-##   1. Close on the pill in his hand. The voices: "honey..."
-##   2. The room. The conversation (dialogue/intro.txt, FiahRose's dialogue system).
+## The start of the game (narrative.md, Scene 1). Night, the street outside the hospital
+## (levels/intro_street.tscn): him under a street lamp, the other a figure in the dark past its
+## light.
+##   1. Close on the pill in his hand (ui/intro/hand.png, pill.png). The voices: "honeypot..."
+##   2. The street, from above. The conversation (dialogue/intro.txt, FiahRose's dialogue
+##      system): his close-up in the light, the other's barely there in the dark.
 ##   3. The pill again: he swallows it. The screen warps, the colour drains into the delusion
 ##      look, the other is gone, it all goes white, and the hospital (levels/hospital.tscn) fades
 ##      in from white.
 ## Esc skips straight to the hospital.
 
-## What is happening now (tests wait on it): "pill", "room", "dialogue", "swallow", "warp", "done".
+## What is happening now (tests wait on it): "pill", "street", "dialogue", "swallow", "warp", "done".
 signal step_changed(step: String)
 
 const HOSPITAL := "res://levels/hospital.tscn"
 const DIALOGUE := preload("res://dialogue/dialogue.tscn")
 const DIALOGUE_FILE := "res://dialogue/intro.txt"
-const LAMP := Vector2(196, 48)
+const ALTER_EGO := preload("res://ui/ending/alter_ego.gdshader")
+const PLAYER_LOOK := preload("res://ui/ending/player_closeup.gdshader")
+const BUZZ := preload("res://audio/sfx/light_hum_loop.ogg")
+## The other's close-up: only just there in the dark.
+const OTHER_LIGHT := 0.2
+## The other on the street, in the dark (brighter only a touch when he speaks).
+const OTHER_DARK := Color(0.32, 0.32, 0.38)
 
 @onready var stage: Node2D = $Stage
 @onready var him: Sprite2D = $Stage/Him
 @onready var other: Sprite2D = $Stage/Other
+@onready var lamp: PointLight2D = $Stage/LampLight
+@onready var camera: Camera2D = $Stage/Camera
 @onready var close_up: CanvasLayer = $CloseUp
 @onready var hand: TextureRect = $CloseUp/Hand
 @onready var pill: TextureRect = $CloseUp/Pill
@@ -31,6 +41,8 @@ var skipping: bool = false
 var _dialogue: Node
 var _hand_home: Vector2
 var _pill_home: Vector2
+var _lamp_energy: float = 1.0
+var _buzz: AudioStreamPlayer
 
 
 func _ready() -> void:
@@ -42,6 +54,8 @@ func _ready() -> void:
 	warp_rect.visible = false
 	_hand_home = hand.position
 	_pill_home = pill.position
+	_lamp_energy = lamp.energy
+	other.modulate = OTHER_DARK
 	_add_dust()
 	_run()
 
@@ -64,24 +78,38 @@ func _run() -> void:
 	await _wait(1.2)
 	if skipping: return
 
-	# 2. the room
+	# 2. the street
 	await _fade_to(1.0, 0.5)
 	close_up.visible = false
-	_set_step("room")
+	_set_step("street")
+	_buzz = AudioStreamPlayer.new()
+	_buzz.stream = BUZZ
+	_buzz.bus = "SFX"
+	_buzz.volume_db = -20.0
+	add_child(_buzz)
+	_buzz.play()
+	_buzz.finished.connect(_buzz.play)  # round and round
 	await _wait(0.4)
 	await _fade_to(0.0, 1.4)
 	await _wait(0.6)
 	if skipping: return
 
-	# the conversation
+	# the conversation: the view closes in on them slowly while they talk
 	_set_step("dialogue")
+	create_tween().tween_property(camera, "zoom", camera.zoom * 1.15, 14.0) \
+		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_dialogue = DIALOGUE.instantiate()
 	_dialogue.dialogue_file = DIALOGUE_FILE
 	_dialogue.next_scene = ""
 	_dialogue.layer = 2
+	_dialogue.set("person_x_ratio", -0.11)
 	_dialogue.event.connect(_on_dialogue_event)
 	_dialogue.focus_changed.connect(_on_focus)
 	add_child(_dialogue)
+	# his face in the light, the other's only just there in the dark
+	(_dialogue.get("left_person") as CanvasItem).material = _look(PLAYER_LOOK)
+	(_dialogue.get("right_person") as CanvasItem).material = _look(ALTER_EGO)
+	_dialogue.call("set_person_look", "R", 1.0, OTHER_LIGHT, 0.0)
 	await _dialogue.dialogue_finished
 	if skipping: return
 	var root := _dialogue.get_node("Root") as Control
@@ -134,6 +162,8 @@ func _run() -> void:
 	tw.tween_method(func(v: float) -> void: mat.set_shader_parameter("drain", v), 0.0, 1.0, 2.6) \
 		.set_delay(0.5)
 	tw.tween_property(other, "modulate:a", 0.0, 2.2).set_delay(0.8)
+	if _buzz:
+		tw.tween_property(_buzz, "volume_db", -60.0, 3.0)
 	_flicker(8)
 	for i in 7:
 		_whisper(["honeypot", "honeypot...", "sweet honeypot", "get the honeypot", "honeypot honeypot"][i % 5],
@@ -207,14 +237,21 @@ func _gulp() -> void:
 	await tween.finished
 
 
-## The bulb flickers.
+## The street lamp flickers.
 func _flicker(times: int) -> void:
 	for i in times:
-		stage.modulate = Color(0.45, 0.42, 0.4) if i % 2 == 0 else Color.WHITE
+		lamp.energy = _lamp_energy * (0.2 if i % 2 == 0 else 1.0)
 		await _wait(randf_range(0.04, 0.12) if i % 2 == 0 else randf_range(0.08, 0.5))
 		if not is_inside_tree():
 			return
-	stage.modulate = Color.WHITE
+	lamp.energy = _lamp_energy
+
+
+## A close-up's shader (ui/ending): his eyes' glints, the other's smoke and haze.
+func _look(shader: Shader) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	return mat
 
 
 func _on_dialogue_event(event_name: String) -> void:
@@ -228,28 +265,29 @@ func _on_dialogue_event(event_name: String) -> void:
 			_flicker(4)
 
 
-## Whoever speaks is a little brighter; when the other speaks the light dims a touch.
+## Whoever speaks is a little brighter (the other only a touch: he stays in the dark).
 func _on_focus(side: String) -> void:
 	var tween := create_tween().set_parallel()
 	tween.tween_property(him, "modulate", Color.WHITE if side == "L" else Color(0.78, 0.76, 0.76), 0.3)
-	tween.tween_property(other, "modulate", Color.WHITE if side == "R" else Color(0.7, 0.7, 0.72), 0.3)
+	tween.tween_property(other, "modulate", OTHER_DARK.lightened(0.12) if side == "R" else OTHER_DARK, 0.3)
 
 
-## Dust drifting down through the cone of light.
+## Dust (and the odd moth) drifting in the street lamp's light.
 func _add_dust() -> void:
 	var dust := CPUParticles2D.new()
 	dust.name = "Dust"
-	dust.position = LAMP + Vector2(0, 70)
-	dust.amount = 40
+	dust.position = lamp.position
+	dust.z_index = 5
+	dust.amount = 30
 	dust.lifetime = 7.0
 	dust.preprocess = 7.0
 	dust.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-	dust.emission_rect_extents = Vector2(60, 70)
-	dust.direction = Vector2(0.2, 1)
-	dust.spread = 40.0
-	dust.gravity = Vector2(0, 2)
-	dust.initial_velocity_min = 2.0
-	dust.initial_velocity_max = 6.0
+	dust.emission_rect_extents = Vector2(44, 34)
+	dust.direction = Vector2(0.3, 1)
+	dust.spread = 180.0
+	dust.gravity = Vector2(0, 0.6)
+	dust.initial_velocity_min = 1.0
+	dust.initial_velocity_max = 3.0
 	var ramp := Gradient.new()
 	ramp.set_color(0, Color(1.0, 0.86, 0.6, 0.0))
 	ramp.add_point(0.3, Color(1.0, 0.86, 0.6, 0.35))
