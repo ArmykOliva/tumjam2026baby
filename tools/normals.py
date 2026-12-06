@@ -40,6 +40,8 @@ SHEETS = {
     "aseprite/animals/pig_police_legs_45.png": (64, 64, 2, 0.4, 0.05, False),
     "aseprite/animals/bear_shield.png": CHAR,
     "aseprite/animals/owl_sniper.png": CHAR,
+    "aseprite/animals/owlDead.png": (64, 64, 3, 0.35, 0.04, False),
+    "aseprite/humans/sniper_dead.png": (64, 64, 3, 0.35, 0.04, False),
     "aseprite/animals/penguin_doctor.png": CHAR,
     "aseprite/animals/cat_patient_orange.png": CHAR,
     "aseprite/animals/cat_patient_grey.png": CHAR,

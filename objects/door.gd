@@ -45,9 +45,17 @@ const SOUND_GAP := 0.22
 var _sound_left: float = 0.0
 var _still: bool = true
 
+## A faint green on every doorway, so the way on reads at a glance (the exit's sign is brighter).
+const GLOW_COLOR := Color(0.3, 1.0, 0.5)
+const GLOW_ENERGY := 0.5
+## How far (px) the green spills around the doorway.
+const GLOW_REACH := 26.0
+static var _glow_texture: GradientTexture2D
+
 
 func _ready() -> void:
 	health = max_health
+	_add_glow()
 
 	obstacle.avoidance_enabled = false
 	obstacle.affect_navigation_mesh = false
@@ -292,3 +300,28 @@ func spawn_debris() -> void:
 			)
 
 			debris.z_index = 0
+
+
+## The green: a soft light in the middle of the doorway, on the frame (not the leaf), so it stays
+## put while the door swings and after it's smashed.
+func _add_glow() -> void:
+	if _glow_texture == null:
+		var gradient := Gradient.new()
+		gradient.offsets = PackedFloat32Array([0.0, 0.35, 1.0])
+		gradient.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0.5), Color(1, 1, 1, 0)])
+		_glow_texture = GradientTexture2D.new()
+		_glow_texture.gradient = gradient
+		_glow_texture.width = 64
+		_glow_texture.height = 64
+		_glow_texture.fill = GradientTexture2D.FILL_RADIAL
+		_glow_texture.fill_from = Vector2(0.5, 0.5)
+		_glow_texture.fill_to = Vector2(1.0, 0.5)
+	var light := PointLight2D.new()
+	light.name = "DoorGlow"
+	light.texture = _glow_texture
+	light.texture_scale = GLOW_REACH * 2.0 / 64.0
+	light.color = GLOW_COLOR
+	light.energy = GLOW_ENERGY
+	light.height = 12.0
+	light.position = Vector2(13, 0)  # the middle of the doorway (the leaf is 26 px from its hinge)
+	add_child(light)

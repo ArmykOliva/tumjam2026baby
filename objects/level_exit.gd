@@ -5,6 +5,8 @@ extends Area2D
 ## carrying the honeypot). Then walking in ends the level: he stops in the doorway, everything
 ## freezes, and the illusion breaks (ui/ending/ending_reveal.gd): the pot was a baby.
 ## Walking up to it without the pot, the voice tells him to go back for it (Story.exit_without_pot).
+## It glows green like an exit sign (a small EXIT plate over the door and a soft green light),
+## brighter once he has the pot and it opens.
 
 signal player_exited(player: PlayerController)
 
@@ -12,18 +14,103 @@ signal player_exited(player: PlayerController)
 var _barrier_shape: CollisionShape2D
 ## How close (px) to the shut doorway the voice tells him to go back for the pot.
 const NAG_REACH := 22.0
+const EXIT_GREEN := Color(0.3, 1.0, 0.5)
+## How far (px) the green light reaches, and how bright it is shut / open.
+const GLOW_REACH := 44.0
+const GLOW_SHUT := 0.55
+const GLOW_OPEN := 1.1
+
+var _glow: PointLight2D
+var _sign: Node2D
+var _open: bool = false
+var _clock: float = 0.0
+var _flicker: float = 0.0
 
 
 func _ready() -> void:
 	body_entered.connect(_on_body_entered)
 	_make_barrier()
+	_make_sign()
+
+
+func _process(delta: float) -> void:
+	_clock += delta
+	# a fluorescent hum: a slow breath, now and then a quick flicker
+	if _flicker <= 0.0 and randf() < delta * 0.25:
+		_flicker = 0.12
+	_flicker = maxf(0.0, _flicker - delta)
+	var breath := 0.88 + 0.12 * sin(_clock * 2.2)
+	var dip := 0.45 if _flicker > 0.0 and fmod(_clock, 0.06) < 0.03 else 1.0
+	if _glow:
+		var target := GLOW_OPEN if _open else GLOW_SHUT
+		_glow.energy = target * breath * dip
+	if _sign:
+		_sign.modulate = Color(1, 1, 1, 0.75 + 0.25 * dip) * (1.25 if _open else 1.0)
 
 
 func _physics_process(_delta: float) -> void:
 	var player := get_tree().get_first_node_in_group("player") as PlayerController
 	var open := player != null and player.carried_pot != null
+	_open = open
 	if _barrier_shape and _barrier_shape.disabled != open:
 		_barrier_shape.set_deferred("disabled", open)
+
+
+## The green: a soft light on the floor around the door, and an unlit EXIT plate over it.
+func _make_sign() -> void:
+	var gradient := Gradient.new()
+	gradient.offsets = PackedFloat32Array([0.0, 0.3, 1.0])
+	gradient.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0.55), Color(1, 1, 1, 0)])
+	var texture := GradientTexture2D.new()
+	texture.gradient = gradient
+	texture.width = 64
+	texture.height = 64
+	texture.fill = GradientTexture2D.FILL_RADIAL
+	texture.fill_from = Vector2(0.5, 0.5)
+	texture.fill_to = Vector2(1.0, 0.5)
+	_glow = PointLight2D.new()
+	_glow.name = "ExitGlow"
+	_glow.texture = texture
+	_glow.texture_scale = GLOW_REACH * 2.0 / 64.0
+	_glow.color = EXIT_GREEN
+	_glow.energy = GLOW_SHUT
+	_glow.height = 16.0
+	add_child(_glow)
+
+	_sign = Node2D.new()
+	_sign.name = "ExitSign"
+	_sign.z_index = 3
+	var unlit := CanvasItemMaterial.new()
+	unlit.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	_sign.material = unlit
+	add_child(_sign)
+	var label := PixelLabel.new()
+	label.pixel_scale = 1
+	label.text = "EXIT"
+	label.color = Color(0.75, 1.0, 0.8)
+	label.use_parent_material = true
+	var pad := Vector2(2, 2)
+	var plate := ColorRect.new()
+	plate.color = Color(0.05, 0.42, 0.18)
+	plate.size = label.custom_minimum_size + pad * 2.0
+	plate.use_parent_material = true
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var rim := ColorRect.new()
+	rim.color = Color(0.02, 0.16, 0.07)
+	rim.size = plate.size + Vector2(2, 2)
+	rim.position = -Vector2(1, 1)
+	rim.use_parent_material = true
+	rim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_sign.add_child(rim)
+	_sign.add_child(plate)
+	plate.add_child(label)
+	label.position = pad
+	# centred over the door, just above it
+	var half_door := 6.0
+	var area_shape := get_node_or_null("CollisionShape2D") as CollisionShape2D
+	if area_shape and area_shape.shape is RectangleShape2D:
+		half_door = (area_shape.shape as RectangleShape2D).size.y / 2.0
+	_sign.position = Vector2(-plate.size.x / 2.0, -half_door - plate.size.y - 3.0).round()
 
 
 func _make_barrier() -> void:

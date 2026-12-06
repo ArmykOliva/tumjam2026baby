@@ -377,14 +377,14 @@ func _on_dialogue_event(event_name: String) -> void:
 
 const PROMPTS := {
 	"shoot": ["lmb", "LMB", "SHOOT"],
-	"throw": ["lmb", "HOLD RMB + LMB", "THROW THE HONEYPOT. IT KILLS"],
+	"throw": ["lmb", "HOLD RMB + LMB", "THROW THE HONEYPOT"],
 	"hold": ["rmb_hold", "HOLD RMB", "BLOCK BULLETS WITH IT"],
 	"block": ["rmb_hold", "HOLD RMB", "BLOCK THEIR BULLETS WITH THE HONEYPOT"],
 	"move": ["key", "WASD", "MOVE"],
 	"dash": ["key", "SPACE", "DASH"],
-	"strike": ["key", "E", "STRIKE. BODIES TOO"],
+	"strike": ["key", "E", "STRIKE"],
 	"reload": ["key", "R", "RELOAD"],
-	"switch": ["wheel", "WHEEL", "SWITCH GUNS (OR 1 2 3)"],
+	"switch": ["wheel", "WHEEL", "SWITCH GUNS"],
 }
 
 
@@ -675,9 +675,9 @@ func _on_game_over() -> void:
 	if _tutorial and is_instance_valid(_tutorial):
 		_tutorial.hide_all()
 	if GameManager.game_over_reason in ["shot", "captured"]:
+		# the voices go quiet; its "again." is on the death screen (ui/death_screen.gd)
 		if _voices and is_instance_valid(_voices):
 			_voices.hush(0.3)
-		whisper("again.", "center", true, 0.6)
 
 
 func _on_escaped(_ending: String) -> void:
@@ -762,12 +762,11 @@ func _someone_near(at: Vector2, reach: float) -> bool:
 
 # --- The first pickup ------------------------------------------------------------------------
 
-const HEART := preload("res://ui/fx/heart.png")
 const PICKUP_TEXT := "sweet honey pot"
 const PICKUP_ZOOM := 1.6
 
-## He has it: the camera leans in, "sweet honey pot" rises over him and three yellow hearts float
-## out of him. On a layer that follows the camera, so the dark start doesn't swallow them.
+## He has it: the camera leans in and "sweet honey pot" rises over him. On a layer that follows
+## the camera, so the dark start doesn't swallow it.
 func _pickup_moment() -> void:
 	if _player == null or not is_instance_valid(_player):
 		return
@@ -807,19 +806,3 @@ func _pickup_moment() -> void:
 	tw.tween_property(words, "position", words.position + Vector2(0, -8), 1.3).set_trans(Tween.TRANS_SINE)
 	tw.tween_property(words, "modulate:a", 0.0, 0.5)
 	tw.tween_callback(layer.queue_free)
-
-	# three yellow hearts, one after another, swaying up
-	for i in 3:
-		var heart := Sprite2D.new()
-		heart.texture = HEART
-		layer.add_child(heart)
-		var start := at + Vector2((i - 1) * 9.0, -6.0)
-		heart.position = start
-		heart.scale = Vector2.ZERO
-		var sway := (i - 1) * 6.0 + randf_range(-2.0, 2.0)
-		var ht := heart.create_tween()
-		ht.tween_interval(0.15 + i * 0.16)
-		ht.tween_property(heart, "scale", Vector2(1.3, 1.3), 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		ht.tween_property(heart, "scale", Vector2.ONE, 0.08)
-		ht.tween_property(heart, "position", start + Vector2(sway, -16.0), 1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-		ht.parallel().tween_property(heart, "modulate:a", 0.0, 0.5).set_delay(0.6)
