@@ -10,14 +10,21 @@ signal value_changed(value: float)
 const EDGE_PATH := "res://ui/vol_bar_edge.png"
 const TILE_PATH := "res://ui/vol_bar_tile.png"
 const KNOB_PATH := "res://ui/vol_slider.png"
+const HOVER_SOUND := "res://menu_sound/btn_hover.wav"
 const TILE_WIDTH := 90.0
+const STEP := 0.05  # sliders snap to 5% jumps
 
 @export var value := 1.0:
 	set(v):
-		value = clampf(v, 0.0, 1.0)
+		var nv := clampf(round(v / STEP) * STEP, 0.0, 1.0)
+		if is_equal_approx(nv, value):
+			return
+		value = nv
 		_update_knob()
 		value_changed.emit(value)
+		_play_hover()
 
+var _sound: AudioStreamPlayer
 var _knob: TextureRect
 var _edge_size := Vector2(6, 10)
 var _knob_size := Vector2(16, 32)
@@ -70,7 +77,15 @@ func _ready() -> void:
 	_knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_knob.size = _knob_size
 	add_child(_knob)
+	_sound = AudioStreamPlayer.new()
+	_sound.bus = "SFX" if AudioServer.get_bus_index("SFX") != -1 else "Master"
+	add_child(_sound)
 	_update_knob()
+
+func _play_hover() -> void:
+	if _sound != null and ResourceLoader.exists(HOVER_SOUND):
+		_sound.stream = load(HOVER_SOUND)
+		_sound.play()
 
 func _update_knob() -> void:
 	if _knob == null:
