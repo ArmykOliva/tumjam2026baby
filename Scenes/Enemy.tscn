@@ -28,6 +28,7 @@ position = Vector2(100, 0)
 scale = Vector2(0.4, 0.4)
 is_enemy_weapon = true
 fire_cooldown = 0.5
+bullet_spread = 8.0
 
 [node name="RayCast2D" type="RayCast2D" parent="." unique_id=279925831]
 collision_mask = 259

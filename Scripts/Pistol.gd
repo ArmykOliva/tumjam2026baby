@@ -7,6 +7,7 @@ extends Node2D
 @export var fire_cooldown: float = 0.2
 @export var magazine_size: int = 6
 @export var reload_time: float = 1.5
+@export var bullet_spread: float = 0.0
 
 @export var bullet_scene: PackedScene
 
@@ -69,7 +70,13 @@ func spawn_bullet() -> void:
 	var bullet: Bullet = bullet_scene.instantiate() as Bullet
 
 	bullet.damage = damage
-	bullet.direction = muzzle.global_transform.x.normalized()
+	var direction = muzzle.global_transform.x.normalized()
+
+	var spread = deg_to_rad(bullet_spread)
+
+	bullet.direction = direction.rotated(
+		randf_range(-spread, spread)
+	)
 
 	bullet.collision_layer = 0
 	bullet.collision_mask = 0

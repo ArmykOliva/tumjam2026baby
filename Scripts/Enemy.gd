@@ -25,6 +25,8 @@ enum AttackType {
 
 @export var attack_range: float = 250.0
 
+@export var aim_rotation_speed: float = 240.0
+
 @export var max_health: int = 3
 
 var melee_cooldown_remaining: float = 0.0
@@ -103,7 +105,7 @@ func _physics_process(delta: float) -> void:
 				handle_chase(delta)
 
 			State.ATTACK:
-				handle_attack()
+				handle_attack(delta)
 
 	var intended_velocity = velocity
 
@@ -155,10 +157,8 @@ func handle_chase(delta: float) -> void:
 	navigate_to(player.global_position, move_speed, delta)
 
 
-func handle_attack() -> void:
+func handle_attack(delta: float) -> void:
 	velocity = Vector2.ZERO
-
-	look_at(player.global_position)
 
 	var distance = global_position.distance_to(
 		player.global_position
@@ -170,10 +170,13 @@ func handle_attack() -> void:
 
 	match attack_type:
 		AttackType.RANGED:
+			handle_aim(delta)
+
 			if is_instance_valid(pistol):
 				pistol.shoot()
 
 		AttackType.MELEE:
+			look_at(player.global_position)
 			melee_attack()
 
 
@@ -304,3 +307,14 @@ func handle_patrol(delta: float) -> void:
 		return
 
 	navigate_to(target, patrol_speed, delta)
+	
+func handle_aim(delta: float) -> void:
+	var target_angle = global_position.direction_to(
+		player.global_position
+	).angle()
+
+	global_rotation = rotate_toward(
+		global_rotation,
+		target_angle,
+		deg_to_rad(aim_rotation_speed) * delta
+	)

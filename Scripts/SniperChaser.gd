@@ -34,7 +34,7 @@ func handle_chase(delta: float) -> void:
 	_snipe(delta)
 
 
-func handle_attack() -> void:
+func handle_attack(delta: float) -> void:
 	_snipe(get_physics_process_delta_time())
 
 

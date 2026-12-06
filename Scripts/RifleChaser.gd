@@ -7,8 +7,7 @@ extends Chaser
 @export var min_range: float = 90.0
 
 
-func handle_attack() -> void:
-	var delta := get_physics_process_delta_time()
+func handle_attack(delta: float) -> void:
 	var distance := distance_to_player()
 	if distance > attack_range or not sees_player:
 		current_state = State.CHASE
