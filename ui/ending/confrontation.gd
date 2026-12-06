@@ -857,13 +857,21 @@ func _the_shot() -> void:
 	await outro(blood)
 
 
-## The title and the menu (the secret ending comes straight here).
+## The ending's card, then the title and the menu (the secret ending comes straight here).
 func outro(blood: Splatter = null) -> void:
 	visible = true
 	if _black.color.a < 1.0:
 		var dark := create_tween()
 		dark.tween_property(_black, "color", Color.BLACK, 0.6)
 		await dark.finished
+	# the ending's card on the black (BAD ENDING, NEUTRAL ENDING, GOOD ENDING?): the blood first goes
+	if blood:
+		var fade := create_tween()
+		fade.tween_property(blood, "modulate:a", 0.0, 1.6)
+		await fade.finished
+		blood.visible = false
+		blood = null
+	await _show_ending_card()
 	# The title is the menu's own: drawn at the menu's size (it draws at 1280x720, the game at
 	# 640x360), in the same place, moving the same way, so when the menu takes over it simply is
 	# the menu. The screen is all black here: nothing else shows the switch.
@@ -896,6 +904,47 @@ func outro(blood: Splatter = null) -> void:
 		checkpoint.call("clear")
 	get_tree().paused = false
 	get_tree().change_scene_to_file(MENU)
+
+
+# --- the ending card (FiahRose's) ----------------------------------------------------------------
+
+## Which card for which ending: "good" is the one where the police close in.
+const ENDING_CARDS := {
+	"bad": preload("res://ui/ending_bad.png"),
+	"good": preload("res://ui/ending_neutral.png"),
+	"secret": preload("res://ui/ending_good.png"),
+}
+const CARD_FADE := 1.5
+const CARD_HOLD := 3.0
+## The cards are drawn at 1024 x 128: half that on the 640 x 360 screen.
+const CARD_SCALE := 0.5
+
+## The ending's card fades in on the black, stays, and fades out.
+func _show_ending_card() -> void:
+	# the game knows the ending (escape()); a confrontation that met him knows it too
+	var game := get_node_or_null("/root/GameManager")
+	var key: String = String(game.get("ending")) if game else ""
+	if key == "" and met:
+		key = ending
+	if not ENDING_CARDS.has(key):
+		return
+	var texture: Texture2D = ENDING_CARDS[key]
+	var card := TextureRect.new()
+	card.texture = texture
+	card.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.size = texture.get_size()
+	card.scale = Vector2.ONE * CARD_SCALE
+	var view := get_viewport().get_visible_rect().size
+	card.position = ((view - texture.get_size() * CARD_SCALE) / 2.0).round()
+	card.modulate.a = 0.0
+	add_child(card)
+	var t := create_tween()
+	t.tween_property(card, "modulate:a", 1.0, CARD_FADE)
+	t.tween_interval(CARD_HOLD)
+	t.tween_property(card, "modulate:a", 0.0, CARD_FADE)
+	await t.finished
+	card.queue_free()
 
 
 # --- helpers --------------------------------------------------------------------------------------
