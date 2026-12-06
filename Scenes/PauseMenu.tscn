@@ -1,7 +1,6 @@
 [gd_scene format=3 uid="uid://bam3bv0l1o3e7"]
 
 [ext_resource type="Script" uid="uid://bymrsw2uijhda" path="res://Scripts/PauseMenu.gd" id="1_pause"]
-[ext_resource type="Texture2D" uid="uid://cefbefcajh46p" path="res://ui/pause.png" id="1_lj4oq"]
 
 [node name="PauseMenu" type="CanvasLayer" unique_id=1777606352]
 process_mode = 3
@@ -24,47 +23,3 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 color = Color(0, 0, 0, 0.5019608)
-
-[node name="CenterContainer" type="CenterContainer" parent="Control" unique_id=1367729408]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-
-[node name="VBoxContainer" type="VBoxContainer" parent="Control/CenterContainer" unique_id=1840198129]
-layout_mode = 2
-theme_override_constants/separation = 12
-
-[node name="TextureRect" type="TextureRect" parent="Control/CenterContainer/VBoxContainer" unique_id=208281269]
-custom_minimum_size = Vector2(250, 60)
-layout_mode = 2
-size_flags_horizontal = 4
-texture = ExtResource("1_lj4oq")
-expand_mode = 1
-stretch_mode = 5
-
-[node name="ResumeButton" type="Button" parent="Control/CenterContainer/VBoxContainer" unique_id=304881625]
-custom_minimum_size = Vector2(180, 30)
-layout_mode = 2
-size_flags_horizontal = 4
-text = "RESUME"
-
-[node name="RestartButton" type="Button" parent="Control/CenterContainer/VBoxContainer" unique_id=110567988]
-custom_minimum_size = Vector2(180, 30)
-layout_mode = 2
-size_flags_horizontal = 4
-text = "RESTART LEVEL"
-
-[node name="MainMenuButton" type="Button" parent="Control/CenterContainer/VBoxContainer" unique_id=994401282]
-custom_minimum_size = Vector2(180, 30)
-layout_mode = 2
-size_flags_horizontal = 4
-text = "MAIN MENU"
-
-[node name="QuitButton" type="Button" parent="Control/CenterContainer/VBoxContainer" unique_id=2111371578]
-custom_minimum_size = Vector2(180, 30)
-layout_mode = 2
-size_flags_horizontal = 4
-text = "QUIT GAME"

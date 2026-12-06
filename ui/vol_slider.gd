@@ -6,6 +6,8 @@ extends Control
 ## The vol_slider knob slides along the bar; `value` is 0..1.
 
 signal value_changed(value: float)
+## The mouse let go of it (the value is final: save it then).
+signal released
 
 const EDGE_PATH := "res://ui/vol_bar_edge.png"
 const TILE_PATH := "res://ui/vol_bar_tile.png"
@@ -82,9 +84,12 @@ func _update_knob() -> void:
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		var was_dragging := _dragging
 		_dragging = event.pressed
 		if event.pressed:
 			_set_from_mouse()
+		elif was_dragging:
+			released.emit()
 	elif event is InputEventMouseMotion and _dragging:
 		_set_from_mouse()
 

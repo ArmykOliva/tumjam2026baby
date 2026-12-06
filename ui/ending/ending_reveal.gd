@@ -461,13 +461,13 @@ func _build_sounds() -> void:
 	_ring = AudioStreamPlayer.new()
 	_ring.name = "Ring"
 	_ring.stream = RING
-	_ring.bus = "Master"
+	_ring.bus = "SFX"
 	_ring.volume_db = -3.0
 	add_child(_ring)
 	_heart = AudioStreamPlayer.new()
 	_heart.name = "Heartbeat"
 	_heart.stream = HEARTBEAT
-	_heart.bus = "Master"
+	_heart.bus = "SFX"
 	add_child(_heart)
 
 

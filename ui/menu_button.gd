@@ -34,6 +34,12 @@ const DIAMOND_SPACING := 10.0
 				modulate = normal_color
 
 @export var text_color := Color.WHITE  # white reads well on the black inner fill
+## The built size and the label's pixel size: the main menu's (1280 x 720) by default; the pause
+## menu, drawn on the 640 x 360 game screen, makes them smaller.
+@export var button_size := FINAL_SIZE
+@export var label_scale := 3
+## Between one corner diamond popping in and the next.
+@export var diamond_interval := 0.03
 @export var hover_color := Color(1.0, 0.88, 0.45)
 @export var build_step_time := 0.3
 @export var color_fade_time := 0.45
@@ -55,14 +61,15 @@ const HOVER_SOUND := "res://menu_sound/btn_hover.wav"
 const CLICK_SOUND := "res://menu_sound/btn_start.wav"
 
 func _ready() -> void:
-	custom_minimum_size = FINAL_SIZE
-	size = FINAL_SIZE
+	custom_minimum_size = button_size
+	size = button_size
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_build_nodes()
 	_layout(0.0, 0.0)
 	visible = false
 	modulate.a = 0.0
 	_sound_player = AudioStreamPlayer.new()
+	_sound_player.bus = "SFX"  # the SFX slider sets it (Scripts/Settings.gd)
 	add_child(_sound_player)
 	mouse_entered.connect(_on_mouse_entered)
 	mouse_exited.connect(_on_mouse_exited)
@@ -108,6 +115,7 @@ func _build_nodes() -> void:
 			_diamonds.append(diamond)
 
 	_label = PixelLabel.new()
+	_label.pixel_scale = label_scale
 	_label.text = label_text
 	_label.color = text_color
 	add_child(_label)
@@ -116,14 +124,14 @@ func _build_nodes() -> void:
 func _center_label() -> void:
 	if _label == null:
 		return
-	_label.position = (FINAL_SIZE - _label.size) / 2.0
+	_label.position = ((button_size - _label.size) / 2.0).round()
 
 ## v: vertical expansion 0..1, h: horizontal expansion 0..1.
 ## At (0,0) the four corners form a tiny 8x8 block in the center.
 func _layout(v: float, h: float) -> void:
-	var center := FINAL_SIZE / 2.0
-	var half_w := lerpf(CORNER_SIZE.x, FINAL_SIZE.x / 2.0, h)
-	var half_h := lerpf(CORNER_SIZE.y, FINAL_SIZE.y / 2.0, v)
+	var center := button_size / 2.0
+	var half_w := lerpf(CORNER_SIZE.x, button_size.x / 2.0, h)
+	var half_h := lerpf(CORNER_SIZE.y, button_size.y / 2.0, v)
 
 	var corner_pos := [
 		center - Vector2(half_w, half_h),  # TL
@@ -201,7 +209,7 @@ func play_build() -> void:
 		var dt := create_tween()
 		dt.tween_property(diamond, "scale", Vector2.ONE, 0.15) \
 			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		await get_tree().create_timer(0.03).timeout
+		await get_tree().create_timer(diamond_interval).timeout
 	if not _building:
 		return
 
@@ -258,6 +266,19 @@ func _play_sound(path: String) -> void:
 	if ResourceLoader.exists(path):
 		_sound_player.stream = load(path)
 		_sound_player.play()
+
+## Highlighted as if the mouse were on it (keys moving through a menu), or not.
+func set_hovered(on: bool) -> void:
+	if on:
+		_on_mouse_entered()
+	else:
+		_on_mouse_exited()
+
+## Pressed from the keyboard: the same as a click, once it's built.
+func press() -> void:
+	if _built:
+		_play_sound(CLICK_SOUND)
+		pressed.emit()
 
 func _on_mouse_entered() -> void:
 	_hovered = true

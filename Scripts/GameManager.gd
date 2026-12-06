@@ -57,6 +57,7 @@ func _ready() -> void:
 	# Keep listening for Enter even if the game is paused.
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	get_tree().node_added.connect(_on_node_added)
+	Settings.load_all()  # the saved volumes and screen shake (Scripts/Settings.gd)
 
 
 # --- What the pot went through ----------------------------------------------------------------

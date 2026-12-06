@@ -15,10 +15,13 @@ const PANEL_WIDTH := 360.0
 
 signal back_requested
 
+## The credits under the options (the main menu's); the pause menu leaves them out. Set before it
+## enters the tree.
+var with_credits := true
+
 var shake_enabled := true:
 	set(v):
 		shake_enabled = v
-		GameManager.screen_shake = v  # the game's camera shake (BloodSystem.shake)
 		if _checked:
 			_checked.visible = v
 
@@ -33,10 +36,12 @@ func _ready() -> void:
 	_build_rows()
 
 func _build_rows() -> void:
-	var rows := ["BGM", "SFX", "SCREEN SHAKE", "CREDITS"]
-	var credits := _read_credits()
-	var credit_lines := credits.split("\n")
-	var total_h := rows.size() * ROW_HEIGHT + credit_lines.size() * 18.0 + 16.0
+	var rows := ["BGM", "SFX", "SCREEN SHAKE"]
+	var credits := _read_credits() if with_credits else ""
+	var total_h := rows.size() * ROW_HEIGHT
+	if with_credits:
+		rows.append("CREDITS")
+		total_h += ROW_HEIGHT + credits.split("\n").size() * 18.0 + 16.0
 	custom_minimum_size = Vector2(PANEL_WIDTH, total_h)
 	size = custom_minimum_size
 
@@ -50,10 +55,10 @@ func _build_rows() -> void:
 		var control: Control = null
 		match row_name:
 			"BGM":
-				bgm_slider = _make_slider("BGM")
+				bgm_slider = _make_slider("bgm")
 				control = bgm_slider
 			"SFX":
-				sfx_slider = _make_slider("SFX")
+				sfx_slider = _make_slider("sfx")
 				control = sfx_slider
 			"SCREEN SHAKE":
 				_toggle = _make_toggle()
@@ -75,6 +80,8 @@ func _build_rows() -> void:
 			)
 		y += ROW_HEIGHT
 
+	if not with_credits:
+		return
 	# Credits names underneath the Credits label.
 	var credits_label := PixelLabel.new()
 	credits_label.text = credits
@@ -82,19 +89,17 @@ func _build_rows() -> void:
 	add_child(credits_label)  # add first so its size is computed
 	credits_label.position = Vector2((PANEL_WIDTH - credits_label.size.x) / 2.0, y + 8.0)
 
-func _make_slider(bus_name: String) -> VolSlider:
+## A volume slider for "bgm" or "sfx" (Scripts/Settings.gd): it starts where it was saved, changes
+## the sound as it moves and saves when let go (the SFX one plays a shot then, to hear it).
+func _make_slider(key: String) -> VolSlider:
 	var slider := VolSlider.new()
-	slider.value_changed.connect(func(v: float) -> void: _apply_volume(bus_name, v))
-	_apply_volume(bus_name, slider.value)
+	slider.value = Settings.volume(key)
+	slider.value_changed.connect(func(v: float) -> void: Settings.set_volume(key, v))
+	slider.released.connect(func() -> void:
+		Settings.save()
+		if key == "sfx":
+			Sfx.play(Settings.SFX_SAMPLE))
 	return slider
-
-func _apply_volume(bus_name: String, v: float) -> void:
-	var bus := AudioServer.get_bus_index(bus_name)
-	if bus == -1:
-		bus = AudioServer.get_bus_index("Master")
-	if bus == -1:
-		return
-	AudioServer.set_bus_volume_db(bus, linear_to_db(maxf(v, 0.001)))
 
 func _make_toggle() -> Control:
 	var toggle := Control.new()
@@ -117,6 +122,7 @@ func _make_toggle() -> Control:
 	toggle.gui_input.connect(func(event: InputEvent) -> void:
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 			shake_enabled = not shake_enabled
+			Settings.set_screen_shake(shake_enabled)  # the camera shake (BloodSystem.shake), saved
 	)
 	return toggle
 
