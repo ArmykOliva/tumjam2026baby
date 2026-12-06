@@ -32,6 +32,8 @@ enum State {
 const WALL_MASK := 1 | 256
 
 @onready var navigation_agent: NavigationAgent2D = $NavigationAgent2D
+## The velocity it wanted this frame, before avoidance changed it (for pushing doors).
+var _intended_velocity: Vector2 = Vector2.ZERO
 
 @export_group("Navigation")
 @export var path_update_interval: float = 0.2
@@ -135,6 +137,7 @@ func _ready() -> void:
 
 	player = get_tree().get_first_node_in_group("player") as Node2D
 
+	navigation_agent.velocity_computed.connect(_on_velocity_computed)
 	GameManager.combat_started.connect(_on_combat_started)
 
 	if GameManager.is_combat_active:
@@ -198,10 +201,22 @@ func _physics_process(delta: float) -> void:
 		State.RETURN:
 			handle_return(delta)
 
-	var intended_velocity = velocity
+	# walk round the others (Nerdiel's avoidance): the navigation agent works out a velocity that
+	# doesn't run into its neighbours and the move happens in _on_velocity_computed
+	_intended_velocity = velocity
+	if navigation_agent.avoidance_enabled:
+		navigation_agent.velocity = velocity
+	else:
+		move_and_slide()
+		handle_door_collisions(_intended_velocity, delta)
 
+
+func _on_velocity_computed(safe_velocity: Vector2) -> void:
+	if current_state == State.DEAD or not is_physics_processing() or not is_inside_tree():
+		return
+	velocity = safe_velocity
 	move_and_slide()
-	handle_door_collisions(intended_velocity, delta)
+	handle_door_collisions(_intended_velocity, get_physics_process_delta_time())
 
 
 # --- Awareness ---------------------------------------------------------------------------------

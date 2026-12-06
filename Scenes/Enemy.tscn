@@ -9,7 +9,7 @@ radius = 71.00704
 
 [node name="Enemy" type="CharacterBody2D" unique_id=1698670177]
 collision_layer = 8
-collision_mask = 343
+collision_mask = 351
 motion_mode = 1
 script = ExtResource("1_q773n")
 move_speed = 100.0
@@ -38,4 +38,9 @@ collision_mask = 259
 path_desired_distance = 3.0
 target_desired_distance = 3.0
 path_max_distance = 10.0
-radius = 25.0
+avoidance_enabled = true
+radius = 6.0
+neighbor_distance = 40.0
+max_neighbors = 8
+time_horizon_agents = 0.5
+max_speed = 600.0
