@@ -10,6 +10,7 @@ const HEX_PATH := "res://ui/option_hex.png"
 const CHECKED_PATH := "res://ui/option_checked.png"
 const ROW_HEIGHT := 48.0
 const LABEL_WIDTH := 140.0
+const LABEL_GAP := 8.0  # tiny space between a label and its control
 const PANEL_WIDTH := 360.0
 
 signal back_requested
@@ -42,29 +43,39 @@ func _build_rows() -> void:
 		var label := PixelLabel.new()
 		label.text = row_name
 		label.pixel_scale = 2
-		label.position = Vector2(0, y + (ROW_HEIGHT - label.size.y) / 2.0)
 		add_child(label)
 
+		var control: Control = null
 		match row_name:
 			"BGM":
 				bgm_slider = _make_slider("BGM")
-				bgm_slider.position = Vector2(LABEL_WIDTH, y)
-				add_child(bgm_slider)
+				control = bgm_slider
 			"SFX":
 				sfx_slider = _make_slider("SFX")
-				sfx_slider.position = Vector2(LABEL_WIDTH, y)
-				add_child(sfx_slider)
+				control = sfx_slider
 			"SCREEN SHAKE":
 				_toggle = _make_toggle()
-				_toggle.position = Vector2(LABEL_WIDTH, y + (ROW_HEIGHT - 32.0) / 2.0)
-				add_child(_toggle)
+				control = _toggle
+		if control != null:
+			add_child(control)
+
+		# Center the row (label + gap + control) horizontally in the panel.
+		var control_w := control.size.x if control != null else 0.0
+		var row_w := LABEL_WIDTH + LABEL_GAP + control_w
+		var x_off := (PANEL_WIDTH - row_w) / 2.0
+		label.position = Vector2(x_off, y + (ROW_HEIGHT - label.size.y) / 2.0)
+		if control != null:
+			control.position = Vector2(
+				x_off + LABEL_WIDTH + LABEL_GAP,
+				y + (ROW_HEIGHT - control.size.y) / 2.0
+			)
 		y += ROW_HEIGHT
 
 	# Credits names underneath the Credits label.
 	var credits_label := PixelLabel.new()
 	credits_label.text = credits
 	credits_label.pixel_scale = 2
-	credits_label.position = Vector2(0, y + 8.0)
+	credits_label.position = Vector2((PANEL_WIDTH - credits_label.size.x) / 2.0, y + 8.0)
 	add_child(credits_label)
 
 func _make_slider(bus_name: String) -> VolSlider:

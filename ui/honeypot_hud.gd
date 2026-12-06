@@ -19,8 +19,17 @@ const SPLAT_FADE := 0.3
 		hp = clampi(v, 0, max_hp)
 		_update_hp()
 
-var _clip: Control
-var _hp_sprite: TextureRect
+## Draws only the bottom `frac` of the HP sprite (the pot "fill level").
+class HpLayer extends Control:
+	var tex: Texture2D
+	var frac := 1.0
+	func _draw() -> void:
+		if tex == null:
+			return
+		var region := Rect2(0, size.y * (1.0 - frac), size.x, size.y * frac)
+		draw_texture_rect_region(tex, Rect2(Vector2.ZERO, size), region)
+
+var _hp_layer: HpLayer
 
 func _ready() -> void:
 	var pot := _load_tex(POT_PATH)
@@ -36,26 +45,19 @@ func _ready() -> void:
 	base.size = size
 	add_child(base)
 
-	# Clip container shows only the bottom `hp/max_hp` fraction of the HP sprite.
-	_clip = Control.new()
-	_clip.clip_contents = true
-	_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_clip.size = size
-	add_child(_clip)
-	_hp_sprite = TextureRect.new()
-	_hp_sprite.texture = pot_hp
-	_hp_sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_hp_sprite.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hp_sprite.size = size
-	_clip.add_child(_hp_sprite)
+	# HP sprite drawn on top, cut from the top as HP drops.
+	_hp_layer = HpLayer.new()
+	_hp_layer.tex = pot_hp
+	_hp_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hp_layer.size = size
+	add_child(_hp_layer)
 	_update_hp()
 
 func _update_hp() -> void:
-	if _hp_sprite == null:
+	if _hp_layer == null:
 		return
-	var frac := clampf(float(hp) / float(max_hp), 0.0, 1.0)
-	# Shift the sprite up so only its bottom fraction stays inside the clip.
-	_hp_sprite.position.y = size.y * (1.0 - frac)
+	_hp_layer.frac = clampf(float(hp) / float(max_hp), 0.0, 1.0)
+	_hp_layer.queue_redraw()
 
 ## Damage the pot by 1 HP: shake the widget and throw out a splat.
 func damage() -> void:
