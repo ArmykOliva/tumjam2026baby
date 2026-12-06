@@ -155,7 +155,7 @@ func patient_killed(patient: Node2D) -> void:
 ## them. level: how hurt she is (defaults to this run's).
 func ending_text(the_ending: String, level: int = -1) -> String:
 	if the_ending == "secret":
-		return "Secret ending\nShe slept through all of it."
+		return "Good ending\nHe's taking her back."
 	match harm if level < 0 else level:
 		0:
 			return "She's asleep.\nShe never knew."

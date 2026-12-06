@@ -190,11 +190,8 @@ func _escape(player: PlayerController, forced_harm: int = -2) -> void:
 	reveal.setup(player, pot, harm, ending)
 	get_tree().current_scene.add_child(reveal)
 	GameManager.escape(ending)
-	if ending == "secret":
-		reveal.play()  # nobody is waiting for him out there
-		return
-	# The other is waiting outside: he walks out to him, they talk, and then the reveal
-	# (ui/ending/confrontation.gd; Run takes it on from there after the reveal).
+	# The other is waiting outside (in the good ending, nobody is): he walks out, they talk, and
+	# then the reveal (ui/ending/confrontation.gd; Run takes it on from there after the reveal).
 	var meeting := Confrontation.new()
 	meeting.setup(ending, harm)
 	get_tree().current_scene.add_child(meeting)

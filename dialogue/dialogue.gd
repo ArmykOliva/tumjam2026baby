@@ -22,6 +22,9 @@ extends CanvasLayer
 ## <event NAME> emits the event signal when the text reaches it, so the scene
 ## running the dialogue can react (a whisper, a flicker of the light).
 ##
+## <name > with nothing after it: no name (nobody there). <speed X> types the rest of that
+## line X times as fast (0.1: ten times slower).
+##
 ## Dialogue source: res://dialogue/Sample.txt, or set dialogue_file /
 ## dialogue_text before adding the scene to the tree (the intro and the
 ## in-game dialogues do, see Scripts/Story.gd). After <end> it loads
@@ -86,6 +89,7 @@ var _right_home := Vector2.ZERO
 var _focus := ""  # "L", "R" or ""
 var _typing := false
 var _skip_typing := false
+var _speed := 1.0  # <speed X>, for the rest of the line
 var _person_size := {"L": 1.0, "R": 1.0}
 var _person_dim := {"L": 1.0, "R": 1.0}
 ## Clicks move it on. Off: only advance() does (the ending's talk over the replay), and the arrows
@@ -176,6 +180,7 @@ func _make_segment(raw: String, ends_conversation: bool) -> Dictionary:
 		text = raw.substr(0, m.get_start()) + raw.substr(m.get_end())
 	return {
 		"name": name,
+		"has_name": m != null,
 		"parts": _tokenize(text),
 		"ends_conversation": ends_conversation,
 	}
@@ -184,7 +189,7 @@ func _make_segment(raw: String, ends_conversation: bool) -> Dictionary:
 ## (<define_L IMG>, <define_R IMG>, <person L>, <person R>, <event NAME>).
 func _tokenize(text: String) -> Array[Dictionary]:
 	var tag_re := RegEx.new()
-	tag_re.compile("<(define_L|define_R|face_L|face_R|person|event)\\s+([^>]*)>")
+	tag_re.compile("<(define_L|define_R|face_L|face_R|person|event|speed)\\s+([^>]*)>")
 	var parts: Array[Dictionary] = []
 	var start := 0
 	for m in tag_re.search_all(text):
@@ -198,8 +203,9 @@ func _tokenize(text: String) -> Array[Dictionary]:
 
 func _run_conversation() -> void:
 	for seg in _segments:
-		if seg["name"] != "":
-			name_label.text = seg["name"]  # name appears immediately
+		if seg["has_name"]:
+			name_label.text = seg["name"]  # name appears immediately (empty: nobody)
+		_speed = 1.0
 		text_label.text = ""
 		continue_icon.visible = false
 		start_icon.visible = false
@@ -223,6 +229,8 @@ func _run_conversation() -> void:
 					_set_focus(part["value"])
 				"event":
 					event.emit(part["value"])
+				"speed":
+					_speed = maxf(0.01, float(part["value"]))
 		if seg["ends_conversation"]:
 			# Whole conversation written: show the start arrow (+ go icon
 			# above it), wait for click.
@@ -249,18 +257,22 @@ func _type_text(value: String) -> void:
 		if i % 2 == 0 and ch.strip_edges() != "" and not ch in ",.!?-'\"":
 			_blip()
 		if ch == ",":
-			await get_tree().create_timer(COMMA_WAIT).timeout
+			await get_tree().create_timer(COMMA_WAIT / _speed).timeout
 		elif ch == ".":
-			await get_tree().create_timer(DOT_WAIT).timeout
+			await get_tree().create_timer(DOT_WAIT / _speed).timeout
 		else:
-			await get_tree().create_timer(CHAR_TIME).timeout
+			await get_tree().create_timer(CHAR_TIME / _speed).timeout
 
 ## A voice blip for the letter just typed, by who is talking: the player higher, the other (his
 ## alter ego) lower, both with the same voice; the penguin its own. A small random pitch each time.
 const VOICE_PITCH := {"YOU": 1.18, "THE OTHER": 0.78}
+## No voice: nobody there (no name), and her (the good ending: she cries).
+const QUIET := ["", "HONEY"]
 
 func _blip() -> void:
 	var speaker := name_label.text.strip_edges().to_upper()
+	if speaker in QUIET:
+		return
 	var sound := "dialog_penguin" if speaker.contains("PENGUIN") else "dialog_player"
 	var pitch: float = VOICE_PITCH.get(speaker, 1.0) * randf_range(0.94, 1.06)
 	var sfx := get_node_or_null("/root/Sfx")

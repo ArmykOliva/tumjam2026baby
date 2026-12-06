@@ -19,7 +19,10 @@ extends CanvasLayer
 ## at each mother, and he isn't sent off with the gun at first: "You are hungry.", and he eats her.
 ##   meet() (LevelExit) is the walk out and the first talk; watch() (Run) is the replay (no talk
 ##   over it, no skipping); resume() (Run) is after it.
-## The good ending (nobody hurt) has no other: Run plays the reveal and the replay, then outro().
+## The good ending (LevelExit's "secret": nobody hurt, no fight): nobody is out there. "I did it! I
+## got the honeypot!" ... nothing answers. She cries. "Honey?" as the real world flickers through,
+## "What have I done..." "I'm sorry, Honey... Let's get you back." Then the reveal (the quiet
+## one), the replay and the title (Run, outro()).
 ## The other is the plain art through ui/ending/alter_ego.gdshader (his dark and dither move, a
 ## haze drifts through him, smoke rises off him); the player's close-up through
 ## ui/ending/player_closeup.gdshader (the glints in his eyes won't sit still). His close-up grows
@@ -184,27 +187,30 @@ func meet(player: PlayerController, pot: Node2D, exit: Node2D) -> void:
 	var body := player.get("sprite") as Sprite2D
 	var body_scale := body.global_scale if body else Vector2.ONE
 
-	# the other: there already, facing the door
-	_other = Sprite2D.new()
-	_other.texture = OTHER_BODY
-	_other.material = _alter_ego({"shade_base": 0.9, "shade_slope": Vector2(0.0, 0.8),
-			"shade_centre": Vector2(0.5, 0.5), "haze_size": 8.0, "smoke_reach": 3.0, "smoke": 0.5})
-	_other.modulate = Color(0.85, 0.85, 0.9)
-	_other.global_position = other_at
-	_other.rotation = (-out).angle()
-	_other.scale = body_scale
-	level.add_child(_other)
+	# the other: there already, facing the door (the good ending: nobody is out there)
+	var alone := ending == "secret"
+	if not alone:
+		_other = Sprite2D.new()
+		_other.texture = OTHER_BODY
+		_other.material = _alter_ego({"shade_base": 0.9, "shade_slope": Vector2(0.0, 0.8),
+				"shade_centre": Vector2(0.5, 0.5), "haze_size": 8.0, "smoke_reach": 3.0, "smoke": 0.5})
+		_other.modulate = Color(0.85, 0.85, 0.9)
+		_other.global_position = other_at
+		_other.rotation = (-out).angle()
+		_other.scale = body_scale
+		level.add_child(_other)
 	for w in level.find_children("*", "TwoWorlds", true, false):
 		_worlds = w as TwoWorlds
-	if ending != "bad":
+	if ending == "good":
 		_spawn_police(level, door, out, body_scale)
-	# one cold light over the two of them
+	# one cold light over the two of them (over him alone)
+	var centre := stop + out * 8.0 if alone else (stop + other_at) / 2.0
 	_light = PointLight2D.new()
 	_light.texture = _pool_texture(Color.WHITE, 128)
 	_light.texture_scale = 1.6
 	_light.color = Color(0.82, 0.87, 1.0)
 	_light.energy = 0.0
-	_light.global_position = (stop + other_at) / 2.0
+	_light.global_position = centre
 	level.add_child(_light)
 
 	# the camera: from where the view is now, in on the two of them
@@ -226,8 +232,8 @@ func meet(player: PlayerController, pot: Node2D, exit: Node2D) -> void:
 		player.global_position = from.lerp(stop, k)
 		_carry_pot(), 0.0, 1.0, WALK_TIME).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	var push := create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	push.tween_property(_cam, "global_position", (stop + other_at) / 2.0, ZOOM_TIME)
-	push.tween_property(_cam, "zoom", Vector2.ONE * ZOOM, ZOOM_TIME)
+	push.tween_property(_cam, "global_position", centre, ZOOM_TIME)
+	push.tween_property(_cam, "zoom", Vector2.ONE * ZOOM * (1.25 if alone else 1.0), ZOOM_TIME)
 	await push.finished
 	_beating = true
 	await _wait(0.5)
@@ -481,6 +487,46 @@ func _on_event(event_name: String) -> void:
 			_other.texture = OTHER_AIMING
 			Sfx.play("slide_rack")
 			_beat_every = 0.6
+		"cry":
+			Sfx.play("baby_cry")
+		"glimpse":
+			_glimpse()
+
+
+## "Honey?" (the good ending): the real world flickers through a few times, and what he holds
+## in it is her. Then the delusion again, until the reveal.
+func _glimpse() -> void:
+	var level := get_tree().current_scene
+	var body := _player.get("sprite") as Sprite2D if _player else null
+	var him := Sprite2D.new()
+	him.texture = HIM_CARRYING
+	him.hframes = 2
+	him.frame = 0
+	him.light_mask = 0
+	if body:
+		him.global_transform = body.global_transform
+	elif _player:
+		him.global_position = _player.global_position
+		him.rotation = _player.rotation
+	him.visible = false
+	level.add_child(him)
+	var grade := RealGrade.make(self)
+	grade.set_amount(0.0)
+	# [real or not, hold (s)]
+	for step: Array in [[true, 0.05], [false, 0.35], [true, 0.08], [false, 0.3], [true, 0.14], [false, 0.25],
+			[true, 0.22], [false, 0.0]]:
+		var real: bool = step[0]
+		if _worlds:
+			_worlds.set_state(1.0 if real else 0.0)
+		grade.set_amount(1.0 if real else 0.0)
+		him.visible = real
+		if _player:
+			_player.visible = not real
+		_light.energy = 0.5 if real else 1.1
+		if step[1] > 0.0:
+			await _wait(step[1])
+	him.queue_free()
+	grade.queue_free()
 
 
 ## "You are hungry." He bends over her on the ground and eats: bites, blood flying, the chewing
@@ -709,6 +755,8 @@ func _cast(other_face: int) -> String:
 
 ## Outside the door. He still thinks it's honey.
 func _first_talk() -> String:
+	if ending == "secret":
+		return _good_talk()
 	var t := _cast(0)
 	if ending == "bad":
 		t += "<person L><name YOU>I... I'm sorry.\nThe honeypot, it's...<next>"
@@ -722,6 +770,21 @@ func _first_talk() -> String:
 		t += "<person L>...and it won't be like last time!<next>"
 		t += "<person L>I can take care of it and... and-<next>"
 		t += "<person R><name THE OTHER>" + _face(0) + "<event flicker>No.\nNot after what you've done.<end>"
+	return t
+
+
+## The good ending (nobody hurt): nobody is out there. She cries, and he sees her.
+func _good_talk() -> String:
+	var t := "<define_L " + PLAYER_FACE + ">"
+	t += "<person L><name YOU>I did it! I got the honeypot!<next>"
+	t += "<person R><name >...<next>"
+	t += "<person L><name YOU>I got it! I... got it...<next>"
+	t += "<person R><name HONEY><event cry>*cries*<next>"
+	t += "<person L><name YOU>What..? Why are you..?<next>"
+	t += "<person L><event glimpse><speed 0.08>Honey?<next>"
+	t += "<person L>What have I done...<next>"
+	t += "<person L>I'm sorry, Honey...\nSomething must've gotten into my head.<next>"
+	t += "<person L>Let's get you back.<end>"
 	return t
 
 

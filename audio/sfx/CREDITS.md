@@ -138,3 +138,4 @@ loudness-matched (mono, 44.1 kHz, Ogg Vorbis q5).
 | eat_chew.ogg | [819496](https://freesound.org/s/819496/): Gross horror eating sounds, LUMEdev (CC0 1.0) |
 | eat_wet.ogg | [678462](https://freesound.org/s/678462/): gross wet eating noises, rubberduck9999 (CC0 1.0) |
 | eat_tear.ogg | [814734](https://freesound.org/s/814734/): Gore Tear 1, MalikArsYasakani (CC0 1.0) |
+| baby_cry.ogg | [240372](https://freesound.org/s/240372/): baby cry.mp3, mariiao2 (CC0 1.0) |

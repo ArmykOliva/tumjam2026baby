@@ -178,7 +178,8 @@ func play() -> void:
 	seq.tween_interval(WHITE_TIME)
 	seq.tween_callback(_cut_to_real)
 	seq.tween_interval(WHISPER_AT - CUT_AT - WHITE_TIME)
-	seq.tween_callback(_whisper)
+	if not _secret:
+		seq.tween_callback(_whisper)  # the good ending: he has just said it himself
 	var closeup_at := CLOSEUP_AT
 	if not _trail.is_empty():
 		seq.tween_interval(TRAIL_AT - WHISPER_AT)
@@ -407,7 +408,7 @@ func _whisper() -> void:
 	# The delusion, one last time, small.
 	var voices: Voices = Story.voices()
 	if voices:
-		var w := voices.say("...honeypot?", "center", false)
+		var w := voices.say("...honey?", "center", false)
 		w.char_time = 0.045
 		w.max_alpha = 0.9
 		w.hold_time = 1.2
