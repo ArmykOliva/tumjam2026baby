@@ -904,11 +904,12 @@ func _show_ending_text() -> void:
 	if not ENDING_TEXTURES.has(key):
 		return
 	var tex: Texture2D = ENDING_TEXTURES[key]
-	# On its own topmost layer: nothing in this scene (black fade) or any other canvas
-	# layer can draw over the card while it is up.
+	# On its own topmost layer, added to the scene root (not nested inside this
+	# confrontation's canvas layer): nothing can draw over the card while it is up.
 	var layer := CanvasLayer.new()
 	layer.layer = 1000
-	add_child(layer)
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	get_tree().root.add_child(layer)
 	var img := TextureRect.new()
 	img.texture = tex
 	img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
