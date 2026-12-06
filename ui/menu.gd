@@ -82,7 +82,6 @@ var back_button: PixelMenuButton
 var _tint: ColorRect
 var _warning: TextureRect
 var _disclaimer_label: PixelLabel
-var _hint_label: PixelLabel
 var _game_size := Vector2i.ZERO
 
 func _enter_tree() -> void:
@@ -145,12 +144,6 @@ func _ready() -> void:
 	_disclaimer_label.align_center = true
 	_disclaimer_label.modulate.a = 0.0
 	root.add_child(_disclaimer_label)
-	_hint_label = PixelLabel.new()
-	_hint_label.text = "REDUCE BRUTALNESS THROUGH OPTIONS MENU"
-	_hint_label.pixel_scale = 2
-	_hint_label.color = Color(0.6, 0.6, 0.6)
-	_hint_label.modulate.a = 0.0
-	root.add_child(_hint_label)
 	if ResourceLoader.exists(WARNING_PATH):
 		_warning.texture = load(WARNING_PATH)
 	_disclaimer_label.text = _read_file(DISCLAIMER_FILE)
@@ -304,7 +297,6 @@ func _enter_disclaimer() -> void:
 	tw.tween_property(_tint, "color:a", DISCLAIMER_TINT_ALPHA, DISCLAIMER_FADE_TIME)
 	tw.tween_property(_warning, "modulate:a", 1.0, DISCLAIMER_FADE_TIME)
 	tw.tween_property(_disclaimer_label, "modulate:a", 1.0, DISCLAIMER_FADE_TIME)
-	tw.tween_property(_hint_label, "modulate:a", 1.0, DISCLAIMER_FADE_TIME)
 
 func _exit_disclaimer() -> void:
 	state = State.ACTIVE
@@ -313,7 +305,6 @@ func _exit_disclaimer() -> void:
 	tw.tween_property(_tint, "color:a", 0.0, DISCLAIMER_FADE_TIME)
 	tw.tween_property(_warning, "modulate:a", 0.0, DISCLAIMER_FADE_TIME)
 	tw.tween_property(_disclaimer_label, "modulate:a", 0.0, DISCLAIMER_FADE_TIME)
-	tw.tween_property(_hint_label, "modulate:a", 0.0, DISCLAIMER_FADE_TIME)
 	tw.tween_callback(func() -> void: _tint.mouse_filter = Control.MOUSE_FILTER_IGNORE)
 
 func _read_file(path: String) -> String:
@@ -389,7 +380,7 @@ func _layout_static() -> void:
 	)
 	if state == State.DISCLAIMER:
 		# Tint covers the screen; warning centered a little above middle,
-		# disclaimer text underneath, grey hint underneath that.
+		# disclaimer text underneath.
 		_tint.position = Vector2.ZERO
 		_tint.size = s
 		var warn_size := _warning.texture.get_size() if _warning.texture != null else Vector2(128, 128)
@@ -398,10 +389,6 @@ func _layout_static() -> void:
 		_disclaimer_label.position = Vector2(
 			(s.x - _disclaimer_label.size.x) / 2.0,
 			_warning.position.y + warn_size.y + 16.0
-		)
-		_hint_label.position = Vector2(
-			(s.x - _hint_label.size.x) / 2.0,
-			_disclaimer_label.position.y + _disclaimer_label.size.y + 12.0
 		)
 		return
 	if state == State.OPTIONS:
