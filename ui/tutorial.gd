@@ -7,10 +7,13 @@ const PROMPT := preload("res://ui/tutorial_prompt.gd")
 ## The lowest prompt sits this far above the bottom (clear of the HUD's key help).
 const BOTTOM := 30.0
 const GAP := 4.0
+## Everything a little bigger than the pixel art (1 = as drawn).
+const SIZE := 1.25
 
 
 func _ready() -> void:
 	layer = 4
+	scale = Vector2.ONE * SIZE
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 
@@ -68,7 +71,7 @@ func _process(_delta: float) -> void:
 
 
 func _layout() -> void:
-	var screen := get_viewport().get_visible_rect().size if get_viewport() else Vector2(640, 360)
+	var screen := (get_viewport().get_visible_rect().size if get_viewport() else Vector2(640, 360)) / SIZE
 	var y := screen.y - BOTTOM
 	var list := prompts()
 	list.reverse()  # the newest at the bottom

@@ -41,7 +41,7 @@ const TOUCH_MASK := 4 | 8
 @export var dash_speed_multiplier: float = 3.0
 @export var dash_time: float = 0.25
 @export var dash_invulnerable_time: float = 0.3
-@export var dash_cooldown: float = 2.0
+@export var dash_cooldown: float = 0.7
 
 @export_group("Melee")
 @export var melee_damage: int = 1
