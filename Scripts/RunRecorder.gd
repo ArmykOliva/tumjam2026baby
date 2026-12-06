@@ -23,6 +23,13 @@ const MAX_MOMENTS := 7
 ## dead (beaten): if he did it, the worst of each always makes the moments.
 const BABY_USE := ["throw", "block", "wall", "splash"]
 const CORPSE_USE := ["punch"]
+## Not an event type: a kill whose victim was a mother (_shows).
+const MOTHER_KILL := ["mother"]
+## Several dead in one moment, said by who they were (_victims_of), the mothers and doctors first.
+const VICTIM_ORDER := ["mother", "doctor", "person", "police officer", "SWAT officer", "police marksman"]
+const PLURALS := {"mother": "mothers", "doctor": "doctors", "person": "people",
+	"police officer": "police officers", "SWAT officer": "SWAT officers", "police marksman": "police marksmen"}
+const NUMBER_WORDS := ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"]
 ## Each moment of a kind already picked (another police officer, another mother) counts this much
 ## less for the next pick: the moments show a bit of everything he did, not seven of one thing.
 const REPEAT_FACTOR := 0.45
@@ -349,17 +356,23 @@ static func score_of(event: Dictionary) -> float:
 ## always last. Without anything bad (the secret ending), the pickup and the escape.
 static func best_moments() -> Array:
 	var clusters: Array = []
+	# what a respawn undid (after the last checkpoint of a life he died in): only for a mother's
+	# death, when there is no other
+	var undone: Array = []
 	for l in lives:
-		var group: Array = []
-		for event in (l as Life).events:
-			if not (l as Life).is_canon(event.t) or score_of(event) <= 0.0:
-				continue
-			if not group.is_empty() and event.t - group[-1].t > COMBO_GAP:
-				clusters.append(_moment_of(l, group))
-				group = []
-			group.append(event)
-		if not group.is_empty():
-			clusters.append(_moment_of(l, group))
+		var life := l as Life
+		for canon in [true, false]:
+			var into: Array = clusters if canon else undone
+			var group: Array = []
+			for event in life.events:
+				if life.is_canon(event.t) != canon or score_of(event) <= 0.0:
+					continue
+				if not group.is_empty() and event.t - group[-1].t > COMBO_GAP:
+					into.append(_moment_of(life, group))
+					group = []
+				group.append(event)
+			if not group.is_empty():
+				into.append(_moment_of(life, group))
 	# the worst first, but a kind already shown counts for less each time
 	var chosen: Array = []
 	var pool := clusters.duplicate()
@@ -377,20 +390,31 @@ static func best_moments() -> Array:
 		chosen.append(picked)
 		shown[picked.kind] = shown.get(picked.kind, 0) + 1
 	clusters.sort_custom(func(a, b) -> bool: return a.score > b.score)
-	for kinds in [BABY_USE, CORPSE_USE]:
+	undone.sort_custom(func(a, b) -> bool: return a.score > b.score)
+	# always in it, if he did it: a mother killed, the baby used, a body beaten
+	var musts := [MOTHER_KILL, BABY_USE, CORPSE_USE]
+	for kinds in musts:
 		if chosen.any(func(m: Dictionary) -> bool: return _shows(m, kinds)):
 			continue
-		for c in clusters:
-			if chosen.has(c) or not _shows(c, kinds):
-				continue
-			if chosen.size() >= MAX_MOMENTS:
-				# the least bad moment that is neither of these makes room
-				for i in range(chosen.size() - 1, -1, -1):
-					if not _shows(chosen[i], BABY_USE) and not _shows(chosen[i], CORPSE_USE):
-						chosen.remove_at(i)
-						break
-			chosen.append(c)
-			break
+		var found: Dictionary = {}
+		for c in clusters + (undone if kinds == MOTHER_KILL else []):
+			if not chosen.has(c) and _shows(c, kinds):
+				found = c
+				break
+		if found.is_empty():
+			continue
+		if chosen.size() >= MAX_MOMENTS:
+			# the least bad moment makes room, unless it is the only one left showing one of these
+			for i in range(chosen.size() - 1, -1, -1):
+				var needed := false
+				for k: Array in musts:
+					if _shows(chosen[i], k) \
+							and chosen.filter(func(m: Dictionary) -> bool: return _shows(m, k)).size() == 1:
+						needed = true
+				if not needed:
+					chosen.remove_at(i)
+					break
+		chosen.append(found)
 	chosen.sort_custom(func(a, b) -> bool: return a.score > b.score)
 	if not chosen.is_empty():
 		chosen[0].worst = true
@@ -433,12 +457,33 @@ static func _kind_of(key: Dictionary, kills: int) -> String:
 	return "baby"
 
 
-## A moment has one of these in it (event types).
+## A moment has one of these in it (event types; MOTHER_KILL: a mother killed).
 static func _shows(moment: Dictionary, kinds: Array) -> bool:
 	for event in moment.get("group", []):
 		if event.type in kinds:
 			return true
+		if kinds == MOTHER_KILL and event.type == "kill" and event.get("kind", "") == "patient":
+			return true
 	return false
+
+
+## Who died in a moment, in words, the mothers and doctors first: "A mother and two police
+## officers".
+static func _victims_of(group: Array) -> String:
+	var count := {}
+	for event in group:
+		if event.type == "kill":
+			var who := _who(event.get("victim", ""), event.get("kind", ""))
+			count[who] = count.get(who, 0) + 1
+	var parts: Array[String] = []
+	for who: String in VICTIM_ORDER:
+		var n: int = count.get(who, 0)
+		if n == 1:
+			parts.append("someone" if who == "person" else "a " + who)
+		elif n > 1:
+			parts.append("%s %s" % [NUMBER_WORDS[n] if n < NUMBER_WORDS.size() else str(n), PLURALS[who]])
+	var text: String = parts[0] if parts.size() == 1 else ", ".join(parts.slice(0, -1)) + " and " + parts[-1]
+	return text.left(1).to_upper() + text.substr(1)
 
 
 static func _moment_of(l: Life, group: Array) -> Dictionary:
@@ -475,8 +520,8 @@ static func caption_of(key: Dictionary, kills: int, group: Array) -> String:
 			var who := _who(key.get("victim", ""), key.kind)
 			if kills > 1:
 				if key.get("by_pot", false):
-					return "%d people, he threw the baby at them." % kills
-				return "%d people, in seconds." % kills
+					return "%s, he threw the baby at them." % _victims_of(group)
+				return "%s, in seconds." % _victims_of(group)
 			if key.kind == "patient":
 				match key.get("state", -1):
 					Patient.State.HIDING:
