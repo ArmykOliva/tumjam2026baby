@@ -207,13 +207,9 @@ func _penguins_door() -> void:
 		dialogues_seen["penguins_door"] = true
 		var text := ""
 		if _player and _player.carried_pot:
-			text = "<name PENGUIN>Sir! Sir, put the ba- SQUAWK! SQUAWK!<next>" \
-				+ "<name THE OTHER>They want to take it from you.<next>" \
-				+ "<name YOU>Not this time.<end>"
+			text = "<name PENGUIN>Sir! Sir, put the ba- SQUAWK! SQUAWK!<end>"
 		else:
-			text = "<name PENGUIN>Sir! You can't be in- SQUAWK!<next>" \
-				+ "<name THE OTHER>They're in your way.<next>" \
-				+ "<name YOU>Not for long.<end>"
+			text = "<name PENGUIN>Sir! You can't be in- SQUAWK!<end>"
 		say(text, _show_shoot_prompt)
 	else:
 		whisper("they want to take it from you", "player")
