@@ -52,6 +52,12 @@ func text_size() -> Vector2:
 		(PixelLabel.GLYPH_H + 2) * s)
 
 
+## Puts it here (screen px), for a whisper that stays on something that moves (the replay's tags).
+func place(at: Vector2) -> void:
+	_anchor = at
+	position = _anchor.round()
+
+
 ## Starts the fade now (the voices go quiet).
 func fade_out(time: float = 0.5) -> void:
 	if _fading:

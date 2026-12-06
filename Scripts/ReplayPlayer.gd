@@ -19,11 +19,12 @@ signal finished
 ## A moment's caption shows (its worst event is on screen). index: its place in `moments`. The
 ## ending's other jumps at him on the mothers (ui/ending/confrontation.gd).
 signal caption_due(index: int)
+## A moment starts playing (the first one: right after the rewind). index: its place in `moments`.
+signal moment_started(index: int)
 
-## The cold captions on the footage ("A mother. She was hiding.").
+## The cold captions on the footage ("A mother. She was hiding."), whispered in the world over
+## where it happened, like the voices.
 var captions: bool = true
-## The captions at the top of the screen instead of the bottom (the ending's dialogue box is there).
-var caption_top: bool = false
 ## Plays this much faster (or slower): the ending stretches a short replay so its talk fits.
 var speed_scale: float = 1.0
 ## The last frame stays up after the last moment until release() (the ending's talk isn't over).
@@ -31,9 +32,6 @@ var hold_at_end: bool = false
 var _held: bool = false
 ## A click (or Space) skips to the next moment. Off in the ending: it plays as it is.
 var skippable: bool = true
-## The rewind before the first moment (the run backwards over the dead). Off in the ending: the
-## replay starts on the first moment.
-var rewind: bool = true
 
 ## Playback speed: a bit slower than the game.
 const SPEED := 0.85
@@ -52,9 +50,9 @@ const BLOOD_SCENE := preload("res://effects/blood_system.tscn")
 ## Legs sheets are grids of 64 px frames.
 const LEG_FRAME := 64
 ## The rewind before the first moment: the whole run backwards in this long (s).
-const REWIND_TIME := 1.5
+const REWIND_TIME := 2.4
 ## A short run (a few seconds of tape) rewinds faster, never slower than 10x.
-const REWIND_MIN := 0.6
+const REWIND_MIN := 1.0
 const REWIND_SHADER := preload("res://ui/ending/vhs_rewind.gdshader")
 
 var moments: Array = []
@@ -111,7 +109,7 @@ func start(_recorder: RunRecorder = null) -> void:
 	_switch_to_real_world()
 	_build_world()
 	_build_overlay()
-	if not rewind or not _start_rewind():
+	if not _start_rewind():
 		_next_moment()
 
 
@@ -229,7 +227,7 @@ func _label(scale: int, color: Color) -> PixelLabel:
 
 func _place_caption() -> void:
 	var view := get_viewport().get_visible_rect().size
-	var y := BAR + 10.0 if caption_top else view.y - BAR - _caption.size.y - 10.0
+	var y := view.y - BAR - _caption.size.y - 10.0
 	_caption.position = Vector2(roundf((view.x - _caption.size.x) * 0.5), y)
 
 
@@ -274,6 +272,7 @@ func _next_moment() -> void:
 		return
 	var skipped := _t < float(_m.get("end", 0.0)) - 0.05  # skipped by a click: not a straight cut on
 	_m = moments[_moment]
+	moment_started.emit(_moment)
 	if _m.get("follows", false) and _m.life == _life and not skipped:
 		# straight on from the moment before: the same scene, a new caption
 		_t = _m.start
@@ -406,7 +405,7 @@ func _process(delta: float) -> void:
 	if not _caption_shown and ((key.is_empty() and _t > _m.start + 0.6) or (not key.is_empty() and _t >= key.t)):
 		_caption_shown = true
 		if captions:
-			create_tween().tween_property(_caption, "modulate:a", 1.0, 0.25)
+			_whisper_caption()
 		caption_due.emit(_moment)
 	_show(_t)
 	_camera.global_position = _camera.global_position.lerp(_player.global_position, 1.0 - exp(-6.0 * delta))
@@ -552,26 +551,60 @@ static func _bare_shoulder(texture: Texture2D) -> Texture2D:
 
 # --- tags: who they really were ---------------------------------------------------------------
 
+## Who a body was, whispered under it (it stays while the moment plays).
 func _tag(text: String, at: Vector2) -> void:
-	var label := _label(1, TAG_COLOR)
-	label.text = text.to_upper()
-	label.modulate.a = 0.0
-	label.create_tween().tween_property(label, "modulate:a", 1.0, 0.3).set_delay(0.15)
-	_tags.append([label, at])
+	var w := _whisper(text, 1, TAG_COLOR, 0.85, 1000000.0)
+	_tags.append([w, at, Vector2(0.0, 14.0)])
 	_update_tags(0.0)
 
 
+## The moment's caption, whispered over where it happened (the worst thing in it, or him).
+func _whisper_caption() -> void:
+	var key: Dictionary = _m.key
+	var at: Vector2 = key.get("pos", _player.global_position) if not key.is_empty() else _player.global_position
+	var lines := String(_m.caption).split("\n")
+	for i in lines.size():
+		var w := _whisper(lines[i], 1, TEXT_COLOR, 0.95, 2.4 + 0.4 * i, 0.25 * i)
+		_tags.append([w, at, Vector2(0.0, -34.0 + 11.0 * i)])
+	_update_tags(0.0)
+
+
+func _whisper(text: String, scale: int, colour: Color, alpha: float, hold: float, delay: float = 0.0) -> Whisper:
+	var w := Whisper.new()
+	w.text = text
+	w.pixel_scale = scale
+	w.color = colour
+	w.max_alpha = alpha
+	w.hold_time = hold
+	w.char_time = 0.05
+	w.fade_time = 0.8
+	w.drift = Vector2(0.0, -3.0)
+	if delay > 0.0:
+		w.visible = false
+		get_tree().create_timer(delay, true, false, true).timeout.connect(func() -> void:
+			if is_instance_valid(w):
+				w.visible = true)
+	_layer.add_child(w)
+	return w
+
+
+## The whispers stay on what they are about as the camera moves (they drift a little off it).
 func _update_tags(_delta: float) -> void:
 	var to_screen := get_viewport().get_canvas_transform()
 	for tag in _tags:
-		var label := tag[0] as PixelLabel
+		if not is_instance_valid(tag[0]):
+			continue
+		var w: Whisper = tag[0]
 		var at: Vector2 = to_screen * (tag[1] as Vector2)
-		label.position = (at + Vector2(-label.size.x * 0.5, 14.0 * _camera.zoom.y)).round()
+		var off: Vector2 = tag[2]
+		w.place(at + Vector2(-w.text_size().x * 0.5, off.y * _camera.zoom.y))
+	_tags = _tags.filter(func(tag: Array) -> bool: return is_instance_valid(tag[0]))
 
 
 func _clear_tags() -> void:
 	for tag in _tags:
-		(tag[0] as Node).queue_free()
+		if is_instance_valid(tag[0]):
+			tag[0].fade_out(0.3)
 	_tags.clear()
 
 
@@ -622,7 +655,7 @@ func _start_rewind() -> bool:
 			_rewind_length += life.time - lo
 	if _rewind_length < 0.5:
 		return false
-	_rewind_time = clampf(_rewind_length / 10.0, REWIND_MIN, REWIND_TIME)
+	_rewind_time = clampf(_rewind_length / 6.0, REWIND_MIN, REWIND_TIME)
 	_rewinding = true
 	_rewind_clock = 0.0
 	# every body there will ever be; each one gets up when the tape passes its death

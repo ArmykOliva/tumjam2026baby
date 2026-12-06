@@ -312,16 +312,15 @@ func _hide_hud() -> void:
 
 # --- 2. the replay --------------------------------------------------------------------------------
 
-## The replay as it always was (the footage, the cold captions, the tags), with their talk over it:
+## The replay as it always was (the rewind, then the moments, the cold captions and the tags
+## whispered in the world), and once the moments start, their talk over them:
 ## not about the moments, a conversation of its own. Every line is up long enough to be read, and
 ## the lines spread out to fill a long replay; a short one plays slower and holds its last frame
 ## until the talk is over. Nothing skips. The captions go to the top.
 func narrate(replay: ReplayPlayer) -> void:
 	_replay = replay
 	replay.captions = true
-	replay.caption_top = true
 	replay.skippable = false
-	replay.rewind = false
 	replay.caption_due.connect(_on_caption_due)
 	_moments = RunRecorder.best_moments()
 	var lines := _replay_lines()
@@ -347,9 +346,10 @@ func narrate(replay: ReplayPlayer) -> void:
 		have, need, replay.speed_scale])
 	_line_at = 0
 	_narration = _dialogue(_script_of(lines, 1), false)
-	# after the replay has started: it hides every layer in the level as it starts
-	replay.add_child.call_deferred(_narration)
-	_narration.ready.connect(func() -> void: _narration_clock = 0.0, CONNECT_ONE_SHOT)
+	# the rewind first, on its own; the talk comes up with the first moment
+	replay.moment_started.connect(func(_index: int) -> void:
+		replay.add_child(_narration)
+		_narration_clock = 0.0, CONNECT_ONE_SHOT)
 	_talk_box = _narration
 
 

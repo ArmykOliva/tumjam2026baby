@@ -88,7 +88,8 @@ var _typing := false
 var _skip_typing := false
 var _person_size := {"L": 1.0, "R": 1.0}
 var _person_dim := {"L": 1.0, "R": 1.0}
-## Clicks move it on. Off: only advance() does (the ending's replay moves it with the footage).
+## Clicks move it on. Off: only advance() does (the ending's talk over the replay), and the arrows
+## that ask for a click don't show.
 var takes_clicks := true
 
 func _ready() -> void:
@@ -225,8 +226,8 @@ func _run_conversation() -> void:
 		if seg["ends_conversation"]:
 			# Whole conversation written: show the start arrow (+ go icon
 			# above it), wait for click.
-			start_icon.visible = true
-			go_icon.visible = true
+			start_icon.visible = takes_clicks  # no click to ask for: no arrow
+			go_icon.visible = takes_clicks
 			await clicked
 			dialogue_finished.emit()
 			if next_scene != "":
@@ -234,7 +235,7 @@ func _run_conversation() -> void:
 			return
 		else:
 			# Current text finished: show the continue indicator, wait.
-			continue_icon.visible = true
+			continue_icon.visible = takes_clicks
 			await clicked
 
 func _type_text(value: String) -> void:
