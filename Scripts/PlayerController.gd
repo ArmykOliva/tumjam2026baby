@@ -41,7 +41,7 @@ const TOUCH_MASK := 4 | 8
 @export var dash_speed_multiplier: float = 3.0
 @export var dash_time: float = 0.25
 @export var dash_invulnerable_time: float = 0.3
-@export var dash_cooldown: float = 5.0
+@export var dash_cooldown: float = 2.0
 
 @export_group("Melee")
 @export var melee_damage: int = 1
@@ -172,7 +172,10 @@ func _physics_process(delta: float) -> void:
 	if is_dead:
 		return
 
+	var was_cooling := dash_cooldown_left > 0.0
 	dash_cooldown_left = maxf(0.0, dash_cooldown_left - delta)
+	if was_cooling and dash_cooldown_left <= 0.0:
+		_dash_ready()
 	invulnerable_left = maxf(0.0, invulnerable_left - delta)
 	melee_cooldown_left = maxf(0.0, melee_cooldown_left - delta)
 
@@ -247,6 +250,48 @@ func handle_dash(delta: float) -> void:
 
 func is_dashing() -> bool:
 	return dash_left > 0.0
+
+
+## The dash is back: a short chime, a honey ring going out from him and a warm flash on him.
+func _dash_ready() -> void:
+	Sfx.play("dash_ready")
+	modulate = Color(1.9, 1.6, 0.9)
+	create_tween().tween_property(self, "modulate", Color.WHITE, 0.22)
+	var scene := get_tree().current_scene
+	if scene == null:
+		return
+	# on a layer that follows the camera, so the level's darkness doesn't swallow it
+	var layer := CanvasLayer.new()
+	layer.name = "DashReady"
+	layer.follow_viewport_enabled = true
+	layer.layer = 2
+	scene.add_child(layer)
+	var ring := DashRing.new()
+	ring.target = self
+	layer.add_child(ring)
+
+
+## The ring of _dash_ready: goes out from him and fades, following him as he moves.
+class DashRing extends Node2D:
+	const TIME := 0.35
+	var target: Node2D
+	var _t: float = 0.0
+
+	func _process(delta: float) -> void:
+		_t += delta
+		if _t >= TIME:
+			get_parent().queue_free()
+			return
+		if is_instance_valid(target):
+			position = target.global_position
+		queue_redraw()
+
+	func _draw() -> void:
+		var k := _t / TIME
+		var out := 1.0 - pow(1.0 - k, 3.0)
+		var a := 1.0 - k
+		draw_arc(Vector2.ZERO, lerpf(5.0, 20.0, out), 0.0, TAU, 40, Color(1.0, 0.75, 0.25, a), 2.0)
+		draw_arc(Vector2.ZERO, lerpf(3.0, 14.0, out), 0.0, TAU, 32, Color(1.0, 0.95, 0.8, a * 0.6), 1.0)
 
 
 ## A quiet step every STEP_TIME while he walks (not while dashing: the dash has its whoosh).

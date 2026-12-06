@@ -418,7 +418,7 @@ func _show(t: float) -> void:
 		var p: Array = a.player
 		player_shown = p[9] and p[10]
 		_player.visible = player_shown
-		_pose(_player, _player_body, _player_legs, p, b.get("player", p), w)
+		_pose(_player, _player_body, _player_legs, p, b.get("player", p), w, true)
 
 	var seen := {}
 	var actors: Dictionary = a.get("actors", {})
@@ -465,9 +465,10 @@ func _actor(index: int) -> Array:
 
 ## One character as recorded: [pos, rot, body texture, hframes, vframes, frame, legs texture,
 ## legs frame, legs rot, visible, ...], drawn as the person they really were.
-func _pose(root: Node2D, body: Sprite2D, legs: Sprite2D, p: Array, q: Array, w: float) -> void:
+## `bare`: the player, drawn with his shoulder bare (_bare_shoulder).
+func _pose(root: Node2D, body: Sprite2D, legs: Sprite2D, p: Array, q: Array, w: float, bare := false) -> void:
 	root.global_position = (p[0] as Vector2).lerp(q[0], w)
-	var texture := CharacterLook.to_real(p[2])
+	var texture := _bare_shoulder(p[2]) if bare else CharacterLook.to_real(p[2])
 	if body.texture != texture or body.hframes != p[3] or body.vframes != p[4]:
 		body.frame = 0
 		body.texture = texture
@@ -485,6 +486,21 @@ func _pose(root: Node2D, body: Sprite2D, legs: Sprite2D, p: Array, q: Array, w: 
 			legs.vframes = maxi(1, legs_texture.get_height() / LEG_FRAME)
 		legs.frame = clampi(p[7], 0, legs.hframes * legs.vframes - 1)
 		legs.global_rotation = p[8]
+
+
+## His drawings carry the pot on his shoulder (the real-world ones: the baby; the strikes have no
+## real-world drawing at all, so they'd show the honey pot). The replay draws her itself, where
+## she really was, so he is shown with the shoulder bare (<sheet>_nopot.png).
+static func _bare_shoulder(texture: Texture2D) -> Texture2D:
+	var sheet := texture
+	if texture is CanvasTexture:
+		sheet = (texture as CanvasTexture).diffuse_texture
+	if sheet == null:
+		return texture
+	var bare := PlayerController._without_pot(sheet)
+	if bare == sheet:
+		return CharacterLook.to_real(texture)
+	return CharacterLook._lit_texture(bare, null) if texture is CanvasTexture else bare
 
 
 # --- tags: who they really were ---------------------------------------------------------------

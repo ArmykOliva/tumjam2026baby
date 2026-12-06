@@ -6,8 +6,9 @@ extends CanvasLayer
 ##     mag for the SMG (SmgMag), the side saddle for the shotgun (ShellHolder), sitting on the
 ##     bottom edge; switching guns slides the old one out and the new one in from below; to its
 ##     right the three gun slots (GunSlots): the guns he has, the one in hand lit.
-## No guns on show until he has had the pot (he walks in unarmed). The middle shows only "You died"
-## or "Captured"; after the escape the ending shows its own text, so the HUD shows nothing.
+## No guns on show until he has had the pot (he walks in unarmed). When he dies everything goes and
+## the death screen plays (DeathScreen: YOU DIED or CAPTURED, Enter to go again); after the escape
+## the ending shows its own text, so the HUD shows nothing.
 ## Reads the player every frame, so it needs no wiring. Drop hud.tscn into any level.
 
 const MARGIN := 8.0
@@ -35,10 +36,15 @@ var _mag_out: bool = false
 var _mag_in: bool = false
 var _pumped: bool = false
 var _message_text := ""
+var _death: DeathScreen
 var _time := 0.0
 
 
 func _ready() -> void:
+	message.visible = false  # the death has its own screen now (DeathScreen)
+	_death = DeathScreen.new()
+	_death.name = "DeathScreen"
+	add_child(_death)
 	_hp = HPCells.new()
 	_hp.name = "HPCells"
 	_hp.position = Vector2(MARGIN, MARGIN)
@@ -92,9 +98,9 @@ func _process(delta: float) -> void:
 		_hide_all()
 		return
 	if player == null or player.is_dead:
-		# The player is removed from the level when it dies.
-		var ending := "Captured" if GameManager.game_over_reason == "captured" else "You died"
-		_set_message(ending + "\nEnter to restart" if _player_seen else "")
+		# The player is removed from the level when it dies: the death screen (ui/death_screen.gd).
+		if _player_seen and GameManager.is_game_over:
+			_death.play(GameManager.game_over_reason)
 		_hide_all()
 		return
 	_player_seen = true

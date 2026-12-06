@@ -7,6 +7,9 @@
 [ext_resource type="Texture2D" path="res://aseprite/animals/owl_sniper.png" id="b"]
 [ext_resource type="Texture2D" path="res://aseprite/animals/owl_sniper_n.png" id="bn"]
 [ext_resource type="Texture2D" path="res://aseprite/humans/sniper.png" id="rw_1"]
+[ext_resource type="Texture2D" path="res://aseprite/animals/owlDead.png" id="d"]
+[ext_resource type="Texture2D" path="res://aseprite/animals/owlDead_n.png" id="dn"]
+[ext_resource type="Texture2D" path="res://aseprite/humans/sniper_dead.png" id="rw_2"]
 
 [node name="SniperChaser" instance=ExtResource("1_base")]
 script = ExtResource("2_script")
@@ -36,6 +39,8 @@ default_color = Color(1, 0.15, 0.15, 0.85)
 
 [node name="Look" type="Node2D" parent="."]
 script = ExtResource("look_script")
-real_world_swaps = {ExtResource("b"): ExtResource("rw_1")}
+real_world_swaps = {ExtResource("b"): ExtResource("rw_1"), ExtResource("d"): ExtResource("rw_2")}
 body_sheet = ExtResource("b")
 body_normal = ExtResource("bn")
+dead_sheet = ExtResource("d")
+dead_normal = ExtResource("dn")

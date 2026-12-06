@@ -11,7 +11,7 @@ extends Node
 ## Loudness per sound (dB), on top of the file's own level. Tune here, not in the hooks.
 const LEVELS := {}
 ## Pitch spread per sound (default PITCH_SPREAD); 0 for sounds that must keep their pitch.
-const PITCH := {"dialog_player": 0.0, "dialog_penguin": 0.0}
+const PITCH := {"dialog_player": 0.0, "dialog_penguin": 0.0, "smg_shot": 0.03}  # SMG: tight, not warbly
 const PITCH_SPREAD := 0.07
 const MAX_VARIANTS := 8
 ## How many world sounds can play at once, and how far away a sound is still heard (px).
