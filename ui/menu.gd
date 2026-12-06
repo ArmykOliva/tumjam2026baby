@@ -300,8 +300,13 @@ func _layout_static() -> void:
 		_logo_idle_pos().y + _logo_size().y + 32.0
 	)
 	if state == State.OPTIONS:
-		# Options panel centered, Back button underneath it.
-		options_panel.position = (s - options_panel.size) / 2.0
+		# Options panel anchored below the active logo + deepest echo, same as
+		# the menu buttons; clamped so panel + Back button fit on small windows.
+		var logo_bottom := _logo_active_pos().y + _logo_size().y + ECHO3_VERTICAL_OFFSET
+		var panel_y := maxf(s.y * BUTTON_START_Y_RATIO, logo_bottom + BUTTON_TOP_MARGIN)
+		var max_panel_y := s.y - options_panel.size.y - BUTTON_SPACING - 16.0
+		panel_y = minf(panel_y, maxf(max_panel_y, 0.0))
+		options_panel.position = Vector2((s.x - options_panel.size.x) / 2.0, panel_y)
 		back_button.position = Vector2(
 			(s.x - BUTTON_WIDTH) / 2.0,
 			options_panel.position.y + options_panel.size.y + 16.0
