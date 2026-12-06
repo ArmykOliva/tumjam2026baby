@@ -857,37 +857,20 @@ func _the_shot() -> void:
 	await outro(blood)
 
 
-## The title and the menu (the secret ending comes straight here).
+## The ending card on black, then the menu (the secret ending comes straight here).
 func outro(blood: Splatter = null) -> void:
 	visible = true
 	if _black.color.a < 1.0:
 		var dark := create_tween()
 		dark.tween_property(_black, "color", Color.BLACK, 0.6)
 		await dark.finished
-	# The title is the menu's own: drawn at the menu's size (it draws at 1280x720, the game at
-	# 640x360), in the same place, moving the same way, so when the menu takes over it simply is
-	# the menu. The screen is all black here: nothing else shows the switch.
-	var win := get_window()
-	var was := Vector2(win.content_scale_size)
-	if was.x > 0.0 and was.x < MENU_SIZE.x:
-		win.content_scale_size = MENU_SIZE
-		var k := Vector2(MENU_SIZE) / was
-		_black.size = Vector2(MENU_SIZE)
-		if blood:
-			blood.position *= k
-			blood.scale *= k
-	var title := MenuTitle.new()
-	title.setup(LOGO, Vector2(MENU_SIZE))
-	title.modulate.a = 0.0
-	add_child(title)
-	var t := create_tween().set_parallel()
-	t.tween_property(title, "modulate:a", 1.0, 1.8).set_delay(0.4)
-	t.tween_property(_black, "color", MENU_GREY, 2.2)
+	# Stay on the dark background: the ending's text slowly fades in and out on the black,
+	# then a hard cut to the main menu.
 	if blood:
-		t.tween_property(blood, "modulate:a", 0.0, 1.6)
-	await t.finished
-	await _wait(1.6)
-	Engine.set_meta(MENU_PULSE_META, title.pulse)  # the menu's logo sways on from here
+		var fade := create_tween()
+		fade.tween_property(blood, "modulate:a", 0.0, 1.6)
+		await fade.finished
+	await _show_ending_text()  # ending card on the black, right before the menu takes over
 	var game := get_node_or_null("/root/GameManager")
 	if game:
 		game.call("reset_run")
@@ -896,6 +879,50 @@ func outro(blood: Splatter = null) -> void:
 		checkpoint.call("clear")
 	get_tree().paused = false
 	get_tree().change_scene_to_file(MENU)
+
+
+# --- ending card --------------------------------------------------------------------------------
+
+const ENDING_TEXTURES := {
+	"bad": preload("res://ui/ending_bad.png"),
+	"good": preload("res://ui/ending_neutral.png"),
+	"secret": preload("res://ui/ending_good.png"),
+}
+const ENDING_FADE_TIME := 1.5
+const ENDING_HOLD_TIME := 3.0
+
+## Fades the ending's text image in on the black, holds it, fades it out.
+func _show_ending_text() -> void:
+	# Use this confrontation's own ending (set in setup), not GameManager.ending: the global
+	# is mutable and can be cleared (reset_run) before the card gets to show.
+	var key: String = ending
+	if key == "":
+		# Run may call outro() on a fresh Confrontation (secret ending) that was never setup().
+		var gm := get_node_or_null("/root/GameManager")
+		key = gm.get("ending") if gm != null else ""
+	print("Ending card: '%s'" % key)
+	if not ENDING_TEXTURES.has(key):
+		return
+	var tex: Texture2D = ENDING_TEXTURES[key]
+	# On its own topmost layer: nothing in this scene (black fade) or any other canvas
+	# layer can draw over the card while it is up.
+	var layer := CanvasLayer.new()
+	layer.layer = 1000
+	add_child(layer)
+	var img := TextureRect.new()
+	img.texture = tex
+	img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	img.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	img.modulate.a = 0.0
+	layer.add_child(img)
+	var view := get_viewport().get_visible_rect().size
+	img.position = (view - tex.get_size()) / 2.0
+	var tw := create_tween()
+	tw.tween_property(img, "modulate:a", 1.0, ENDING_FADE_TIME)
+	tw.tween_interval(ENDING_HOLD_TIME)
+	tw.tween_property(img, "modulate:a", 0.0, ENDING_FADE_TIME)
+	tw.tween_callback(layer.queue_free)
+	await tw.finished
 
 
 # --- helpers --------------------------------------------------------------------------------------
