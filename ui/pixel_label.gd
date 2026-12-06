@@ -74,6 +74,11 @@ const GLYPHS := {
 		color = value
 		queue_redraw()
 
+@export var align_center: bool = false:
+	set(value):
+		align_center = value
+		queue_redraw()
+
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_update_size()
@@ -94,8 +99,11 @@ func _update_size() -> void:
 
 func _draw() -> void:
 	var y := 0
+	var full_w := size.x if size.x > 0.0 else custom_minimum_size.x
 	for line in _lines():
 		var x := 0
+		if align_center and line.length() > 0:
+			x = maxi(0.0, (full_w - (line.length() * GLYPH_ADVANCE - 1) * pixel_scale) * 0.5)
 		for i in range(line.length()):
 			var glyph: Array = GLYPHS.get(line.substr(i, 1), GLYPHS[" "])
 			for row in range(GLYPH_H):
