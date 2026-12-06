@@ -766,7 +766,7 @@ func _first_talk() -> String:
 	else:
 		t += "<person L><name YOU>I did it! I got the honeypot!<next>"
 		t += "<person R><name THE OTHER>" + _face(1) + "Good...\nI'm proud of you.<next>"
-		t += "<person L><name YOU>What now? I really like this honeypot...\nI think we should take him home, and...<next>"
+		t += "<person L><name YOU>What now? I really like this honeypot...\nI think we should take her home, and...<next>"
 		t += "<person L>...and it won't be like last time!<next>"
 		t += "<person L>I can take care of it and... and-<next>"
 		t += "<person R><name THE OTHER>" + _face(0) + "<event flicker>No.\nNot after what you've done.<end>"
