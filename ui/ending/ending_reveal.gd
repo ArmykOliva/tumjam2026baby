@@ -18,7 +18,8 @@ extends Node
 ##             the heartbeat stops here.
 ##   +3.1      The ending text fades in under it.
 ##   +6.9      Fade to black, then Run plays the real-world replay (done).
-## Without bodies (nobody died) there is no trail: the close-up comes at 2.5.
+## Without bodies (nobody died) there is no trail: the close-up comes at 2.5. The trail is off for
+## now (SHOW_TRAIL): the replay after the reveal shows the dead.
 ## The secret ending (nobody hurt) is the quiet version: no ringing, no flicker, a soft cut, a
 ## single soft heartbeat, and she's asleep.
 ## LevelExit makes one and calls play(); it pauses the game and runs on while paused.
@@ -57,6 +58,8 @@ const CLOSEUP_AT := 2.5
 ## and the way back to him.
 const TRAIL_AT := 2.4
 const TRAIL_STOPS := 4
+## The trail is off: the replay after the reveal shows the dead (and the other says who they were).
+const SHOW_TRAIL := false
 const PULL_BACK := 0.6
 const PAN := 0.45
 const HOLD := 0.75
@@ -162,7 +165,7 @@ func play() -> void:
 	else:
 		_heart_stopped = true  # one soft beat at the cut, nothing before
 
-	_trail = [] if _secret else _find_trail()
+	_trail = _find_trail() if SHOW_TRAIL and not _secret else []
 	var seq := create_tween()
 	var at := 0.0
 	if not _secret:
@@ -218,7 +221,8 @@ func _push_in() -> void:
 	var focus := player.global_position
 	if pot:
 		focus = focus.lerp(pot.global_position, 0.35)
-	var zoom := _camera.zoom * (PUSH_ZOOM_SECRET if _secret else PUSH_ZOOM)
+	# as close as this, from where the view is (the walk out to the other has closed in already)
+	var zoom := Vector2.ONE * maxf(_camera.zoom.x * 1.15, PUSH_ZOOM_SECRET if _secret else PUSH_ZOOM)
 	var push := create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	push.tween_property(_camera, "global_position", focus, PUSH_TIME)
 	push.tween_property(_camera, "zoom", zoom, PUSH_TIME)

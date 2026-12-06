@@ -16,6 +16,12 @@ extends Node2D
 ## the first moment (see "the rewind" below).
 
 signal finished
+## The moment's words are due (when its caption would show): the ending's other says them in his
+## dialogue box (ui/ending/confrontation.gd). index: the moment's place in `moments`.
+signal comment_due(comment: String, index: int)
+
+## The cold captions under the footage. Off: only comment_due (the other speaks instead).
+var captions: bool = true
 
 ## Playback speed: a bit slower than the game.
 const SPEED := 0.85
@@ -360,7 +366,9 @@ func _process(delta: float) -> void:
 	_fire_events(before, _t)
 	if not _caption_shown and ((key.is_empty() and _t > _m.start + 0.6) or (not key.is_empty() and _t >= key.t)):
 		_caption_shown = true
-		create_tween().tween_property(_caption, "modulate:a", 1.0, 0.25)
+		if captions:
+			create_tween().tween_property(_caption, "modulate:a", 1.0, 0.25)
+		comment_due.emit(String(_m.get("comment", "")), _moment)
 	_show(_t)
 	_camera.global_position = _camera.global_position.lerp(_player.global_position, 1.0 - exp(-6.0 * delta))
 	for index in _flash.keys():

@@ -5,9 +5,11 @@ extends Node
 ##     autoload has a checkpoint for this level) goes on recording the same run, anything else
 ##     (a new game, a restart without a checkpoint, the restart after the ending) starts a new one.
 ##   - After the escape (LevelExit -> GameManager.escape): the recording stops where he reached
-##     the door, the ending reveal plays (ui/ending/ending_reveal.gd: the pot was a baby, the
-##     close-up and the ending text), then the real-world replay: the best moments, always
-##     ending with the escape. Then the ending again, and Enter restarts.
+##     the door, he walks out to the other (ui/ending/confrontation.gd), they talk, the ending
+##     reveal plays (ui/ending/ending_reveal.gd: the pot was a baby, the close-up and the ending
+##     text), then the real-world replay with the other saying each moment to his face (the best
+##     moments, always ending with the escape), and the end: the gun, the blood, the title, the
+##     menu.
 ## Deaths and captures get no replay: Enter restarts right away (GameManager).
 ##
 ## Debug builds: F4 ends the run now and plays the replay of what was recorded so far.
@@ -20,6 +22,7 @@ const ENDING_BEFORE_REPLAY := 3.0
 
 var recorder: RunRecorder
 var replay: ReplayPlayer
+var confrontation: Confrontation
 var is_over: bool = false
 
 
@@ -54,12 +57,32 @@ func _on_escaped(ending: String) -> void:
 	var text: String = GameManager.ending_text(ending)
 	var reveal := EndingReveal.find(get_tree())
 	if reveal:
-		reveal.done.connect(_play_replay.bind(text))
+		reveal.done.connect(_after_reveal.bind(ending, text))
 		return
 	# A tween on this node, so it simply stops if the level restarts meanwhile.
 	var tween := create_tween()
 	tween.tween_interval(ENDING_BEFORE_REPLAY)
-	tween.tween_callback(_play_replay.bind(text))
+	tween.tween_callback(_after_reveal.bind(ending, text))
+
+
+## After the reveal the other (ui/ending/confrontation.gd, he met him at the door) shows him the
+## replay, saying each moment to his face, and then the end: the gun, the blood, the title, the
+## menu. The secret ending has no other: the replay, its text, then the title and the menu.
+func _after_reveal(ending: String, text: String) -> void:
+	confrontation = Confrontation.find(get_tree())
+	if confrontation == null:
+		confrontation = Confrontation.new()
+		get_tree().current_scene.add_child(confrontation)
+	if ending == "secret" or not confrontation.met:
+		_play_replay(text, func() -> void:
+			await get_tree().create_timer(4.0, true, false, true).timeout
+			replay.queue_free()
+			confrontation.outro())
+		return
+	_play_replay("", func() -> void:
+		await get_tree().create_timer(0.8, true, false, true).timeout
+		replay.queue_free()
+		confrontation.resume(), confrontation)
 
 
 ## Ends the run where it is and plays the replay (F4 in debug builds).
@@ -72,10 +95,20 @@ func end_run() -> void:
 	_play_replay("Run ended")
 
 
-func _play_replay(final_text: String) -> void:
+## The replay. on_done: what comes after it (the confrontation goes on, or the title); without it
+## the text stays up and Enter restarts (F4's debug end).
+func _play_replay(final_text: String, on_done: Callable = Callable(), commentator: Confrontation = null) -> void:
 	replay = ReplayPlayer.new()
 	get_tree().current_scene.add_child(replay)
-	replay.finished.connect(func() -> void: replay.show_text(final_text + "\n\nEnter to restart"))
+	if commentator:
+		commentator.commentate(replay)  # he says it, instead of the captions
+	if on_done.is_valid():
+		replay.finished.connect(func() -> void:
+			if final_text != "":
+				replay.show_text(final_text)
+			on_done.call())
+	else:
+		replay.finished.connect(func() -> void: replay.show_text(final_text + "\n\nEnter to restart"))
 	replay.start(recorder)
 
 

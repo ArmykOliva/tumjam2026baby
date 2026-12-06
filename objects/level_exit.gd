@@ -2,8 +2,9 @@ class_name LevelExit
 extends Area2D
 ## The way out. Emits player_exited when the player walks through.
 ## It only opens for the player carrying the pot (design doc, Endings: get to the exit alive and
-## carrying the honeypot). Then walking in ends the level: he stops in the doorway, everything
-## freezes, and the illusion breaks (ui/ending/ending_reveal.gd): the pot was a baby.
+## carrying the honeypot). Then walking in ends the level: everything freezes, he walks out to
+## the other, who is waiting outside, and they talk (ui/ending/confrontation.gd); then the illusion
+## breaks (ui/ending/ending_reveal.gd): the pot was a baby.
 ## Walking up to it without the pot, the voice tells him to go back for it (Story.exit_without_pot).
 ## It glows green like an exit sign (a small EXIT plate over the door and a soft green light),
 ## brighter once he has the pot and it opens.
@@ -189,6 +190,16 @@ func _escape(player: PlayerController, forced_harm: int = -2) -> void:
 	reveal.setup(player, pot, harm, ending)
 	get_tree().current_scene.add_child(reveal)
 	GameManager.escape(ending)
+	if ending == "secret":
+		reveal.play()  # nobody is waiting for him out there
+		return
+	# The other is waiting outside: he walks out to him, they talk, and then the reveal
+	# (ui/ending/confrontation.gd; Run takes it on from there after the reveal).
+	var meeting := Confrontation.new()
+	meeting.setup(ending, harm, GameManager.enemies_killed + GameManager.patients_killed,
+			GameManager.patients_killed, GameManager.pot_throws)
+	get_tree().current_scene.add_child(meeting)
+	await meeting.meet(player, pot, self)
 	reveal.play()
 
 

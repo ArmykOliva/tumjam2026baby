@@ -16,6 +16,9 @@ extends CanvasLayer
 ## focus that side (slightly larger, nudged toward center) and unfocus the
 ## other.
 ##
+## <face_L IMG> / <face_R IMG> swap that side's sprite at once (a new expression), keeping its
+## place, size and focus. person_x_ratio places them (negative: partly past the screen edge).
+##
 ## <event NAME> emits the event signal when the text reaches it, so the scene
 ## running the dialogue can react (a whisper, a flicker of the light).
 ##
@@ -55,6 +58,8 @@ const DIALOGUE_FILE := "res://dialogue/Sample.txt"
 @export_multiline var dialogue_text := ""
 ## Loaded after <end>. Empty: stay here, only emit dialogue_finished.
 @export_file("*.tscn") var next_scene := "res://scene1.tscn"
+## How far in from their screen edge the persons stand (share of the width; negative: partly off).
+@export var person_x_ratio := PERSON_X_RATIO
 
 @onready var root: Control = $Root
 @onready var left_person: TextureRect = $Root/LeftPerson
@@ -81,6 +86,10 @@ var _right_home := Vector2.ZERO
 var _focus := ""  # "L", "R" or ""
 var _typing := false
 var _skip_typing := false
+var _person_size := {"L": 1.0, "R": 1.0}
+var _person_dim := {"L": 1.0, "R": 1.0}
+## Clicks move it on. Off: only advance() does (the ending's replay moves it with the footage).
+var takes_clicks := true
 
 func _ready() -> void:
 	_load_textures()
@@ -174,7 +183,7 @@ func _make_segment(raw: String, ends_conversation: bool) -> Dictionary:
 ## (<define_L IMG>, <define_R IMG>, <person L>, <person R>, <event NAME>).
 func _tokenize(text: String) -> Array[Dictionary]:
 	var tag_re := RegEx.new()
-	tag_re.compile("<(define_L|define_R|person|event)\\s+([^>]*)>")
+	tag_re.compile("<(define_L|define_R|face_L|face_R|person|event)\\s+([^>]*)>")
 	var parts: Array[Dictionary] = []
 	var start := 0
 	for m in tag_re.search_all(text):
@@ -205,6 +214,10 @@ func _run_conversation() -> void:
 					_define_person("L", part["value"])
 				"define_R":
 					_define_person("R", part["value"])
+				"face_L":
+					_set_face("L", part["value"])
+				"face_R":
+					_set_face("R", part["value"])
 				"person":
 					_set_focus(part["value"])
 				"event":
@@ -274,32 +287,56 @@ func _define_person(side: String, img_path: String) -> void:
 	var tw := create_tween()
 	tw.tween_property(spr, "modulate:a", 1.0, FADE_TIME)  # fade in
 
+## A new expression for that side: the texture changes at once, nothing else does.
+func _set_face(side: String, img_path: String) -> void:
+	var spr := left_person if side == "L" else right_person
+	for candidate in [img_path, "res://ui/" + img_path + ".png", "res://dialogue/" + img_path + ".png"]:
+		if ResourceLoader.exists(candidate):
+			spr.texture = load(candidate)
+			return
+	push_warning("Face sprite missing: " + img_path)
+
 func _set_focus(side: String) -> void:
 	_focus = side
 	_apply_focus()
 	focus_changed.emit(side)
 
-func _apply_focus() -> void:
+func _apply_focus(time: float = 0.25) -> void:
 	# Focused side: slightly larger, nudged toward the center, full color.
 	# Unfocused sides (including the initial state, _focus == ""): normal
 	# size/position, darkened. Pivot is bottom-center, feet stay planted.
-	var lt := create_tween().set_parallel()
-	lt.tween_property(left_person, "scale", Vector2.ONE * (FOCUS_SCALE if _focus == "L" else 1.0), 0.25)
-	lt.tween_property(left_person, "position:x", _left_home.x + (FOCUS_SHIFT if _focus == "L" else 0.0), 0.25)
-	lt.tween_property(left_person, "modulate", Color.WHITE if _focus == "L" else Color(UNFOCUSED_DARKEN, UNFOCUSED_DARKEN, UNFOCUSED_DARKEN), 0.25)
-	var rt := create_tween().set_parallel()
-	rt.tween_property(right_person, "scale", Vector2.ONE * (FOCUS_SCALE if _focus == "R" else 1.0), 0.25)
-	rt.tween_property(right_person, "position:x", _right_home.x - (FOCUS_SHIFT if _focus == "R" else 0.0), 0.25)
-	rt.tween_property(right_person, "modulate", Color.WHITE if _focus == "R" else Color(UNFOCUSED_DARKEN, UNFOCUSED_DARKEN, UNFOCUSED_DARKEN), 0.25)
+	# On top of that each side's own size and light (set_person_look).
+	for side in ["L", "R"]:
+		var spr := left_person if side == "L" else right_person
+		var home := _left_home if side == "L" else _right_home
+		var focused: bool = _focus == side
+		var shade: float = (1.0 if focused else UNFOCUSED_DARKEN) * float(_person_dim[side])
+		var t := create_tween().set_parallel()
+		t.tween_property(spr, "scale", Vector2.ONE * (FOCUS_SCALE if focused else 1.0) * float(_person_size[side]), time)
+		t.tween_property(spr, "position:x", home.x + (FOCUS_SHIFT if focused else 0.0) * (1.0 if side == "L" else -1.0), time)
+		t.tween_property(spr, "modulate", Color(shade, shade, shade), time)
+
+## One side's own size (times the focus size, from the bottom middle) and light (times the focus
+## light), eased in over `time` s. The ending: the other grows over the player, who shrinks and dims.
+func set_person_look(side: String, size_mult: float, light: float = 1.0, time: float = 0.25) -> void:
+	_person_size[side] = size_mult
+	_person_dim[side] = light
+	_apply_focus(time)
+
+## Moves the conversation on as a click would: the rest of the line at once, or the next line.
+func advance() -> void:
+	if _typing:
+		_skip_typing = true
+	else:
+		clicked.emit()
 
 func _input(event: InputEvent) -> void:
+	if not takes_clicks:
+		return
 	if event is InputEventMouseButton \
 			and event.pressed \
 			and event.button_index == MOUSE_BUTTON_LEFT:
-		if _typing:
-			_skip_typing = true  # skip to the end of the current text
-		else:
-			clicked.emit()  # proceed past <next> / <end>
+		advance()  # the rest of the line, or past <next> / <end>
 
 func _process(delta: float) -> void:
 	_bounce_t += delta
@@ -361,9 +398,9 @@ func _layout_person(side: String) -> void:
 	if s == Vector2.ZERO:
 		s = get_viewport().get_visible_rect().size
 	var bar_top := s.y - s.y * BAR_HEIGHT_RATIO
-	var home := Vector2(s.x * PERSON_X_RATIO, bar_top - spr.size.y) \
+	var home := Vector2(s.x * person_x_ratio, bar_top - spr.size.y) \
 		if side == "L" \
-		else Vector2(s.x * (1.0 - PERSON_X_RATIO) - spr.size.x, bar_top - spr.size.y)
+		else Vector2(s.x * (1.0 - person_x_ratio) - spr.size.x, bar_top - spr.size.y)
 	if side == "L":
 		_left_home = home
 	else:

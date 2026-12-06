@@ -361,13 +361,15 @@ static func best_moments() -> Array:
 	if chosen.is_empty() and last and last.pickup_time >= 0.0:
 		chosen.append({"life": last, "start": maxf(0.0, last.pickup_time - 1.0),
 			"end": minf(last.time, last.pickup_time + 2.5), "score": 0.0, "key": {},
-			"caption": "He picked her up.", "worst": false, "escape": false})
+			"caption": "He picked her up.", "comment": "You picked her up.\nGently, for once.",
+			"worst": false, "escape": false})
 	chosen.sort_custom(func(a, b) -> bool:
 		return a.start < b.start if a.life == b.life else (a.life as Life).index < (b.life as Life).index)
 	if last and last.escape_time >= 0.0:
 		chosen.append({"life": last, "start": maxf(0.0, last.escape_time - ESCAPE_LEAD_IN),
 			"end": last.time + 0.4, "score": 0.0, "key": {}, "first": last.escape_time,
-			"last": last.escape_time, "caption": "He walked out with her.", "worst": false,
+			"last": last.escape_time, "caption": "He walked out with her.",
+			"comment": "And then you walked out with her.\nStraight to me.", "worst": false,
 			"escape": true})
 	# Clips that overlap are cut where one ends and the next begins (halfway between their
 	# events): they play straight on, one after the other (`follows`: no cut to black).
@@ -405,7 +407,8 @@ static func _moment_of(l: Life, group: Array) -> Dictionary:
 		end = minf(l.time, start + MAX_LENGTH)
 	return {"life": l, "start": start, "end": end, "score": score, "key": key,
 		"first": group[0].t, "last": group[-1].t,
-		"caption": caption_of(key, kills, group), "worst": false, "escape": false}
+		"caption": caption_of(key, kills, group), "comment": comment_of(key, kills, group),
+		"worst": false, "escape": false}
 
 
 ## A few cold words for what happened.
@@ -445,6 +448,46 @@ static func caption_of(key: Dictionary, kills: int, group: Array) -> String:
 			return "The baby hit the wall."
 		"splash":
 			return "He threw the baby at them."
+	return ""
+
+
+## What the other (his alter ego, ui/ending/confrontation.gd) says over the same moment in the
+## ending's replay: the caption's facts, to his face.
+static func comment_of(key: Dictionary, kills: int, group: Array) -> String:
+	var throws := 0
+	for event in group:
+		throws += 1 if event.type == "throw" else 0
+	match key.get("type", ""):
+		"kill":
+			var who := _who(key.get("victim", ""), key.kind)
+			if key.kind == "patient":
+				match key.get("state", -1):
+					Patient.State.HIDING:
+						return "You killed a mother.\nShe was hiding."
+					Patient.State.PANIC:
+						return "She was running away from you.\nYou shot her anyway."
+				return "That one was a mother.\nShe never saw you coming."
+			if kills > 1:
+				if key.get("by_pot", false):
+					return "%d people. You threw the baby\nat them to do it." % kills
+				return "%d people in seconds.\nYou got good at it." % kills
+			if key.get("by_pot", false):
+				return "You threw your daughter at him.\nLike a grenade."
+			if String(key.get("victim", "")).begins_with("doctor"):
+				return "A doctor.\nHe had nothing in his hands."
+			return "%s\nJust doing his job." % who
+		"punch":
+			if key.kind == "patient":
+				return "She was already dead.\nYou kept hitting her."
+			return "He was already dead.\nYou kept hitting him."
+		"throw":
+			return "You threw the baby." if throws < 2 else "You threw the baby.\nAgain."
+		"block":
+			return "You held her up as a shield.\nYour own child."
+		"wall":
+			return "Her head hit the wall.\nYou didn't even look."
+		"splash":
+			return "You threw her at them.\nAnd it worked, didn't it?"
 	return ""
 
 

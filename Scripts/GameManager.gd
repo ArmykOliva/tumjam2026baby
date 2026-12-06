@@ -113,13 +113,19 @@ func start_combat() -> void:
 	get_tree().call_group("alarm", "set_on", true)
 
 
-## The player died. Enter restarts the level from here.
+## When the player died (ms): a click restarts only a moment after, not the held trigger.
+var _over_at := 0
+const CLICK_DELAY_MS := 700
+
+
+## The player died. Enter (or a click) restarts the level from here.
 func game_over(reason: String = "shot") -> void:
 	if is_game_over:
 		return
 
 	is_game_over = true
 	game_over_reason = reason
+	_over_at = Time.get_ticks_msec()
 	game_over_started.emit()
 
 
@@ -166,6 +172,12 @@ func ending_text(the_ending: String, level: int = -1) -> String:
 ## Reloads the current level from the start. This node lives on between scenes, so its own
 ## state is reset here too, or the enemies would start the new run already hostile.
 func restart() -> void:
+	reset_run()
+	get_tree().reload_current_scene()
+
+
+## Back to the state of a run that hasn't started (the ending does this before the menu).
+func reset_run() -> void:
 	is_combat_active = false
 	is_game_over = false
 	game_over_reason = ""
@@ -181,13 +193,17 @@ func restart() -> void:
 	_pot = null
 	_pot_velocity = Vector2.ZERO
 	get_tree().paused = false
-	get_tree().reload_current_scene()
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not is_game_over:
-		return
-	if event is InputEventKey and event.pressed and not event.echo \
-			and event.keycode in [KEY_ENTER, KEY_KP_ENTER]:
+	if not is_game_over or game_over_reason == "escaped":
+		return  # the ending plays to the end and goes to the menu itself
+	var enter: bool = event is InputEventKey and event.pressed and not event.echo \
+			and event.keycode in [KEY_ENTER, KEY_KP_ENTER]
+	# a click too, but not one still held from the fight (only a moment after dying)
+	var click: bool = event is InputEventMouseButton and event.pressed \
+			and event.button_index == MOUSE_BUTTON_LEFT \
+			and Time.get_ticks_msec() - _over_at > CLICK_DELAY_MS
+	if enter or click:
 		get_viewport().set_input_as_handled()
 		restart()

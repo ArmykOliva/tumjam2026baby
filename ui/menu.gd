@@ -48,6 +48,8 @@ const ECHO3_PHASE := 3*PI/2
 ## The menu is laid out for a window this big. The game draws at 640x360 and scales up, so while
 ## the menu shows, the window draws at this size instead (put back when the menu goes).
 const DESIGN_SIZE := Vector2i(1280, 720)
+## Engine meta the ending's title leaves: where the logo's sway (pulse_t) was.
+const PULSE_META := "menu_pulse"
 
 enum State { IDLE, ACTIVE, OPTIONS }
 
@@ -76,8 +78,11 @@ var _game_size := Vector2i.ZERO
 
 func _enter_tree() -> void:
 	var win := get_window()
-	_game_size = win.content_scale_size
-	if _game_size != Vector2i.ZERO and _game_size.x < DESIGN_SIZE.x:
+	# the game's own size, from the project (the ending's title may have switched to the menu's
+	# size already, to hand over without a jump)
+	_game_size = Vector2i(ProjectSettings.get_setting("display/window/size/viewport_width", 640),
+			ProjectSettings.get_setting("display/window/size/viewport_height", 360))
+	if win.content_scale_size.x < DESIGN_SIZE.x:
 		win.content_scale_size = DESIGN_SIZE
 
 func _exit_tree() -> void:
@@ -117,7 +122,12 @@ func _ready() -> void:
 	back_button.modulate.a = 0.0
 
 	root.resized.connect(_on_resized)
-	_enter_idle()
+	# Where the logo's sway was if the ending's title (ui/ending/confrontation.gd) handed over: it
+	# goes on from there, so the title just becomes the menu.
+	if Engine.has_meta(PULSE_META):
+		pulse_t = float(Engine.get_meta(PULSE_META))
+		Engine.remove_meta(PULSE_META)
+	_enter_idle(false)  # the logo stands centred from the first frame, no glide in
 	call_deferred("_on_resized")
 
 func _make_echo_layer(darken: float) -> TextureRect:
@@ -185,7 +195,7 @@ func _on_cursor_activity() -> void:
 	else:
 		idle_time = 0.0
 
-func _enter_idle() -> void:
+func _enter_idle(animate: bool = true) -> void:
 	state = State.IDLE
 	idle_time = 0.0
 	_stagger_running = false
@@ -195,7 +205,10 @@ func _enter_idle() -> void:
 	for button in buttons:
 		button.fade_out()
 	_layout_static()
-	_tween_logo(_logo_target_pos())
+	if animate:
+		_tween_logo(_logo_target_pos())
+	else:
+		_set_logo_pos(_logo_target_pos())
 
 func _enter_options() -> void:
 	state = State.OPTIONS
@@ -248,9 +261,12 @@ func _logo_size() -> Vector2:
 	return logo.custom_minimum_size
 
 func _root_size() -> Vector2:
-	if root.size != Vector2.ZERO:
-		return root.size
-	return get_viewport().get_visible_rect().size
+	# The root fills the screen; the screen's own size is right even on the first frame, before
+	# the root has caught up with the switch to the menu's size.
+	var view := get_viewport().get_visible_rect().size
+	if view != Vector2.ZERO:
+		return view
+	return root.size
 
 func _logo_idle_pos() -> Vector2:
 	return (_root_size() - _logo_size()) / 2.0

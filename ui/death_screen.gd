@@ -118,7 +118,7 @@ func play(reason: String) -> void:
 	_key = Control.new()
 	_key.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_again.add_child(_key)
-	var key_text := _label("ENTER", 2, Color(0.08, 0.03, 0.03))
+	var key_text := _label("ENTER / CLICK", 2, Color(0.08, 0.03, 0.03))
 	var pad := Vector2(5, 4)
 	var cap := _rect(HONEY, Rect2(Vector2.ZERO, key_text.size + pad * 2.0), _key)
 	_rect(Color(0.55, 0.34, 0.05), Rect2(Vector2(0, cap.size.y), Vector2(cap.size.x, 2)), _key)  # the key's side
