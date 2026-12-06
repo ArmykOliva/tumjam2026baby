@@ -36,6 +36,7 @@ window/size/viewport_height=360
 window/size/window_width_override=1280
 window/size/window_height_override=720
 window/size/mode=3
+window/size/mode.web=0
 window/stretch/mode="viewport"
 mouse_cursor/custom_image="res://ui/crosshair.png"
 mouse_cursor/custom_image_hotspot=Vector2(12, 12)
