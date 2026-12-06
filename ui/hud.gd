@@ -16,6 +16,8 @@ const MARGIN := 8.0
 const GAP := 8.0
 ## Between the HP cells and the slots under them.
 const SLOTS_GAP := 4.0
+## Between the HP cells and the dash meter under them.
+const DASH_GAP := 3.0
 const SLIDE := 24.0
 const SLIDE_TIME := 0.18
 ## For this long after the level loads the health just shows (a checkpoint sets it after loading).
@@ -37,6 +39,7 @@ var _mag_in: bool = false
 var _pumped: bool = false
 var _message_text := ""
 var _death: DeathScreen
+var _dash: DashMeter
 var _time := 0.0
 
 
@@ -50,6 +53,12 @@ func _ready() -> void:
 	_hp.position = Vector2(MARGIN, MARGIN)
 	_hp.scale = Vector2(0.5, 0.5)
 	add_child(_hp)
+	_dash = DashMeter.new()
+	_dash.name = "DashMeter"
+	_dash.scale = Vector2(0.5, 0.5)
+	_dash.position = Vector2(MARGIN, MARGIN + HPCells.CELL.y * 0.5 + DASH_GAP)
+	add_child(_dash)
+	_dash.visible = false
 	_slots = GunSlots.new()
 	_slots.name = "GunSlots"
 	_slots.scale = Vector2(0.5, 0.5)
@@ -110,6 +119,8 @@ func _process(delta: float) -> void:
 	if _time < SETTLE_TIME:
 		_hp.snap()
 	_hp.set_hp(player.health, player.max_health)
+	_dash.visible = true
+	_dash.set_charge(1.0 - player.dash_cooldown_left / maxf(player.dash_cooldown, 0.01))
 	# No gun on show until he has had the pot: he walks in unarmed.
 	if not player.has_had_pot or player.gun == null:
 		_slots.visible = false
@@ -144,6 +155,7 @@ func _set_message(text: String) -> void:
 
 
 func _hide_all() -> void:
+	_dash.visible = false
 	_hp.visible = false
 	_slots.visible = false
 	_show_kind("")

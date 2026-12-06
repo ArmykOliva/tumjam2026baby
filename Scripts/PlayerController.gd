@@ -252,46 +252,58 @@ func is_dashing() -> bool:
 	return dash_left > 0.0
 
 
-## The dash is back: a short chime, a honey ring going out from him and a warm flash on him.
+## The dash is back (the HUD's dash meter fills and pops too): the whoosh backwards into a small pop,
+## his body flashes white for a moment and a few honey sparks jump off him.
 func _dash_ready() -> void:
 	Sfx.play("dash_ready")
-	modulate = Color(1.9, 1.6, 0.9)
-	create_tween().tween_property(self, "modulate", Color.WHITE, 0.22)
+	if sprite:  # the body only (the look's), not the gun or the legs
+		sprite.modulate = Color(2.4, 2.4, 2.4)
+		create_tween().tween_property(sprite, "modulate", Color.WHITE, 0.12)
 	var scene := get_tree().current_scene
 	if scene == null:
 		return
-	# on a layer that follows the camera, so the level's darkness doesn't swallow it
+	# on a layer that follows the camera, so the level's darkness doesn't swallow them
 	var layer := CanvasLayer.new()
 	layer.name = "DashReady"
 	layer.follow_viewport_enabled = true
 	layer.layer = 2
 	scene.add_child(layer)
-	var ring := DashRing.new()
-	ring.target = self
-	layer.add_child(ring)
+	var sparks := DashSparks.new()
+	sparks.position = global_position.round()
+	layer.add_child(sparks)
 
 
-## The ring of _dash_ready: goes out from him and fades, following him as he moves.
-class DashRing extends Node2D:
-	const TIME := 0.35
-	var target: Node2D
+## The sparks of _dash_ready: whole pixels jumping out from him, slowing and going out.
+class DashSparks extends Node2D:
+	const TIME := 0.28
+	const COUNT := 10
 	var _t: float = 0.0
+	var _bits: Array = []  # [position, velocity, colour]
+
+	func _ready() -> void:
+		var turn := randf() * TAU
+		for i in COUNT:
+			var dir := Vector2.from_angle(turn + TAU * i / COUNT + randf_range(-0.2, 0.2))
+			var colour := Color(1.0, 0.8, 0.15) if i % 3 == 0 else Color(1.0, 1.0, 0.95)
+			_bits.append([dir * 6.0, dir * randf_range(85.0, 125.0), colour])
 
 	func _process(delta: float) -> void:
 		_t += delta
 		if _t >= TIME:
 			get_parent().queue_free()
 			return
-		if is_instance_valid(target):
-			position = target.global_position
+		for bit in _bits:
+			bit[0] += bit[1] * delta
+			bit[1] *= pow(0.02, delta)  # they slow down fast
 		queue_redraw()
 
 	func _draw() -> void:
 		var k := _t / TIME
-		var out := 1.0 - pow(1.0 - k, 3.0)
-		var a := 1.0 - k
-		draw_arc(Vector2.ZERO, lerpf(5.0, 20.0, out), 0.0, TAU, 40, Color(1.0, 0.75, 0.25, a), 2.0)
-		draw_arc(Vector2.ZERO, lerpf(3.0, 14.0, out), 0.0, TAU, 32, Color(1.0, 0.95, 0.8, a * 0.6), 1.0)
+		for bit in _bits:
+			var size := 2.0 if k < 0.8 else 1.0
+			var colour: Color = bit[2]
+			colour.a = 1.0 - k * k
+			draw_rect(Rect2((bit[0] as Vector2).round(), Vector2(size, size)), colour)
 
 
 ## A quiet step every STEP_TIME while he walks (not while dashing: the dash has its whoosh).
