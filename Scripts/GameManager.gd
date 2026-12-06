@@ -195,6 +195,15 @@ func reset_run() -> void:
 	get_tree().paused = false
 
 
+## F11: full screen on and off, anywhere (it starts full screen: project.godot, display/window/size/mode).
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F11:
+		var full := DisplayServer.window_get_mode() in [DisplayServer.WINDOW_MODE_FULLSCREEN,
+				DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
+		get_viewport().set_input_as_handled()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_game_over or game_over_reason == "escaped":
 		return  # the ending plays to the end and goes to the menu itself
