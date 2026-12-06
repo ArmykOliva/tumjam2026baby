@@ -9,7 +9,7 @@ const CREDITS_FILE := "res://ui/Credits.txt"
 const HEX_PATH := "res://ui/option_hex.png"
 const CHECKED_PATH := "res://ui/option_checked.png"
 const ROW_HEIGHT := 48.0
-const LABEL_WIDTH := 140.0
+const LABEL_WIDTH := 60.0
 const LABEL_GAP := 2.0  # tiny space between a label and its control
 const PANEL_WIDTH := 360.0
 
@@ -60,13 +60,15 @@ func _build_rows() -> void:
 			add_child(control)
 
 		# Center the row (label + gap + control) horizontally in the panel.
+		# SCREEN SHAKE gets a wider label column so the text doesn't overlap.
+		var label_w := 200.0 if row_name == "SCREEN SHAKE" else LABEL_WIDTH
 		var control_w := control.size.x if control != null else 0.0
-		var row_w := LABEL_WIDTH + LABEL_GAP + control_w if control != null else label.size.x
+		var row_w := label_w + LABEL_GAP + control_w if control != null else label.size.x
 		var x_off := (PANEL_WIDTH - row_w) / 2.0
 		label.position = Vector2(x_off, y + (ROW_HEIGHT - label.size.y) / 2.0)
 		if control != null:
 			control.position = Vector2(
-				x_off + LABEL_WIDTH + LABEL_GAP,
+				x_off + label_w + LABEL_GAP,
 				y + (ROW_HEIGHT - control.size.y) / 2.0
 			)
 		y += ROW_HEIGHT
