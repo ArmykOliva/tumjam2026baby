@@ -285,12 +285,19 @@ func _track_beat() -> void:
 # --- players, bus, fades ----------------------------------------------------------------------
 
 func _make_bus() -> void:
+	# Music -> BGM -> Master: the options menu's BGM slider sets BGM (ui/options_menu.gd), the
+	# fades here work on Music, so neither undoes the other.
+	if AudioServer.get_bus_index("BGM") == -1:
+		AudioServer.add_bus()
+		var bgm := AudioServer.bus_count - 1
+		AudioServer.set_bus_name(bgm, "BGM")
+		AudioServer.set_bus_send(bgm, "Master")
 	_bus_index = AudioServer.get_bus_index("Music")
 	if _bus_index == -1:
 		AudioServer.add_bus()
 		_bus_index = AudioServer.bus_count - 1
 		AudioServer.set_bus_name(_bus_index, "Music")
-		AudioServer.set_bus_send(_bus_index, "Master")
+	AudioServer.set_bus_send(_bus_index, "BGM")
 	_muffle = AudioEffectLowPassFilter.new()
 	_muffle.cutoff_hz = 20000.0
 	AudioServer.add_bus_effect(_bus_index, _muffle)

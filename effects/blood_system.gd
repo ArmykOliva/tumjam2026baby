@@ -169,7 +169,7 @@ func flash(node: Node) -> void:
 
 
 func shake(strength: float) -> void:
-	if screen_shake_enabled:
+	if screen_shake_enabled and GameManager.screen_shake:
 		_shake = maxf(_shake, strength)
 
 

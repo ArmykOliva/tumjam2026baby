@@ -18,7 +18,9 @@ signal back_requested
 var shake_enabled := true:
 	set(v):
 		shake_enabled = v
-		_checked.visible = v
+		GameManager.screen_shake = v  # the game's camera shake (BloodSystem.shake)
+		if _checked:
+			_checked.visible = v
 
 var bgm_slider: VolSlider
 var sfx_slider: VolSlider
@@ -110,7 +112,7 @@ func _make_toggle() -> Control:
 	_checked.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_checked.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_checked.size = Vector2(32, 32)
-	_checked.visible = shake_enabled
+	shake_enabled = GameManager.screen_shake  # shows the game's setting (and sets _checked)
 	toggle.add_child(_checked)
 	toggle.gui_input.connect(func(event: InputEvent) -> void:
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
