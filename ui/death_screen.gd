@@ -3,7 +3,7 @@ extends Control
 ## What shows when the player dies (the HUD calls play()): a row of 10 blood
 ## splats stamped across a 384x128 area slightly below the middle of the
 ## screen, then "YOU DIED..." in black on top, and a pulsing
-## "ENTER TO TRY AGAIN" tooltip underneath.
+## "ENTER OR CLICK TO TRY AGAIN" tooltip underneath (GameManager takes the click).
 ##
 ## Splats come from death_splats (4 sprites in 64x64 boxes, side by side).
 ## Godot can't read .ase, so it loads res://ui/death_splats.png (export it
@@ -47,7 +47,7 @@ func _ready() -> void:
 	_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_title)
 	_tooltip = PixelLabel.new()
-	_tooltip.text = "ENTER to try again"
+	_tooltip.text = "ENTER or CLICK to try again"
 	_tooltip.pixel_scale = 2
 	_tooltip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_tooltip)
