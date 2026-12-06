@@ -17,6 +17,8 @@ signal enemy_spawned(enemy: Enemy)
 @export var start_delay: float = 1.0
 ## It wakes when the player (or a hunting enemy) is this close, in pixels.
 @export var wake_radius: float = 320.0
+## How much longer than wake_radius the walk to him may be (round furniture and corners).
+const WALK_SLACK := 1.3
 ## Seconds between one enemy and the next.
 @export var spawn_interval: float = 1.5
 ## How far in front of the door they appear, in pixels.
@@ -66,16 +68,35 @@ func spawn_point() -> Vector2:
 	return global_position + Vector2.from_angle(global_rotation) * spawn_distance
 
 
-## The fight is here: the player is near, or an enemy near the door is hunting him.
+## The fight is here: the player is near, or an enemy near the door is hunting him. Near means on
+## the door's side, by walking: in the room behind the wall it doesn't wake (the enemies would come
+## out already knowing where he is, as if they'd seen him through the wall).
 func _should_wake() -> bool:
 	var player := get_tree().get_first_node_in_group("player") as Node2D
-	if player and player.global_position.distance_to(global_position) <= wake_radius:
+	if player and _near(player.global_position):
 		return true
 	for node in get_tree().get_nodes_in_group("enemies"):
 		var enemy := node as Enemy
-		if enemy and enemy.is_hunting() and enemy.global_position.distance_to(global_position) <= wake_radius:
+		if enemy and enemy.is_hunting() and _near(enemy.global_position):
 			return true
 	return false
+
+
+## Within wake_radius of the doorway, counted along the floor (a wall in between makes it far).
+func _near(at: Vector2) -> bool:
+	var from := spawn_point()
+	if from.distance_to(at) > wake_radius:
+		return false
+	var map := get_world_2d().navigation_map
+	if NavigationServer2D.map_get_iteration_id(map) == 0:
+		return true
+	var path := NavigationServer2D.map_get_path(map, from, at, true)
+	if path.is_empty():
+		return false
+	var length := 0.0
+	for i in range(1, path.size()):
+		length += path[i - 1].distance_to(path[i])
+	return length <= wake_radius * WALK_SLACK
 
 
 func _start() -> void:
