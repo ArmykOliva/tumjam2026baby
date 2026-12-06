@@ -110,7 +110,12 @@ func _make_sign() -> void:
 	var area_shape := get_node_or_null("CollisionShape2D") as CollisionShape2D
 	if area_shape and area_shape.shape is RectangleShape2D:
 		half_door = (area_shape.shape as RectangleShape2D).size.y / 2.0
-	_sign.position = Vector2(-plate.size.x / 2.0, -half_door - plate.size.y - 3.0).round()
+	# just inside the room from the door (the exit's -Y is the room side), kept upright whichever
+	# wall the exit is in
+	_sign.position = Vector2(0.0, -half_door - plate.size.y / 2.0 - 3.0)
+	_sign.rotation = -rotation
+	for part in [rim, plate]:
+		part.position -= (plate.size / 2.0).round()
 
 
 func _make_barrier() -> void:

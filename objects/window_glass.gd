@@ -3,7 +3,8 @@ extends StaticBody2D
 ## The pane in a window tile (wall tiles with the "destructible" custom data). A wall (layer 1) for
 ## walking, the pot and the blood, but bullets go through glass: the first one shatters it. The window
 ## tile goes, glass flies out along the shot and stays on the floor, and jagged bits stay in the frame.
-## The empty frame still keeps everyone in. A punch or a slap breaks it too.
+## An outer window's empty frame still keeps everyone in; an inner one (a room on both sides) can
+## be climbed through once it's broken. A punch or a slap breaks it too.
 ## Put one on every window tile, lying along the wall (rotate it 90 degrees on a vertical wall).
 ##
 ## Bullets call WindowGlass.through() every step and WindowGlass.lets_through() when they touch
@@ -48,6 +49,11 @@ func shatter(direction: Vector2) -> void:
 	var layer := _tile_layer_at(self, global_position)
 	if layer:
 		layer.erase_cell(layer.local_to_map(layer.to_local(global_position)))
+	if _between_rooms():
+		# a room on both sides: the empty frame can be climbed through
+		var shape := get_node_or_null("CollisionShape2D") as CollisionShape2D
+		if shape:
+			shape.set_deferred("disabled", true)
 	_glass_burst(self, global_position, direction, rotation, material if material else (layer.material if layer else null))
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
@@ -56,6 +62,27 @@ func shatter(direction: Vector2) -> void:
 		for i in rng.randi_range(1, 3):
 			_teeth.append(Vector3(side, rng.randf_range(1.5, 4.5), rng.randf_range(-2.0, 2.0)))
 	queue_redraw()
+
+
+## Floor (and no wall) on both sides of this window: it's between two rooms, not on the outside.
+func _between_rooms() -> bool:
+	var level := get_tree().current_scene if is_inside_tree() else null
+	var floor_l := level.get_node_or_null("Floor") as TileMapLayer if level else null
+	var walls := level.get_node_or_null("Walls") as TileMapLayer if level else null
+	if floor_l == null:
+		return false
+	# cells as the level uses them (16 px from the origin); the Floor layer itself sits half a tile
+	# up and left, so its own local_to_map would be off by one
+	var cell := _key(global_position)
+	# the pane lies along the wall: the rooms are across it
+	var across := Vector2i(0, 1) if absf(sin(global_rotation)) < 0.5 else Vector2i(1, 0)
+	for side in [across, -across]:
+		var c: Vector2i = cell + side
+		if floor_l.get_cell_source_id(c) < 0:
+			return false
+		if walls and walls.get_cell_source_id(c) >= 0:
+			return false
+	return true
 
 
 func _draw() -> void:
