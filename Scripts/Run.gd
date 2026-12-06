@@ -135,10 +135,29 @@ func debug_reveal(harm: int) -> bool:
 	return true
 
 
+## Debug (0): teleport the player to the left of the level's exit door.
+func _debug_teleport_to_exit() -> void:
+	var player := get_tree().get_first_node_in_group("player") as PlayerController
+	var exits := get_tree().current_scene.find_children("*", "LevelExit", true, false)
+	if player == null or player.is_dead or exits.is_empty():
+		return
+	var exit := exits[0] as LevelExit
+	var left := -48.0
+	var shape := exit.get_node_or_null("CollisionShape2D") as CollisionShape2D
+	if shape and shape.shape is RectangleShape2D:
+		left = -(shape.shape as RectangleShape2D).size.x * 0.5 - 16.0
+	player.velocity = Vector2.ZERO
+	player.global_position = exit.global_position + Vector2(left, 0.0)
+	print("Teleport to exit (0): %s" % player.global_position)
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo and OS.is_debug_build()):
 		return
-	if event.keycode == KEY_F4 and not is_over:
+	if event.keycode == KEY_0 and not is_over:
+		get_viewport().set_input_as_handled()
+		_debug_teleport_to_exit()
+	elif event.keycode == KEY_F4 and not is_over:
 		get_viewport().set_input_as_handled()
 		end_run()
 	elif event.keycode == KEY_V and not is_over:
