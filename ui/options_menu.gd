@@ -32,7 +32,8 @@ func _ready() -> void:
 func _build_rows() -> void:
 	var rows := ["BGM", "SFX", "SCREEN SHAKE", "CREDITS"]
 	var credits := _read_credits()
-	var total_h := rows.size() * ROW_HEIGHT + credits.size() * 18.0 + 16.0
+	var credit_lines := credits.split("\n")
+	var total_h := rows.size() * ROW_HEIGHT + credit_lines.size() * 18.0 + 16.0
 	custom_minimum_size = Vector2(PANEL_WIDTH, total_h)
 	size = custom_minimum_size
 
