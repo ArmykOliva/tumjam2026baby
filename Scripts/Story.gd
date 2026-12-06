@@ -377,7 +377,7 @@ func _on_dialogue_event(event_name: String) -> void:
 
 const PROMPTS := {
 	"shoot": ["lmb", "LMB", "SHOOT"],
-	"throw": ["rmb_tap", "TAP RMB", "THROW THE HONEYPOT. IT KILLS"],
+	"throw": ["lmb", "HOLD RMB + LMB", "THROW THE HONEYPOT. IT KILLS"],
 	"hold": ["rmb_hold", "HOLD RMB", "BLOCK BULLETS WITH IT"],
 	"block": ["rmb_hold", "HOLD RMB", "BLOCK THEIR BULLETS WITH THE HONEYPOT"],
 	"move": ["key", "WASD", "MOVE"],

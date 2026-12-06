@@ -6,9 +6,9 @@ extends CharacterBody2D
 ##     (held down for the SMG), R reloads, the mouse wheel or 1 / 2 / 3 switch guns. Until he first
 ##     picks up the honeypot the gun stays lowered: no shooting, no reloading.
 ##   - Reloading plays the gun's player_reload_body along the reload (Pistol.reload_frame()).
-##   - The honeypot (RMB, or Shift on a touchpad): a short tap throws it at the cursor; held, it is
-##     raised as a shield for as long as it's held, and lowered when let go. No shooting while
-##     it's raised.
+##   - The honeypot (RMB, or Shift on a touchpad): held, it is raised as a shield for as long as
+##     it's held, and lowered when let go; LMB while it's up throws it at the cursor. No shooting
+##     while it's raised.
 ##   - E strikes with the gun (a pistol-whip, a stock jab with the SMG or shotgun): the body plays
 ##     the strike sheet, the blow lands on the swing frame and hits whatever is in front of him, and
 ##     makes a mess of any body on the floor there. It puts a reload away half done.
@@ -69,10 +69,6 @@ const TOUCH_MASK := 4 | 8
 @export var switch_time: float = 0.12
 ## How fast the shove of a gun's recoil dies away (px/s per second).
 @export var recoil_damping: float = 2000.0
-
-@export_group("Honeypot")
-## RMB / Shift let go before this (s) throws the pot; held longer, the pot is raised as a shield.
-@export var pot_tap_time: float = 0.2
 
 @export_group("Sprites")
 ## Before the pot is picked up (the gun in hand). Guns with their own player_body use that instead.
@@ -136,8 +132,6 @@ var melee_cooldown_left: float = 0.0
 var _trail_wait: float = 0.0
 ## The shove of the last shot, added to his movement until it dies away.
 var _recoil: Vector2 = Vector2.ZERO
-## How long RMB / Shift has been held with the pot on his shoulder (s); negative when it isn't.
-var _pot_hold: float = -1.0
 ## Seconds into the strike (E); negative when he isn't striking.
 var _strike_age: float = -1.0
 ## The strike's sheet, picked when it starts; and whether its blow has landed yet.
@@ -146,6 +140,15 @@ var _strike_landed: bool = false
 ## Soft footsteps while he walks: seconds until the next one (audio/sfx footstep).
 const STEP_TIME := 0.27
 var _step_wait: float = 0.0
+
+
+## The mouse cursor while he's in a level (the menu and the intro keep the normal pointer).
+const CROSSHAIR := preload("res://ui/crosshair.png")
+const CROSSHAIR_HOTSPOT := Vector2(12, 12)
+
+
+func _enter_tree() -> void:
+	Input.set_custom_mouse_cursor(CROSSHAIR, Input.CURSOR_ARROW, CROSSHAIR_HOTSPOT)
 
 
 func _ready() -> void:
@@ -403,8 +406,10 @@ func handle_attack() -> void:
 	# A big gun with nothing left in it or in reserve: he drops it and goes back to the pistol.
 	if gun and gun != pistol and gun.is_spent():
 		_drop_spent_gun()
-	# The raised pot takes both hands.
+	# The raised pot takes both hands: LMB throws it.
 	if is_pot_raised():
+		if Input.is_action_just_pressed("Shoot"):
+			throw_pot()
 		return
 
 	if Input.is_action_just_pressed("Melee") and melee_cooldown_left <= 0.0:
@@ -431,29 +436,11 @@ func handle_attack() -> void:
 
 # --- Honeypot ------------------------------------------------------------------
 
-## RMB (or Shift on a touchpad) with the pot on his shoulder: a tap throws it at the cursor,
-## held past pot_tap_time it goes up as a shield until let go. While it is up the gun is put away.
-func handle_pot(delta: float) -> void:
-	if carried_pot == null:
-		_pot_hold = -1.0
-	else:
-		var held := Input.is_action_pressed("RaisePot")
-		if Input.is_action_just_pressed("RaisePot"):
-			_pot_hold = 0.0
-		if _pot_hold >= 0.0:
-			if held:
-				_pot_hold += delta
-				if _pot_hold >= pot_tap_time:
-					carried_pot.set_raised(true)
-			else:
-				# let go: after a tap it flies, after a hold it comes down
-				if _pot_hold < pot_tap_time and not carried_pot.is_raised:
-					throw_pot()
-				elif carried_pot:
-					carried_pot.set_raised(false)
-				_pot_hold = -1.0
-		elif not held and carried_pot.is_raised:
-			carried_pot.set_raised(false)
+## RMB (or Shift on a touchpad) with the pot on his shoulder: held, it goes up as a shield until
+## let go; LMB while it is up throws it (handle_attack). While it is up the gun is put away.
+func handle_pot(_delta: float) -> void:
+	if carried_pot:
+		carried_pot.set_raised(Input.is_action_pressed("RaisePot"))
 	gun.visible = not is_pot_raised()
 
 
