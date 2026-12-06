@@ -147,10 +147,13 @@ var _strike_landed: bool = false
 const STEP_TIME := 0.27
 ## After a hit he can't be hit again for this long (s).
 const HIT_GRACE := 0.15
+## The F9 cheat raises his hearts up to this many.
+const CHEAT_MAX_HEALTH := 10
 var _step_wait: float = 0.0
 
 
 func _ready() -> void:
+	max_health += GameManager.bonus_health  # the F9 cheat's hearts stay for the session
 	health = max_health
 	for child in get_children():
 		if child is Pistol:
@@ -204,6 +207,10 @@ func _physics_process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if is_dead:
 		return
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F9:
+		get_viewport().set_input_as_handled()
+		cheat_health()
+		return
 	if event.is_action_pressed("NextWeapon"):
 		cycle_gun(1)
 	elif event.is_action_pressed("PrevWeapon"):
@@ -254,13 +261,13 @@ func is_dashing() -> bool:
 	return dash_left > 0.0
 
 
-## The dash is back (the HUD's dash meter fills and pops too): the whoosh backwards into a small pop,
-## his body flashes white for a moment and a few honey sparks jump off him.
+## The dash is back. Kept subtle (it comes back every 2 s): the HUD's dash meter fills and glints,
+## a quiet whoosh-and-pop, his body brightens a touch and a few small sparks drift off him.
 func _dash_ready() -> void:
-	Sfx.play("dash_ready")
+	Sfx.play("dash_ready", null, -9.0)
 	if sprite:  # the body only (the look's), not the gun or the legs
-		sprite.modulate = Color(2.4, 2.4, 2.4)
-		create_tween().tween_property(sprite, "modulate", Color.WHITE, 0.12)
+		sprite.modulate = Color(1.35, 1.32, 1.25)
+		create_tween().tween_property(sprite, "modulate", Color.WHITE, 0.18)
 	var scene := get_tree().current_scene
 	if scene == null:
 		return
@@ -277,8 +284,8 @@ func _dash_ready() -> void:
 
 ## The sparks of _dash_ready: whole pixels jumping out from him, slowing and going out.
 class DashSparks extends Node2D:
-	const TIME := 0.28
-	const COUNT := 10
+	const TIME := 0.22
+	const COUNT := 5
 	var _t: float = 0.0
 	var _bits: Array = []  # [position, velocity, colour]
 
@@ -286,8 +293,8 @@ class DashSparks extends Node2D:
 		var turn := randf() * TAU
 		for i in COUNT:
 			var dir := Vector2.from_angle(turn + TAU * i / COUNT + randf_range(-0.2, 0.2))
-			var colour := Color(1.0, 0.8, 0.15) if i % 3 == 0 else Color(1.0, 1.0, 0.95)
-			_bits.append([dir * 6.0, dir * randf_range(85.0, 125.0), colour])
+			var colour := Color(1.0, 0.85, 0.35, 0.7) if i % 2 == 0 else Color(1.0, 1.0, 0.95, 0.7)
+			_bits.append([dir * 5.0, dir * randf_range(45.0, 65.0), colour])
 
 	func _process(delta: float) -> void:
 		_t += delta
@@ -302,9 +309,9 @@ class DashSparks extends Node2D:
 	func _draw() -> void:
 		var k := _t / TIME
 		for bit in _bits:
-			var size := 2.0 if k < 0.8 else 1.0
+			var size := 1.0
 			var colour: Color = bit[2]
-			colour.a = 1.0 - k * k
+			colour.a *= 1.0 - k * k
 			draw_rect(Rect2((bit[0] as Vector2).round(), Vector2(size, size)), colour)
 
 
@@ -703,6 +710,16 @@ func is_touching_enemy(margin: float = 2.0) -> bool:
 		if body is ChaserShield or (body is Enemy and (body as Enemy).current_state != Enemy.State.DEAD):
 			return true
 	return false
+
+
+## F9, a cheat for anyone who needs it: one more heart (up to CHEAT_MAX_HEALTH) and back to full.
+## The extra hearts stay for the session (GameManager.bonus_health), deaths and restarts included.
+func cheat_health() -> void:
+	if max_health < CHEAT_MAX_HEALTH:
+		max_health += 1
+		GameManager.bonus_health += 1
+	health = max_health
+	Sfx.play("ui_hp_heal")
 
 
 ## Medkits call this.

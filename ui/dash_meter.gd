@@ -4,7 +4,7 @@ extends Control
 ## drawn at her 1280x720 scale; the HUD shows it at half size.
 ##   used:      it empties;
 ##   charging:  a pale grey fill creeps back along it;
-##   ready:     the fill turns honey yellow, flashes white, the bar pops and a glint runs along it.
+##   ready:     the fill turns honey yellow, flashes faintly, the bar bumps and a glint runs along it.
 ## set_charge() each frame with how far the cooldown is (0..1); the first call just snaps.
 
 const SIZE := Vector2(100, 18)
@@ -47,9 +47,9 @@ func set_charge(fraction: float) -> void:
 
 
 func _ready_again() -> void:
-	_flash = 1.0
+	_flash = 0.45
 	_glint = 0.0
-	_body.scale = Vector2(1.06, 1.5)
+	_body.scale = Vector2(1.02, 1.18)
 	var pop := create_tween()
 	pop.tween_property(_body, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
@@ -95,6 +95,6 @@ func _draw_body() -> void:
 				var rx := roundf((x - row * 2.0) / 2.0) * 2.0
 				var seg := Rect2(rx, inner.position.y + row * 2.0, 4, 2).intersection(inner)
 				if seg.size.x > 0.0:
-					_body.draw_rect(seg, Color(1, 1, 1, 0.85))
+					_body.draw_rect(seg, Color(1, 1, 1, 0.6))
 		if _flash > 0.0:
 			_body.draw_rect(inner, Color(1, 1, 1, _flash))
