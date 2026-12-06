@@ -4,11 +4,14 @@ extends Area2D
 ## It only opens for the player carrying the pot (design doc, Endings: get to the exit alive and
 ## carrying the honeypot). Then walking in ends the level: he stops in the doorway, everything
 ## freezes, and the illusion breaks (ui/ending/ending_reveal.gd): the pot was a baby.
+## Walking up to it without the pot, the voice tells him to go back for it (Story.exit_without_pot).
 
 signal player_exited(player: PlayerController)
 
 ## Shuts the doorway while the player has no pot. A wall (layer 1): nobody gets through.
 var _barrier_shape: CollisionShape2D
+## How close (px) to the shut doorway the voice tells him to go back for the pot.
+const NAG_REACH := 22.0
 
 
 func _ready() -> void:
@@ -36,6 +39,28 @@ func _make_barrier() -> void:
 	_barrier_shape.transform = area_shape.transform
 	barrier.add_child(_barrier_shape)
 	add_child(barrier)
+
+	# A little further out: walking up to it without the pot, the voice sends him back for it.
+	var nag := Area2D.new()
+	nag.name = "NoPotNag"
+	nag.collision_layer = 0
+	nag.collision_mask = 2
+	var nag_shape := CollisionShape2D.new()
+	nag_shape.transform = area_shape.transform
+	if area_shape.shape is RectangleShape2D:
+		var rect := RectangleShape2D.new()
+		rect.size = (area_shape.shape as RectangleShape2D).size + Vector2(NAG_REACH, NAG_REACH) * 2.0
+		nag_shape.shape = rect
+	else:
+		var circle := CircleShape2D.new()
+		circle.radius = NAG_REACH * 2.0
+		nag_shape.shape = circle
+	nag.add_child(nag_shape)
+	add_child(nag)
+	nag.body_entered.connect(func(body: Node2D) -> void:
+		var player := body as PlayerController
+		if player and player.carried_pot == null and not player.is_dead and not GameManager.is_game_over:
+			Story.exit_without_pot())
 
 
 func _on_body_entered(body: Node2D) -> void:

@@ -156,6 +156,11 @@ func _ready() -> void:
 		_crib.texture = CRIB_RAILS
 		_crib.z_index = 1
 		add_child(_crib)
+		# it hums to him until he picks it up (effects/honey_hum.gd)
+		var hum := HoneyHum.new()
+		hum.name = "HoneyHum"
+		hum.pot = self
+		add_child(hum)
 	_circle = CircleShape2D.new()
 	_circle.radius = RADIUS
 	_hit_circle = CircleShape2D.new()

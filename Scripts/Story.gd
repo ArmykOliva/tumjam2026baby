@@ -170,6 +170,21 @@ func has_fired(id: String) -> bool:
 	return _fired.has(id)
 
 
+## He walked up to the way out without the pot (objects/level_exit.gd): it stays shut, and the
+## voice sends him back for it. Not again for a few seconds, so walking along the door isn't a
+## stream of words.
+func exit_without_pot() -> void:
+	var now := Time.get_ticks_msec()
+	if now - _no_pot_said_at < NO_POT_GAP_MS and _no_pot_said_at > 0:
+		return
+	_no_pot_said_at = now
+	whisper("not without the honey", "center", true)
+	whisper("go back. get the pot", "player", false, 1.2)
+
+const NO_POT_GAP_MS := 6000
+var _no_pot_said_at: int = 0
+
+
 func _penguins_door() -> void:
 	# They can only talk if one of them is still alive and nobody has started shooting yet.
 	if _alive_in_group("story_penguins") == 0 or GameManager.is_combat_active:
