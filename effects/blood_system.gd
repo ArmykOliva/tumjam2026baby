@@ -422,9 +422,16 @@ func _process(delta: float) -> void:
 
 
 # ------------------------------------------------------------------ drawing into the stain canvas
+## "Less Brutal" option: magenta shades (#ff00e6 brightest) instead of red.
+const MAGENTA_COLOURS: PackedColorArray = [
+	Color8(96, 0, 87), Color8(136, 0, 123), Color8(190, 0, 172), Color8(255, 0, 230)
+]
+
 func _colour(index := -1) -> Color:
 	if index < 0:
 		index = _rng.randi_range(0, colours.size() - 1)
+	if GameManager.less_brutal:
+		return MAGENTA_COLOURS[clampi(index, 0, MAGENTA_COLOURS.size() - 1)]
 	return colours[clampi(index, 0, colours.size() - 1)]
 
 

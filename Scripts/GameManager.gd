@@ -11,6 +11,8 @@ signal patient_died(patient: Node2D)
 var is_combat_active: bool = false
 ## Options menu: the camera shake on hits and kills (BloodSystem.shake) on or off.
 var screen_shake: bool = true
+## Options menu ("Less Brutal"): blood is drawn magenta (#ff00e6 shades) instead of red.
+var less_brutal: bool = false
 ## Hearts the H cheat added (PlayerController.cheat_health); they stay for the whole session.
 var bonus_health: int = 0
 ## True once the player has died, until the level restarts.
