@@ -1,5 +1,5 @@
-class_name RunStats
 extends Node
+## Autoload "RunStats" (no class_name: the autoload name itself is the reference).
 ## Statistics build: records one JSON line per run to user://run_stats.jsonl (append-only, so it
 ## can be graphed / pie-charted later). Per run it records:
 ##   run                    run number (1-based, continuous across the session's file)
