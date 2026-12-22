@@ -43,6 +43,7 @@ func _ready() -> void:
 	add_child(sprite)
 	body_entered.connect(func(body: Node2D) -> void:
 		if body is PlayerController:
+			RunStats.note_newspaper_read()  # statistics build
 			_show(true))
 	body_exited.connect(func(body: Node2D) -> void:
 		if body is PlayerController:

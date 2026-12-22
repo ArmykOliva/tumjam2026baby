@@ -193,6 +193,7 @@ func reset_run() -> void:
 	harm = 0
 	_pot = null
 	_pot_velocity = Vector2.ZERO
+	RunStats.note_reset()  # statistics build: respawn after a death, or an abandoned run
 	get_tree().paused = false
 
 

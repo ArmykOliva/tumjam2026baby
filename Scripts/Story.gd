@@ -228,6 +228,7 @@ func _alive_in_group(group: String) -> int:
 func _show_shoot_prompt() -> void:
 	if learned.has("shoot") or (_level and GameManager.is_combat_active):
 		return
+	RunStats.note_shoot_prompt_shown()  # statistics build
 	_show("shoot", 20.0)
 
 

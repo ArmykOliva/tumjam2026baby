@@ -35,6 +35,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	if not _is_respawn():
 		RunRecorder.clear_run()
+		RunStats.begin_run()  # statistics build: a new run starts here
 	recorder = RunRecorder.new()
 	recorder.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(recorder)

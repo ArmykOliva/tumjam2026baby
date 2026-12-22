@@ -494,6 +494,8 @@ func handle_attack() -> void:
 
 	var trigger := Input.is_action_pressed("Shoot") if gun.automatic else Input.is_action_just_pressed("Shoot")
 	var fired := trigger and gun.shoot()
+	if fired:
+		RunStats.note_shot()  # statistics build
 	# a click on an empty (reloading) gun
 	if not fired and Input.is_action_just_pressed("Shoot") and (gun.is_reloading or gun.ammo <= 0):
 		Sfx.play("dry_fire")

@@ -28,18 +28,19 @@ Music="*res://Scripts/Music.gd"
 Story="*res://Scripts/Story.gd"
 Checkpoint="*res://Scripts/Checkpoint.gd"
 Sfx="*res://Scripts/Sfx.gd"
+RunStats="*res://Scripts/RunStats.gd"
 
 [display]
 
 window/size/viewport_width=640
 window/size/viewport_height=360
+window/size/mode=3
 window/size/window_width_override=1280
 window/size/window_height_override=720
-window/size/mode=3
-window/size/mode.web=0
 window/stretch/mode="viewport"
 mouse_cursor/custom_image="res://ui/crosshair.png"
 mouse_cursor/custom_image_hotspot=Vector2(12, 12)
+window/size/mode.web=0
 
 [global_group]
 
@@ -155,5 +156,5 @@ Pause={
 
 [rendering]
 
-textures/vram_compression/import_etc2_astc=true
 textures/canvas_textures/default_texture_filter=0
+textures/vram_compression/import_etc2_astc=true
